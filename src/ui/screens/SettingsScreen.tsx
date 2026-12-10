@@ -217,15 +217,27 @@ export function SettingsScreen() {
   };
 
   const backup = async () => {
+    const store = await getStore();
+    const [tasks, documents, miniApps] = await Promise.all([
+      store.listTasks(),
+      store.listDocuments(),
+      store.listMiniApps(),
+    ]);
     const payload = {
       app: APP_NAME,
+      version: APP_VERSION,
       exportedAt: new Date().toISOString(),
       brandTitle,
       profile,
       staff,
+      tasks,
+      documents,
+      miniApps,
     };
     await Clipboard.setStringAsync(JSON.stringify(payload, null, 2));
-    setNotice('백업 JSON을 복사했습니다. 메모 앱이나 메일로 보관하세요.');
+    setNotice(
+      `백업 JSON을 복사했습니다. 직원 ${staff.length}명 · 문서 ${documents.length}건 · 미니앱 ${miniApps.length}개`
+    );
   };
 
   const clearConversations = () => {

@@ -170,6 +170,15 @@ function mergeSpec(base: MiniAppSpec, raw: Record<string, unknown>): MiniAppSpec
  * HTML shell + interactive apps
  * ------------------------------------------------------------------ */
 
+/** JSON that is safe inside a <script> block (no closing-tag breakout). */
+function jsonForScript(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029')
+}
+
 function shell(spec: MiniAppSpec, storageKey: string, body: string, script: string): string {
   const accent = PASTEL[spec.accent];
   const ink =
@@ -401,7 +410,7 @@ function checklistApp(spec: MiniAppSpec, key: string): string {
     <div class="card"><h2>항목 추가</h2><div class="row"><input id="newItem" placeholder="새 점검 항목" /><button class="ghost" id="add" style="flex:none">추가</button></div></div>`;
 
   const script = `
-    var seed = ${JSON.stringify(items)};
+    var seed = ${jsonForScript(items)};
     var items = loadState(seed.map(function (label, index) { return { id: 'c' + index, label: label, done: false, memo: '' }; }));
     function render() {
       var list = document.getElementById('list');
@@ -517,7 +526,7 @@ function boardApp(spec: MiniAppSpec, key: string): string {
     <div class="card"><h2>메모</h2><textarea id="memo" rows="4" placeholder="오늘 기억할 것"></textarea></div>`;
 
   const script = `
-    var seed = ${JSON.stringify(items)};
+    var seed = ${jsonForScript(items)};
     var tasks = loadState({ tasks: seed.map(function (text, index) { return { id: 't' + index, text: text, done: false }; }), memo: '' });
     if (Array.isArray(tasks)) tasks = { tasks: tasks, memo: '' };
     function render() {
@@ -577,7 +586,7 @@ function fieldNoteApp(spec: MiniAppSpec, key: string): string {
     </div>
     <div class="card"><h2>기록장</h2><div id="list"></div></div>`;
 
-  const fieldLabels = JSON.stringify(spec.fields.map((field) => field.label));
+  const fieldLabels = jsonForScript(spec.fields.map((field) => field.label));
   const script = `
     var labels = ${fieldLabels};
     var entries = loadState([]);

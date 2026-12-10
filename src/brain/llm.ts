@@ -248,25 +248,25 @@ const AUTO_ENDPOINTS: Array<{ name: string; url: string; model: string; timeoutM
     name: 'JarvisClaw',
     url: 'https://api.jarvisclaw.ai/v1/chat/completions',
     model: 'auto/free',
-    timeoutMs: 35_000,
+    timeoutMs: 30_000,
   },
   {
     name: 'OVHcloud',
     url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions',
     model: 'gpt-oss-120b',
-    timeoutMs: 40_000,
+    timeoutMs: 35_000,
   },
   {
     name: 'flm',
     url: 'https://flm.stonech.at/v1/chat/completions',
     model: 'auto',
-    timeoutMs: 55_000,
+    timeoutMs: 25_000,
   },
   {
     name: 'Pollinations',
     url: 'https://text.pollinations.ai/openai',
     model: 'openai',
-    timeoutMs: 40_000,
+    timeoutMs: 30_000,
   },
 ];
 
