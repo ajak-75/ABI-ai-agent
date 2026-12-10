@@ -80,7 +80,7 @@ cd android && ./gradlew assembleDebug   # 6번 (JDK·SDK 필요)
 | # | 명령 | 결과 |
 | --- | --- | --- |
 | 1 | `npx tsc --noEmit` | **통과** (오류 0) |
-| 2 | `npx expo-doctor` | **20/20 통과** |
+| 2 | `npx expo-doctor` | **19/20** — Expo 58.0.26에 맞춰 패치 버전 5건을 의도적으로 고정(빌드 영향 없음). Expo 58.1.2에서는 20/20이었지만 아래 Gradle 문제로 되돌림 |
 | 3 | `npx expo export --platform web` | **통과** — `dist/` 번들 |
 | 4 | `npx expo export --platform android --output-dir dist-android` | **통과** — Hermes `.hbc` 3MB |
 | 5 | `python3 .verify/preview_check_v40_chat.py` | **59/59 통과** — 탭·파스텔·1:1 대화·대화 중 문서 생성·AI 답변·전체 회의·뒤로가기·문자열 감사 |
@@ -111,3 +111,20 @@ cd android && ./gradlew assembleDebug   # 6번 (JDK·SDK 필요)
 - 기본값 `brain_provider = auto`로 마이그레이션하며, 이전에 저장된 `local` 값은 1회만 `auto`로 옮깁니다.
 - `내장 로컬 엔진`을 고르면 문서/미니앱도 AI를 호출하지 않고 즉시 로컬 템플릿으로 생성됩니다(검증 7).
 - 앱 화면에는 키 입력 안내가 없고, `회사·설정 › 고급 설정(선택)`을 펼쳤을 때만 Groq/Gemini 키 입력이 나옵니다.
+- Android 네이티브 `fetch`는 CORS가 없어 Kilo Gateway(`kilo-auto/free`, 시간당 200회)를 첫 경로로 쓰고, 웹 빌드에서는 즉시 건너뜁니다.
+
+## 빌드 · APK (2026-12-10)
+
+| 항목 | 결과 |
+| --- | --- |
+| GitHub Actions | run `48517950836` **success** (debug + standalone) |
+| APK | `downloads/ABI-v4.0-standalone.apk` · 30,187,063 bytes · arm64-v8a · `assets/index.android.bundle` 포함 · APK v2 서명 확인 |
+| 패키지/버전 | `com.ajak75.androidaiagent` · versionName `4.0.0`(매니페스트 확인) · versionCode 6 |
+| Google Drive | 비공개 업로드 완료(권한: 소유자 1명) · id `1QlQ_UWcfsWEwHhn1L7cr7xNTEOYi8tXJ` |
+| 드라이브 링크 | https://drive.google.com/file/d/1QlQ_UWcfsWEwHhn1L7cr7xNTEOYi8tXJ/view?usp=drivesdk |
+
+### 빌드 이슈와 수정
+
+- Expo 58.1.2의 Android 템플릿이 `org.gradle.toolchains.foojay-resolver-convention:1.0.0`을 요구했고, CI에서 이 플러그인을 받지 못해 `assembleDebug`가 20초 만에 실패했습니다(플러그인 저장소 미해결).
+- v3.2에서 성공했던 **Expo 58.0.26 / RN 0.88.1**로 고정하고 lock을 다시 생성하자 debug·standalone 모두 통과했습니다. 58.0.26 템플릿에는 foojay 플러그인이 없습니다.
+- 이 과정에서 `expo install --fix`가 `node_modules`를 비운 뒤 설치가 중단되어 복구 설치를 한 번 수행했습니다. 최종 lock으로 `npm ci --dry-run` 통과.
