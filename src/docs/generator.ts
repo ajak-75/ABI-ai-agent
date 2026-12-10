@@ -1019,6 +1019,22 @@ export async function generateDocument(
     }
   }
 
+  // Even when the model labels its opening slide “표지”, the cover carries the
+  // actual topic and company so the deck always opens on the real subject.
+  if (normalized.kind === 'deck' && draft.slides.length > 0) {
+    const cover = draft.slides[0];
+    const nextCover: Slide = {
+      title: cleanTopic,
+      kicker: profile.brandTitle,
+      bullets:
+        cover.bullets.length > 0
+          ? cover.bullets
+          : [`회사명: ${supplier(profile).name}`, `작성일: ${today()}`],
+    };
+    if (cover.note) nextCover.note = cover.note;
+    draft.slides[0] = nextCover;
+  }
+
   const title = kindTitle(normalized.kind, cleanTopic, normalized.contractType);
   const docNo = documentNumber(normalized.kind);
   const html = buildHtml(normalized, profile, money, draft, title, docNo);

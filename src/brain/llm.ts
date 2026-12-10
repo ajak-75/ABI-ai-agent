@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 import type { CompanyProfile, SearchOutcome, SearchSource, Staff } from '../store/types';
 
 /**
@@ -226,15 +228,17 @@ export async function askGemini(
  * calls keyless, OpenAI-compatible gateways that allow browser/WebView CORS
  * requests (verified with a real POST from the app's web build, 2026-12-10):
  *
- *   1. JarvisClaw  — model `auto/free`        (fast, good Korean writing)
- *   2. OVHcloud AI — model `gpt-oss-120b`     (EU, 2 requests/minute per IP)
- *   3. flm         — model `auto`             (best prose, slow queue)
- *   4. Pollinations— model `openai`           (1 reply / 45 s per IP)
+ *   1. Kilo Gateway— model `kilo-auto/free`    (200 req/hour; native fetch only)
+ *   2. JarvisClaw  — model `auto/free`        (fast, good Korean writing)
+ *   3. OVHcloud AI — model `gpt-oss-120b`     (EU, 2 requests/minute per IP)
+ *   4. flm         — model `auto`             (best prose, slow queue)
+ *   5. Pollinations— model `openai`           (1 reply / 45 s per IP)
  *
  * If none answers — offline, rate limit, or a gateway change — the caller
  * falls back to the on-device engine and says so. No key is ever stored or
- * requested by the default path. Kilo Gateway was tested but blocks browser
- * CORS, so it is not used in the app even though a server-side call works.
+ * requested by the default path. Kilo blocks browser CORS, so the web build
+ * skips it in a fraction of a second; on Android RN's native fetch has no CORS
+ * and Kilo becomes the best-quality route.
  * -------------------------------------------------------------------------- */
 
 interface AutoRequestOptions {
@@ -243,7 +247,22 @@ interface AutoRequestOptions {
   json?: boolean;
 }
 
-const AUTO_ENDPOINTS: Array<{ name: string; url: string; model: string; timeoutMs: number }> = [
+interface AutoEndpoint {
+  name: string;
+  url: string;
+  model: string;
+  timeoutMs: number;
+}
+
+/** Native-only first route: Kilo answers well and has a 200/hour IP quota. */
+const KILO_ENDPOINT: AutoEndpoint = {
+  name: 'Kilo',
+  url: 'https://ai-gateway.kilo.ai/api/v1/chat/completions',
+  model: 'kilo-auto/free',
+  timeoutMs: 35_000,
+};
+
+const AUTO_ENDPOINTS: AutoEndpoint[] = [
   {
     name: 'JarvisClaw',
     url: 'https://api.jarvisclaw.ai/v1/chat/completions',
@@ -336,7 +355,8 @@ export async function askAutoFree(
   options: AutoRequestOptions = {}
 ): Promise<LlmResult> {
   const failures: string[] = [];
-  for (const endpoint of AUTO_ENDPOINTS) {
+  const endpoints = Platform.OS === 'web' ? AUTO_ENDPOINTS : [KILO_ENDPOINT, ...AUTO_ENDPOINTS];
+  for (const endpoint of endpoints) {
     try {
       return await askOpenAiCompatible(
         endpoint.url,
