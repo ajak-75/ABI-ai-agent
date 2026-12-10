@@ -42,3 +42,6 @@ yarn-error.*
 
 # local verification artifacts
 .scratch/
+
+# local verification artifacts
+.verify/

@@ -1,38 +1,42 @@
-# ABI (Android AI Agent) — PHASE 1
+# AbiCEO — 1인 사업자 AI 직원 사령부
 
-### 테스트 APK 상태
-
-| APK | 상태 | 실행 조건 |
-| --- | --- | --- |
-| standalone (release, debug 키 서명) | CI 워크플로우 준비됨(사용자가 `.github/workflows/`에 추가해야 실행) | 폰 단독 실행 |
-| dev client (debug) | 동일 | PC에서 `npm start` 필요 |
-
-워크플로우는 `ci/android-debug-apk.yml`에 있고, GitHub 앱의 `workflows` 권한 제한으로 자동 푸시되지 않았습니다. [활성화 방법](docs/CI_ANDROID_APK.md)
-
-진아 님의 Android AI 앱 1단계입니다. **기존 프로젝트(`diary`, `KOMI-Diary`, `ajak-studio`, `danjjan-smartstore-prep`)와 완전히 분리된 독립 저장소**이며, 공개 오픈소스 기술만 사용합니다.
+이름을 붙여 쓰는 1인 사업자용 AI 직원 앱입니다. 기본 이름은 **AbiCEO**이고, 사용자가 원하면
+`모모CEO`처럼 언제든 바꿀 수 있습니다. 상단 헤더의 이름을 누르면 바로 수정됩니다.
 
 - Expo SDK 58 · React Native 0.88 · TypeScript 6 (strict)
-- `expo-sqlite` 로컬 DB · `expo-secure-store`(Android Keystore) 비밀 저장
+- `expo-sqlite` 로컬 DB(Android/iOS) · 웹 미리보기는 동일 모델의 localStorage 어댑터
+- `expo-secure-store`(Android Keystore)에 API 키만 저장 · 앱 화면·로그·SQLite에는 키가 남지 않음
 - Development Build 기준(`expo-dev-client` + `eas.json` APK 프로파일)
 
-## 1단계에서 하는 것
+## 핵심 기능
 
 | 항목 | 내용 |
 | --- | --- |
-| 앱 화면 | 대화 · 기억 · 작업 · 설정 4개 탭 |
-| 채팅 | 입력 → SQLite 저장 → 안내용 테스트 응답 → 재실행 후에도 유지 |
-| 기억 | 사용자 선호·사실·지시 CRUD(로컬) |
-| 작업 | 승인 정책, 승인/거절 기록, 실행 감사 로그 |
-| 설정 | 경로(로컬/무료 클라우드/자동), API 키 보관(마스킹), 데이터 삭제 |
-| 보안 | 키 하드코딩 없음 · 화면에 전체 키 표시 없음 · 외부 전송 없음 |
+| 직원 명부 | 원하는 만큼 채용·이름 변경·직책/해야 할 일/말투 수정·비활성화·삭제. 스타터 4명(소싱·SNS·일정·CS) 자동 시드 |
+| 업무실 | 직원별 대화방 + **📢 전체 회의**. 회의에서는 참여 직원이 각자 자기 업무 관점으로 1건씩 보고 |
+| 답변 도구 | 모든 답변에 `[복사]`, 실제 폰 실행 버튼(`📅 캘린더`, `💬 문자`, `📞 전화`, `🔍 검색`) |
+| 할일 | 직원별 추출·배정 체크리스트, 완료 토글, 직원별 오늘 현황 |
+| 두뇌 | 0원 내장 로컬 엔진(기본) ↔ Groq/Gemini 무료 API 키, 실패 시 자동 로컬 폴백 |
+| 회사 설정 | 회사명·대표자명·업종·공통 규칙이 모든 직원 시스템 프롬프트에 자동 주입 |
+| 데이터 | 기기 안에만 저장, 백업 JSON 복사, 대화만 지우기, 전체 초기화(스타터 재채용) |
 
-## 1단계에서 하지 않는 것 (의도적 제외)
+## 절대 원칙 (잠금 · 끌 수 없음)
 
-- 로컬 AI 추론(LLM 런타임) 연결 — 2단계
-- 외부 API 호출 코드 — HTTP 클라이언트 자체를 넣지 않았습니다
-- 실제 도구 실행(알림·캘린더·메시지 등) — 도구 레지스트리는 비어 있습니다
+1. **답변 전 실시간 서치 필수** — 위키백과 검색 API + DuckDuckGo Instant Answer를 먼저 조회하고,
+   실제 확인된 출처만 `🔍 서치 근거` 칩으로 표시합니다. Gemini 사용 시 Google Search Grounding을 켤 수 있습니다.
+2. **거짓·추정 금지** — 확인되지 않은 가격·날짜·판매량·재고·법령 수치를 지어내지 않습니다.
+3. **[확인됨] / [미확인] 구분** — 확인한 사실과 못 한 항목을 나눠 보고합니다.
+4. **없는 숫자는 요청** — 원가·수수료·판매가가 없으면 임의로 넣지 않고 필요한 값을 요청하며,
+   가정한 값은 "가정"이라고 표시합니다.
+5. **검색 실패는 솔직하게** — 오프라인·차단·결과 없음이면 `실시간 검색 확인 불가 — 추정하지 않음`을 표시합니다.
 
-채팅 답변은 `PHASE 1 · 테스트 응답` 배지가 붙은 안내문이며, 모델 출력이 아닙니다.
+## 로컬 엔진이 실제로 하는 계산
+
+- **소싱·마진**: 도매가·배송비·판매가·수수료(기본 11%, 가정 표시)로 수수료·순수익·마진율·손익분기 판매가를
+  계산하고 `진행 추천 / 보류 / 패스`로 판정합니다. 판매가가 없으면 목표 마진별 권장가를 계산합니다.
+- **SNS**: 유튜브 본편 3안·설명·태그, 쇼츠 훅·고정댓글, 인스타 캡션·해시태그, 틱톡 훅을 한 번에 만듭니다.
+- **일정·실행**: 날짜/시간/할 일을 파싱해 체크리스트로 저장하고 캘린더·전화·문자·검색 인텐트를 만듭니다.
+- **CS·거래처**: 반품·교환·배송·불량·견적 유형별 정중한 답장 초안과 내부 처리 메모를 만듭니다.
 
 ## 실행
 
@@ -40,55 +44,43 @@
 npm install
 npm run typecheck        # tsc --noEmit
 npm run config           # Expo 설정 검증
-npm run doctor           # 의존성/설정 진단
-
 npm start                # development build 서버 (expo-dev-client)
 ```
 
-Dev build APK를 기기에 설치한 뒤 `npm start`로 붙이면 됩니다. Expo Go만으로는 동작하지 않습니다(`expo-dev-client` 기준 구성).
+웹 미리보기(검증용): `npx expo export --platform web` → `dist/`를 정적 서버로 열기.
 
 ### APK 빌드
 
 ```bash
-# Expo 계정 로그인 후 클라우드 빌드 (eas.json > development = APK, dev client 포함)
-npx eas-cli login
-npx eas-cli init          # 최초 1회: projectId 생성
-npm run build:apk:eas     # npx eas-cli build -p android --profile development
-
-# 또는 PC에 JDK 17 + Android SDK가 있으면 로컬 빌드
-npm run prebuild:android
-cd android && ./gradlew assembleDebug
+npx eas-cli build -p android --profile development
+# 또는 JDK 17 + Android SDK 로컬 빌드
+npm run prebuild:android && cd android && ./gradlew assembleDebug
 ```
+
+CI 워크플로우 `.github/workflows/android-debug-apk.yml`은 그대로 유지됩니다(패키지명 `com.ajak75.androidaiagent` 유지).
 
 ## 구조
 
 ```
-App.tsx                     탭 내비게이션 · DB 부팅
+App.tsx                       브랜드/탭 내비게이션 · 부팅
 src/
-  ui/                       4개 화면과 공용 컴포넌트 · 세션 컨텍스트
-  memory/                   SQLite 스키마 · 마이그레이션 · 리포지토리 · 감사 로그
-  router/                   하이브리드 라우터(경로 선택 로직)
-  engine/                   엔진 계약 · 자리표시 엔진 · 채팅 파이프라인
-  tools/                    도구 계약 · 빈 레지스트리
-  security/                 SecureStore 비밀 · 승인 정책
-  theme/                    색·간격·타이포 토큰
-docs/                       설계 문서 7종 + 검증 기록 + CI 안내
-scripts/                    오프라인 테스트 (npm test)
-ci/                         GitHub Actions 워크플로우 원본(.github/workflows에 추가해 활성화)
+  store/                      도메인 모델 · SQLite 어댑터 · localStorage 어댑터 · 시드
+  brain/                      검색 파이프라인 · 로컬 엔진 · Groq/Gemini · 폰 인텐트 · 잠금 원칙
+  ui/                         AppContext · 4개 화면 · 공용 컴포넌트
+  theme/                      색·간격·타이포 토큰
+  (legacy) memory/ router/ engine/ tools/ security/  — 1단계 코드, 새 화면에서는 사용하지 않음
+docs/                         설계·검증 문서
 ```
 
-## 문서
+## 검증 (2026-12-10)
 
-- [PROJECT_OVERVIEW](docs/PROJECT_OVERVIEW.md)
-- [SYSTEM_ARCHITECTURE](docs/SYSTEM_ARCHITECTURE.md)
-- [TECH_STACK](docs/TECH_STACK.md)
-- [DEVELOPMENT_ROADMAP](docs/DEVELOPMENT_ROADMAP.md)
-- [SECURITY_POLICY](docs/SECURITY_POLICY.md)
-- [COST_ESTIMATE](docs/COST_ESTIMATE.md)
-- [MOBILE_COMPATIBILITY](docs/MOBILE_COMPATIBILITY.md)
-- [VERIFICATION](docs/VERIFICATION.md) — 이번 1단계에서 실제로 돌린 검증과 결과
-- [CI_ANDROID_APK](docs/CI_ANDROID_APK.md) — GitHub Actions로 무료 APK 만들기(워크플로우 활성화 방법 포함)
+- `npx tsc --noEmit` 오류 0건
+- `npx expo export --platform web` 성공, Playwright 390×844에서 콘솔/페이지 오류 0건
+- 실제 확인: 스타터 시드 · 새 직원 채용 · 브랜드 `모모CEO` 변경(새로고침 후 유지) · 전체 회의 5명 보고 ·
+  `[복사]` 동작 · 마진 계산(순수익 6,311원 / 마진율 31.7% / 손익분기 12,900원 / 진행 추천) · 할일 저장 · 잠금 원칙 표시
 
-## 라이선스
+## 남은 것
 
-소스는 이 저장소 소유자에게 귀속됩니다. 사용한 오픈소스 라이선스는 각 패키지(MIT 등)를 따릅니다.
+- APK 빌드·폰 설치 검증(메인 확인 후)
+- 실기기에서 `expo-sqlite` 어댑터 검증(웹은 localStorage 어댑터로 검증 완료)
+- Groq/Gemini 실제 키로 호출 검증(키 미보유 상태에서는 로컬 폴백 경로만 확인)
