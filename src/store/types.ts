@@ -28,8 +28,6 @@ export interface Staff {
   role: string;
   emoji: string;
   color: string;
-  /** Photo chosen from the phone gallery (persistent app file URI or data URI). */
-  avatarUri: string | null;
   /** 해야 할 일 / 전담 업무 상세 */
   duties: string;
   /** 말투·성격 */
@@ -45,7 +43,6 @@ export interface NewStaff {
   role: string;
   emoji?: string;
   color?: string;
-  avatarUri?: string | null;
   duties: string;
   tone?: string;
   skills?: StaffSkill[];

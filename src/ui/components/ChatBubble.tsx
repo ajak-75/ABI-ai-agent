@@ -4,7 +4,6 @@ import type { ChatMessage, Staff } from '../../store/types';
 import { colors, radius, spacing } from '../../theme';
 import { ActionBar, CopyButton, SourceChips } from './MessageExtras';
 import { Monogram } from './Monogram';
-import { StaffAvatar } from './StaffAvatar';
 
 interface ChatBubbleProps {
   message: ChatMessage;
@@ -26,43 +25,30 @@ export function ChatBubble({ message, staff, showStaffName }: ChatBubbleProps) {
   }
 
   const author = staff?.find((member) => member.id === message.staffId) ?? null;
-  const hasPhoto = Boolean(author?.avatarUri);
 
   return (
     <View style={[styles.row, styles.rowAssistant]}>
-      <View style={styles.assistantRow}>
-        {/* With a photo the name belongs under the portrait, not beside it. */}
-        {showStaffName && message.staffName && hasPhoto && author ? (
-          <View style={styles.avatarColumn}>
-            <StaffAvatar staff={author} size={32} photoTestID="chat-avatar-photo" />
-            <Text testID="chat-photo-name" style={styles.avatarName} numberOfLines={1}>
-              {message.staffName}
-            </Text>
+      <View style={styles.assistantWrap}>
+        {showStaffName && message.staffName ? (
+          <View style={styles.staffLine}>
+            <Monogram
+              name={message.staffName}
+              seed={message.staffId ?? message.staffName}
+              color={author?.color}
+              size={18}
+            />
+            <Text style={styles.staffName}>{message.staffName}</Text>
+            {author?.role ? <Text style={styles.staffRole}>{author.role}</Text> : null}
           </View>
         ) : null}
+        <View style={[styles.bubble, styles.assistantBubble]}>
+          <Text style={styles.assistantText}>{message.content}</Text>
 
-        <View style={styles.assistantWrap}>
-          {showStaffName && message.staffName && !hasPhoto ? (
-            <View style={styles.staffLine}>
-              <Monogram
-                name={message.staffName}
-                seed={message.staffId ?? message.staffName}
-                color={author?.color}
-                size={18}
-              />
-              <Text style={styles.staffName}>{message.staffName}</Text>
-              {author?.role ? <Text style={styles.staffRole}>{author.role}</Text> : null}
-            </View>
-          ) : null}
-          <View style={[styles.bubble, styles.assistantBubble]}>
-            <Text style={styles.assistantText}>{message.content}</Text>
+          <SourceChips sources={message.sources} />
+          <ActionBar actions={message.actions} />
 
-            <SourceChips sources={message.sources} />
-            <ActionBar actions={message.actions} />
-
-            <View style={styles.footer}>
-              <CopyButton text={message.content} />
-            </View>
+          <View style={styles.footer}>
+            <CopyButton text={message.content} />
           </View>
         </View>
       </View>
@@ -78,17 +64,7 @@ const styles = StyleSheet.create({
   },
   rowUser: { justifyContent: 'flex-end' },
   rowAssistant: { justifyContent: 'flex-start' },
-  assistantRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, flex: 1 },
-  avatarColumn: { alignItems: 'center', gap: 3, width: 40, paddingTop: 2 },
-  avatarName: {
-    fontSize: 9.5,
-    lineHeight: 12,
-    fontWeight: '600',
-    letterSpacing: 0,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
-  assistantWrap: { flex: 1, maxWidth: '96%', gap: 6 },
+  assistantWrap: { maxWidth: '96%', gap: 6 },
   staffLine: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 2 },
   staffName: {
     fontSize: 11.5,

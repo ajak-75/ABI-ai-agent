@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { monogramTones } from '../../theme';
+import { LEGACY_MONOGRAM_TONES, monogramTones } from '../../theme';
 
 interface MonogramProps {
   name: string;
@@ -31,14 +31,19 @@ function toneFor(seed: string) {
 
 /**
  * The tone a record actually draws with: its saved colour when that colour is
- * one of the six current tones, otherwise a stable tone derived from its id.
- * Old v3 rows stored muted pastel hexes — they now fall forward to the vivid set.
+ * one of the five v3 tones, the v3 tone a v3.1 deep colour maps back to, or a
+ * stable tone derived from the record's id.
  */
 export function monogramTone(color: string | null | undefined, seed: string) {
-  const saved = color
-    ? monogramTones.find((tone) => tone.background.toLowerCase() === color.trim().toLowerCase())
-    : undefined;
-  return saved ?? toneFor(seed);
+  const key = color?.trim().toLowerCase();
+  if (key) {
+    const saved = monogramTones.find((tone) => tone.background.toLowerCase() === key);
+    if (saved) return saved;
+    const legacyId = LEGACY_MONOGRAM_TONES[key];
+    const legacy = legacyId ? monogramTones.find((tone) => tone.id === legacyId) : undefined;
+    if (legacy) return legacy;
+  }
+  return toneFor(seed);
 }
 
 /**

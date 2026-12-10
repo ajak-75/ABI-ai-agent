@@ -25,7 +25,6 @@ import { noFocusRing } from '../inputStyles';
 import { ChatBubble } from '../components/ChatBubble';
 import { Monogram } from '../components/Monogram';
 import { Screen } from '../components/Screen';
-import { StaffAvatar } from '../components/StaffAvatar';
 import type { RootTabParamList } from '../navigation';
 
 const SUGGESTIONS = [
@@ -295,47 +294,25 @@ export function ChatScreen() {
               <Pressable
                 key={member.id}
                 accessibilityState={{ selected: active }}
-                accessibilityLabel={`${member.name} 업무실`}
                 onPress={() => setSelectedStaffId(member.id)}
-                style={[
-                  styles.staffChip,
-                  member.avatarUri && styles.staffChipPhoto,
-                  active && styles.staffChipActive,
-                ]}
+                style={[styles.staffChip, active && styles.staffChipActive]}
               >
-                {member.avatarUri ? (
-                  <View style={styles.chipAvatarColumn}>
-                    <StaffAvatar staff={member} size={24} />
-                    <Text
-                      style={[styles.chipPhotoLabel, active && styles.staffChipLabelActive]}
-                      numberOfLines={1}
-                    >
-                      {member.name}
-                    </Text>
-                    {!member.isActive ? (
-                      <Text style={[styles.inactiveMark, active && styles.staffChipLabelActive]}>·</Text>
-                    ) : null}
-                  </View>
-                ) : (
-                  <>
-                    <Monogram
-                      name={member.name}
-                      seed={member.id}
-                      color={member.color}
-                      size={18}
-                      variant={active ? 'onDark' : 'solid'}
-                    />
-                    <Text
-                      style={[styles.staffChipLabel, active && styles.staffChipLabelActive]}
-                      numberOfLines={1}
-                    >
-                      {member.name}
-                    </Text>
-                    {!member.isActive ? (
-                      <Text style={[styles.inactiveMark, active && styles.staffChipLabelActive]}>·</Text>
-                    ) : null}
-                  </>
-                )}
+                <Monogram
+                  name={member.name}
+                  seed={member.id}
+                  color={member.color}
+                  size={18}
+                  variant={active ? 'onDark' : 'solid'}
+                />
+                <Text
+                  style={[styles.staffChipLabel, active && styles.staffChipLabelActive]}
+                  numberOfLines={1}
+                >
+                  {member.name}
+                </Text>
+                {!member.isActive ? (
+                  <Text style={[styles.inactiveMark, active && styles.staffChipLabelActive]}>·</Text>
+                ) : null}
               </Pressable>
             );
           })}
@@ -437,22 +414,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
     borderColor: colors.accent,
     paddingLeft: spacing.md,
-  },
-  staffChipPhoto: {
-    paddingLeft: 6,
-    paddingRight: 6,
-    paddingVertical: 5,
-    borderRadius: radius.md,
-    maxWidth: 76,
-  },
-  chipAvatarColumn: { alignItems: 'center', gap: 2, minWidth: 46 },
-  chipPhotoLabel: {
-    fontSize: 9.5,
-    lineHeight: 12,
-    fontWeight: '600',
-    letterSpacing: 0,
-    color: colors.textMuted,
-    textAlign: 'center',
   },
   staffChipLabel: {
     fontSize: 12,

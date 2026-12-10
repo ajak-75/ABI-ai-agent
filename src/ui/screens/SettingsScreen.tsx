@@ -38,7 +38,7 @@ import { SectionHeader } from '../components/SectionHeader';
 const PROVIDERS: BrainProvider[] = ['local', 'groq', 'gemini'];
 
 const APP_NAME = 'ABI';
-const APP_VERSION = Constants.expoConfig?.version ?? '3.1.0';
+const APP_VERSION = Constants.expoConfig?.version ?? '3.2.0';
 
 export function SettingsScreen() {
   const { profile, staff, brandTitle, updateProfile, reload, bumpVersion, restartFromOnboarding } = useApp();

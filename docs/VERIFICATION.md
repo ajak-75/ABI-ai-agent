@@ -49,3 +49,24 @@ npm run prebuild:android   # 4번
 npx expo export --platform android --output-dir dist-export   # 5번
 cd android && ./gradlew assembleDebug   # 6번 (JDK·SDK 필요)
 ```
+
+---
+
+# 검증 기록 — v3.2 (사진 기능 제거 · v3 심플 레이아웃/5색 복원)
+
+검증 일시: 2026-12-10 (KST) · Node 22.13.0 · npm 10.9.2 · Playwright Chromium 390×844
+
+| # | 명령 | 결과 |
+| --- | --- | --- |
+| 1 | `npx tsc --noEmit` | **통과** (오류 0) |
+| 2 | `npx expo export --platform web` | **통과** — `dist/` 번들 생성 |
+| 3 | `python3 .verify/preview_check_v32.py` | **71/71 통과** — `.verify/run-v32.log` |
+
+## 확인 항목 (스크린샷: `downloads/abi-v32-staff.png`, `downloads/abi-v32-editor.png`)
+
+- 사진 기능 UI 0건: `사진첩`·`사진 바꾸기`·`사진 삭제`·`프로필 사진`·file input·사진 접근성 라벨 모두 0. `expo-image-picker`·`expo-file-system` 의존성과 사진첩 권한(`plugins`) 제거.
+- v3 심플 레이아웃: 목록 카드·수정 화면 모두 **원형 모노그램(왼쪽) + 이름·직책(오른쪽)**, 이름이 모노그램보다 오른쪽(x 97 > 84)이고 세로 중심이 맞음.
+- 모노그램 5색 복원: 스와치 5개 = `#EFEBE3` `#E9EBEE` `#EBEFE7` `#F0EAEA` `#1A1A1A`, 글자 없음(선택된 스와치의 체크 아이콘만). 밝은 4색은 어두운 글자, 차콜은 흰 글자. 톤 변경·저장·재시작 후 유지.
+- 하단 탭바: 4개 탭 모두 844px 뷰포트 안(바닥 여백 12px 이내), 탭 터치 전환 4/4.
+- 이름: `진아`·`AbiCEO`·`AbiCo` 4개 탭 전체 0건, 설정에 `ABI v3.2.0`.
+- 버전: `app.json` 3.2.0 / versionCode 5.

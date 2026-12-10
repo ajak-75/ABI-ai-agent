@@ -1,5 +1,5 @@
 /**
- * ABI — app theme tokens (v3.1 · Minimal White Luxury).
+ * ABI — app theme tokens (v3.2 · Minimal White Luxury).
  *
  * Single source of truth for colors, spacing, radius, monogram tones and
  * typography. Editorial / Apple · Remember tone: pure white paper, warm
@@ -46,22 +46,33 @@ export const colors = {
 } as const;
 
 /**
- * Monogram tones — six toned-down but distinct deep colours (charcoal, navy,
- * forest, burgundy, burnt amber, plum). Saturation is pulled back for a luxury
- * feel, yet no two read as the same colour at a glance on white paper.
- * (v3.1: was four near-identical pastels.)
+ * Monogram tones — the v3 palette, unchanged: four quiet paper tones (warm
+ * sand, cool stone, sage gray, rose gray) and one charcoal. A letter in ink on
+ * a soft circle: light tones carry dark ink, charcoal carries white.
+ * v3.2 restores these five; the user asked for exactly these circles.
  */
 export const monogramTones: ReadonlyArray<{ id: string; background: string; ink: string }> = [
+  { id: 'sand', background: '#EFEBE3', ink: '#4A443A' },
+  { id: 'stone', background: '#E9EBEE', ink: '#3F4650' },
+  { id: 'sage', background: '#EBEFE7', ink: '#3E4A3C' },
+  { id: 'rose', background: '#F0EAEA', ink: '#4E4141' },
   { id: 'charcoal', background: '#1A1A1A', ink: '#FFFFFF' },
-  { id: 'navy', background: '#1E3A5F', ink: '#FFFFFF' },
-  { id: 'forest', background: '#1B5E4A', ink: '#FFFFFF' },
-  { id: 'burgundy', background: '#8B2635', ink: '#FFFFFF' },
-  { id: 'amber', background: '#B45309', ink: '#FFFFFF' },
-  { id: 'plum', background: '#5B3765', ink: '#FFFFFF' },
 ];
 
-/** The tone used when a record has no colour of its own (new staff, old pastel rows). */
+/** The tone used when a record has no colour of its own. */
 export const DEFAULT_MONOGRAM_TONE = monogramTones[0];
+
+/**
+ * Colours written by v3.1 (the six deep tones). A staff row saved then keeps
+ * its hex, so it is read back as the matching v3 tone instead of a random one.
+ */
+export const LEGACY_MONOGRAM_TONES: Record<string, string> = {
+  '#1e3a5f': 'stone',
+  '#1b5e4a': 'sage',
+  '#8b2635': 'rose',
+  '#b45309': 'sand',
+  '#5b3765': 'charcoal',
+};
 
 export const spacing = {
   xs: 4,

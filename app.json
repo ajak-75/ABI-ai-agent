@@ -2,7 +2,7 @@
   "expo": {
     "name": "ABI",
     "slug": "android-ai-agent",
-    "version": "3.1.0",
+    "version": "3.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "ajakagent",
@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "com.ajak75.androidaiagent",
-      "versionCode": 4,
+      "versionCode": 5,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#F3F0EB",
@@ -37,15 +37,7 @@
         }
       ],
       "expo-dev-client",
-      "expo-font",
-      [
-        "expo-image-picker",
-        {
-          "photosPermission": "직원 프로필 사진을 고르기 위해 사진첩에 접근합니다.",
-          "cameraPermission": false,
-          "microphonePermission": false
-        }
-      ]
+      "expo-font"
     ],
     "extra": {
       "phase": 2,

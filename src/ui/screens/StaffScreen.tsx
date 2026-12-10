@@ -75,36 +75,17 @@ export function StaffScreen() {
         ) : (
           staff.map((member) => (
             <Card key={member.id} style={styles.staffCard} onPress={() => openEdit(member)}>
-              <View style={member.avatarUri ? styles.photoHeader : styles.staffHeader}>
-                {member.avatarUri ? (
-                  // A photo already identifies the person, so the name sits under
-                  // the portrait instead of beside a letter.
-                  <View style={styles.photoBlock}>
-                    <StaffAvatar staff={member} size={64} />
-                    <Text testID="staff-photo-name" style={styles.photoName} numberOfLines={1}>
-                      {member.name}
-                    </Text>
-                    <Text style={styles.photoRole} numberOfLines={1}>
-                      {member.isActive ? member.role : `${member.role} · 회의 제외`}
-                    </Text>
-                  </View>
-                ) : (
-                  <>
-                    <StaffAvatar staff={member} size={44} />
-                    <View style={styles.staffTitleBlock}>
-                      <Text style={styles.staffName} numberOfLines={1}>
-                        {member.name}
-                      </Text>
-                      <Text style={styles.staffRole} numberOfLines={1}>
-                        {member.isActive ? member.role : `${member.role} · 회의 제외`}
-                      </Text>
-                    </View>
-                  </>
-                )}
-                <View
-                  style={member.avatarUri ? styles.switchBlockPhoto : styles.switchBlock}
-                  onStartShouldSetResponder={() => true}
-                >
+              <View style={styles.staffHeader}>
+                <StaffAvatar staff={member} size={44} />
+                <View style={styles.staffTitleBlock}>
+                  <Text testID="staff-card-name" style={styles.staffName} numberOfLines={1}>
+                    {member.name}
+                  </Text>
+                  <Text testID="staff-card-role" style={styles.staffRole} numberOfLines={1}>
+                    {member.isActive ? member.role : `${member.role} · 회의 제외`}
+                  </Text>
+                </View>
+                <View style={styles.switchBlock} onStartShouldSetResponder={() => true}>
                   <MiniSwitch
                     value={member.isActive}
                     onValueChange={() => void toggleActive(member)}
@@ -183,28 +164,6 @@ const styles = StyleSheet.create({
   },
   staffCard: { gap: spacing.sm },
   staffHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  photoHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    paddingTop: spacing.xs,
-    paddingBottom: spacing.xs,
-  },
-  photoBlock: { flex: 1, alignItems: 'center', gap: 3 },
-  photoName: {
-    marginTop: 2,
-    fontSize: 15,
-    fontWeight: '600',
-    letterSpacing: -0.3,
-    color: colors.text,
-    textAlign: 'center',
-    maxWidth: '100%',
-  },
-  photoRole: {
-    fontSize: 11,
-    letterSpacing: 0.2,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
   staffTitleBlock: { flex: 1, gap: 2 },
   staffName: {
     fontSize: 16,
@@ -218,7 +177,6 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   switchBlock: { justifyContent: 'center' },
-  switchBlockPhoto: { position: 'absolute', right: 0, top: 2, justifyContent: 'center' },
   duties: {
     fontSize: 12.5,
     lineHeight: 19,
