@@ -107,7 +107,7 @@ function stamp(date: Date): string {
 }
 
 export function buildCalendarUrl(title: string, hint: DateHint, details: string): string {
-  const cleanTitle = title.replace(/\s+/g, ' ').trim().slice(0, 70) || 'AbiCEO 일정';
+  const cleanTitle = title.replace(/\s+/g, ' ').trim().slice(0, 70) || 'ABI 일정';
   let dates: string;
   if (hint.hasTime) {
     const end = new Date(hint.date.getTime() + 60 * 60 * 1000);

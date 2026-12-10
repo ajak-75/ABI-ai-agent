@@ -11,6 +11,7 @@ interface MonogramProps {
   size?: number;
   /** 'onDark' draws the letter on a charcoal pill. */
   variant?: 'solid' | 'onDark';
+  testID?: string;
 }
 
 /** First visible letter of a name: Korean syllable, Latin initial, or a mark. */
@@ -29,18 +30,30 @@ function toneFor(seed: string) {
 }
 
 /**
- * A letter in ink on paper — the app's only avatar.
+ * The tone a record actually draws with: its saved colour when that colour is
+ * one of the six current tones, otherwise a stable tone derived from its id.
+ * Old v3 rows stored muted pastel hexes — they now fall forward to the vivid set.
+ */
+export function monogramTone(color: string | null | undefined, seed: string) {
+  const saved = color
+    ? monogramTones.find((tone) => tone.background.toLowerCase() === color.trim().toLowerCase())
+    : undefined;
+  return saved ?? toneFor(seed);
+}
+
+/**
+ * A letter in ink on paper — the fallback avatar.
  * Emoji stay in the data model but never on screen.
  */
-export function Monogram({ name, seed, color, size = 40, variant = 'solid' }: MonogramProps) {
-  const savedTone = color ? monogramTones.find((tone) => tone.background.toLowerCase() === color.toLowerCase()) : undefined;
-  const tone = savedTone ?? toneFor(seed ?? name);
+export function Monogram({ name, seed, color, size = 40, variant = 'solid', testID }: MonogramProps) {
+  const tone = monogramTone(color, seed ?? name);
 
   const background = variant === 'onDark' ? 'rgba(255,255,255,0.16)' : tone.background;
   const ink = variant === 'onDark' ? '#FFFFFF' : tone.ink;
 
   return (
     <View
+      testID={testID}
       style={[
         styles.circle,
         {

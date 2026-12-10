@@ -70,13 +70,13 @@ export function Screen({ title, subtitle, headerRight, children }: ScreenProps) 
             <Text style={styles.modalEyebrow}>CEO 타이틀</Text>
             <Text style={styles.modalTitle}>내 회사 이름</Text>
             <Text style={styles.modalHint}>
-              직원들이 이 이름으로 보고합니다. 예: 모모CEO, 진아 스튜디오, AbiCEO
+              직원들이 이 이름으로 보고합니다. 예: 모모CEO, 단짠 스튜디오, ABI
             </Text>
             <TextInput
               style={styles.modalInput}
               value={draft}
               onChangeText={setDraft}
-              placeholder="AbiCEO"
+              placeholder="ABI"
               placeholderTextColor={colors.textFaint}
               autoFocus
               maxLength={20}

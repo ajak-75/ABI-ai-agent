@@ -24,14 +24,16 @@ import { noFocusRing } from '../inputStyles';
  */
 export function OnboardingScreen() {
   const { startCommander, brandTitle } = useApp();
-  // A first install opens with the AbiCEO placeholder; an existing owner who
+  // A first install opens with the ABI placeholder; an existing owner who
   // upgrades sees their own title prefilled, so tapping through changes nothing.
-  const [title, setTitle] = useState(brandTitle === 'AbiCEO' ? '' : brandTitle);
+  const [title, setTitle] = useState(
+    brandTitle === 'ABI' || brandTitle === 'AbiCEO' ? '' : brandTitle
+  );
   const [mode, setMode] = useState<StartMode>('starter');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const preview = title.trim() || 'AbiCEO';
+  const preview = title.trim() || 'ABI';
 
   const begin = async () => {
     if (busy) return;
@@ -85,7 +87,7 @@ export function OnboardingScreen() {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
       <View style={styles.topBar}>
-        <Text style={styles.wordmark}>AbiCEO</Text>
+        <Text style={styles.wordmark}>ABI</Text>
         <Text style={styles.step}>첫 설정</Text>
       </View>
 
@@ -112,14 +114,14 @@ export function OnboardingScreen() {
             style={styles.nameInput}
             value={title}
             onChangeText={setTitle}
-            placeholder="AbiCEO"
+            placeholder="ABI"
             placeholderTextColor="#C7C7CE"
             maxLength={20}
             returnKeyType="done"
             accessibilityLabel="사장님 호칭 또는 회사명"
           />
           <Text style={styles.nameHint}>직원들이 “{preview}님, 보고드립니다”로 부릅니다.</Text>
-          <Text style={styles.nameHint}>예: 모모CEO · 진아 스튜디오</Text>
+          <Text style={styles.nameHint}>예: 모모CEO · 단짠 스튜디오</Text>
 
           <Text style={[styles.sectionLabel, styles.sectionLabelSpaced]}>02 — 시작 방식</Text>
           <View style={styles.modeList}>

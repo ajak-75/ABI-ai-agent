@@ -1,5 +1,5 @@
 /**
- * AbiCEO — app theme tokens (v3 · Minimal White Luxury).
+ * ABI — app theme tokens (v3.1 · Minimal White Luxury).
  *
  * Single source of truth for colors, spacing, radius, monogram tones and
  * typography. Editorial / Apple · Remember tone: pure white paper, warm
@@ -46,16 +46,22 @@ export const colors = {
 } as const;
 
 /**
- * Monogram tones — muted warm stone / slate / sage / clay, and one charcoal.
- * A letter drawn in ink on paper, not an emoji on a pastel circle.
+ * Monogram tones — six toned-down but distinct deep colours (charcoal, navy,
+ * forest, burgundy, burnt amber, plum). Saturation is pulled back for a luxury
+ * feel, yet no two read as the same colour at a glance on white paper.
+ * (v3.1: was four near-identical pastels.)
  */
-export const monogramTones: ReadonlyArray<{ background: string; ink: string }> = [
-  { background: '#EFEBE3', ink: '#4A443A' },
-  { background: '#E9EBEE', ink: '#3F4650' },
-  { background: '#EBEFE7', ink: '#3E4A3C' },
-  { background: '#F0EAEA', ink: '#4E4141' },
-  { background: '#1A1A1A', ink: '#FFFFFF' },
+export const monogramTones: ReadonlyArray<{ id: string; background: string; ink: string }> = [
+  { id: 'charcoal', background: '#1A1A1A', ink: '#FFFFFF' },
+  { id: 'navy', background: '#1E3A5F', ink: '#FFFFFF' },
+  { id: 'forest', background: '#1B5E4A', ink: '#FFFFFF' },
+  { id: 'burgundy', background: '#8B2635', ink: '#FFFFFF' },
+  { id: 'amber', background: '#B45309', ink: '#FFFFFF' },
+  { id: 'plum', background: '#5B3765', ink: '#FFFFFF' },
 ];
+
+/** The tone used when a record has no colour of its own (new staff, old pastel rows). */
+export const DEFAULT_MONOGRAM_TONE = monogramTones[0];
 
 export const spacing = {
   xs: 4,
@@ -76,7 +82,7 @@ export const radius = {
 } as const;
 
 export const typography = {
-  /** Small caps wordmark line: "ABICEO". */
+  /** Small caps wordmark line: "ABICO". */
   brand: { fontSize: 11, fontWeight: '600' as const, letterSpacing: 2.4, color: colors.textMuted },
   /** Onboarding display line. */
   display: { fontSize: 30, fontWeight: '600' as const, letterSpacing: -0.9, color: colors.text },

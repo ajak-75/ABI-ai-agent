@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
+import Constants from 'expo-constants';
 import { useCallback, useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -35,6 +36,9 @@ import { Screen } from '../components/Screen';
 import { SectionHeader } from '../components/SectionHeader';
 
 const PROVIDERS: BrainProvider[] = ['local', 'groq', 'gemini'];
+
+const APP_NAME = 'ABI';
+const APP_VERSION = Constants.expoConfig?.version ?? '3.1.0';
 
 export function SettingsScreen() {
   const { profile, staff, brandTitle, updateProfile, reload, bumpVersion, restartFromOnboarding } = useApp();
@@ -171,7 +175,7 @@ export function SettingsScreen() {
 
   const backup = async () => {
     const payload = {
-      app: 'AbiCEO',
+      app: APP_NAME,
       exportedAt: new Date().toISOString(),
       brandTitle,
       profile,
@@ -259,7 +263,7 @@ export function SettingsScreen() {
                 style={[styles.input, styles.inlineInput]}
                 value={brandDraft}
                 onChangeText={setBrandDraft}
-                placeholder="AbiCEO"
+                placeholder="ABI"
                 placeholderTextColor={colors.textFaint}
                 maxLength={20}
               />
@@ -288,7 +292,7 @@ export function SettingsScreen() {
               style={styles.input}
               value={ownerName}
               onChangeText={setOwnerName}
-              placeholder="예: 송진아"
+              placeholder="예: 단짠살림 대표"
               placeholderTextColor={colors.textFaint}
             />
 
@@ -459,7 +463,9 @@ export function SettingsScreen() {
 
           <View style={styles.appInfo}>
             <Text style={styles.appName}>{brandTitle}</Text>
-            <Text style={styles.appMeta}>AbiCEO v3.0.0 · Minimal White · 1인 사업자 AI 직원 사령부</Text>
+            <Text style={styles.appMeta}>
+              {APP_NAME} v{APP_VERSION} · Minimal White · 1인 사업자 AI 직원 사령부
+            </Text>
             <Text style={styles.appMeta}>앱 ID com.ajak75.androidaiagent</Text>
           </View>
         </ScrollView>

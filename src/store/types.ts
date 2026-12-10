@@ -1,5 +1,5 @@
 /**
- * AbiCEO domain model — 1인 사업자의 AI 직원 사령부.
+ * ABI domain model — 1인 사업자의 AI 직원 사령부.
  *
  * Every record here is stored on the device only: expo-sqlite on Android,
  * a localStorage adapter in the web preview. Nothing is uploaded.
@@ -28,6 +28,8 @@ export interface Staff {
   role: string;
   emoji: string;
   color: string;
+  /** Photo chosen from the phone gallery (persistent app file URI or data URI). */
+  avatarUri: string | null;
   /** 해야 할 일 / 전담 업무 상세 */
   duties: string;
   /** 말투·성격 */
@@ -43,6 +45,7 @@ export interface NewStaff {
   role: string;
   emoji?: string;
   color?: string;
+  avatarUri?: string | null;
   duties: string;
   tone?: string;
   skills?: StaffSkill[];
@@ -144,7 +147,10 @@ export interface CompanyProfile {
   rules: string;
 }
 
-export const DEFAULT_BRAND_TITLE = 'AbiCEO';
+export const DEFAULT_BRAND_TITLE = 'ABI';
+
+/** The name shipped before v3.1; a stored copy is migrated to ABI. */
+export const LEGACY_BRAND_TITLE = 'AbiCEO';
 
 export const DEFAULT_COMPANY_PROFILE: CompanyProfile = {
   brandTitle: DEFAULT_BRAND_TITLE,

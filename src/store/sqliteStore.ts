@@ -25,6 +25,7 @@ interface StaffRow {
   role: string;
   emoji: string;
   color: string;
+  avatar_uri: string | null;
   duties: string;
   tone: string;
   skills: string;
@@ -96,6 +97,7 @@ function mapStaff(row: StaffRow): Staff {
     role: row.role,
     emoji: row.emoji,
     color: row.color,
+    avatarUri: row.avatar_uri && row.avatar_uri.length > 0 ? row.avatar_uri : null,
     duties: row.duties,
     tone: row.tone,
     skills: parseJson<StaffSkill[]>(row.skills, []),
@@ -152,7 +154,8 @@ const CREATE_TABLES = [
     name TEXT NOT NULL,
     role TEXT NOT NULL,
     emoji TEXT NOT NULL DEFAULT '🧑‍💼',
-    color TEXT NOT NULL DEFAULT '#EFEBE3',
+    color TEXT NOT NULL DEFAULT '#1A1A1A',
+    avatar_uri TEXT,
     duties TEXT NOT NULL DEFAULT '',
     tone TEXT NOT NULL DEFAULT '',
     skills TEXT NOT NULL DEFAULT '[]',
@@ -209,6 +212,19 @@ const CREATE_TABLES = [
   );`,
 ];
 
+/**
+ * Adds columns introduced after a table already exists on the device.
+ * `CREATE TABLE IF NOT EXISTS` never alters an old table, so an install from
+ * v3 would otherwise lose the profile photo after the update.
+ */
+async function ensureStaffColumns(db: SQLiteDatabase): Promise<void> {
+  const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(staff);');
+  const names = new Set(columns.map((column) => column.name));
+  if (!names.has('avatar_uri')) {
+    await db.execAsync('ALTER TABLE staff ADD COLUMN avatar_uri TEXT;');
+  }
+}
+
 /** expo-sqlite adapter (Android / iOS build). */
 export class SqliteStore implements DataStore {
   private db: SQLiteDatabase | null = null;
@@ -221,6 +237,7 @@ export class SqliteStore implements DataStore {
     for (const statement of CREATE_TABLES) {
       await db.execAsync(statement);
     }
+    await ensureStaffColumns(db);
   }
 
   private async handle(): Promise<SQLiteDatabase> {
@@ -253,7 +270,8 @@ export class SqliteStore implements DataStore {
       name: input.name.trim(),
       role: input.role.trim(),
       emoji: input.emoji?.trim() || '🧑‍💼',
-      color: input.color?.trim() || '#EFEBE3',
+      color: input.color?.trim() || '#1A1A1A',
+      avatarUri: input.avatarUri?.trim() || null,
       duties: input.duties.trim(),
       tone: input.tone?.trim() || '',
       skills: input.skills ?? [],
@@ -264,13 +282,14 @@ export class SqliteStore implements DataStore {
 
     await db.runAsync(
       `INSERT INTO staff
-        (id, name, role, emoji, color, duties, tone, skills, is_active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+        (id, name, role, emoji, color, avatar_uri, duties, tone, skills, is_active, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
       staff.id,
       staff.name,
       staff.role,
       staff.emoji,
       staff.color,
+      staff.avatarUri,
       staff.duties,
       staff.tone,
       JSON.stringify(staff.skills),
@@ -296,12 +315,13 @@ export class SqliteStore implements DataStore {
     };
 
     await db.runAsync(
-      `UPDATE staff SET name = ?, role = ?, emoji = ?, color = ?, duties = ?, tone = ?,
+      `UPDATE staff SET name = ?, role = ?, emoji = ?, color = ?, avatar_uri = ?, duties = ?, tone = ?,
         skills = ?, is_active = ?, updated_at = ? WHERE id = ?;`,
       next.name,
       next.role,
       next.emoji,
       next.color,
+      next.avatarUri,
       next.duties,
       next.tone,
       JSON.stringify(next.skills),

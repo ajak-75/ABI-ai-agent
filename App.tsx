@@ -6,7 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, spacing } from './src/theme';
 import { AppProvider, useApp } from './src/ui/AppContext';
@@ -50,6 +50,37 @@ const TAB_LABELS: Record<keyof RootTabParamList, string> = {
   Settings: '회사',
 };
 
+function TabShell() {
+  // Edge-to-edge Android draws the app behind the system navigation bar, so
+  // the bar's height has to include that inset. A fixed 68px bar (v3) put the
+  // labels underneath the gesture pill and made it untouchable.
+  const insets = useSafeAreaInsets();
+  const bottomInset = Math.max(insets.bottom, 10);
+
+  return (
+    <Tab.Navigator
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        tabBarActiveTintColor: colors.text,
+        tabBarInactiveTintColor: colors.tabInactive,
+        tabBarStyle: [styles.tabBar, { height: 60 + bottomInset, paddingBottom: bottomInset }],
+        tabBarLabelStyle: styles.tabLabel,
+        tabBarIconStyle: styles.tabIcon,
+        tabBarItemStyle: styles.tabItem,
+        tabBarHideOnKeyboard: false,
+        tabBarIcon: ({ color }) => (
+          <Ionicons name={TAB_ICONS[route.name]} size={21} color={color} />
+        ),
+      })}
+    >
+      <Tab.Screen name="Staff" component={StaffScreen} options={{ title: TAB_LABELS.Staff }} />
+      <Tab.Screen name="Chat" component={ChatScreen} options={{ title: TAB_LABELS.Chat }} />
+      <Tab.Screen name="Tasks" component={TaskScreen} options={{ title: TAB_LABELS.Tasks }} />
+      <Tab.Screen name="Settings" component={SettingsScreen} options={{ title: TAB_LABELS.Settings }} />
+    </Tab.Navigator>
+  );
+}
+
 function Shell() {
   const { ready, error, needsOnboarding, brandTitle } = useApp();
 
@@ -89,23 +120,7 @@ function Shell() {
   return (
     <NavigationContainer theme={navigationTheme}>
       <StatusBar style="dark" />
-      <Tab.Navigator
-        screenOptions={({ route }) => ({
-          headerShown: false,
-          tabBarActiveTintColor: colors.text,
-          tabBarInactiveTintColor: colors.tabInactive,
-          tabBarStyle: styles.tabBar,
-          tabBarLabelStyle: styles.tabLabel,
-          tabBarIcon: ({ color }) => (
-            <Ionicons name={TAB_ICONS[route.name]} size={21} color={color} />
-          ),
-        })}
-      >
-        <Tab.Screen name="Staff" component={StaffScreen} options={{ title: TAB_LABELS.Staff }} />
-        <Tab.Screen name="Chat" component={ChatScreen} options={{ title: TAB_LABELS.Chat }} />
-        <Tab.Screen name="Tasks" component={TaskScreen} options={{ title: TAB_LABELS.Tasks }} />
-        <Tab.Screen name="Settings" component={SettingsScreen} options={{ title: TAB_LABELS.Settings }} />
-      </Tab.Navigator>
+      <TabShell />
     </NavigationContainer>
   );
 }
@@ -136,10 +151,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.divider,
-    height: 68,
     paddingTop: 8,
-    paddingBottom: 10,
     elevation: 0,
+  },
+  tabItem: {
+    paddingTop: 2,
+  },
+  tabIcon: {
+    marginBottom: 0,
   },
   tabLabel: {
     fontSize: 10,

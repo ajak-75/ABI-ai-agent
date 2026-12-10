@@ -13,6 +13,7 @@ import {
   DEFAULT_BRAIN,
   DEFAULT_BRAND_TITLE,
   DEFAULT_COMPANY_PROFILE,
+  LEGACY_BRAND_TITLE,
   SETTING_KEYS,
 } from './types';
 
@@ -89,6 +90,10 @@ async function seedIfNeeded(store: DataStore): Promise<void> {
 async function ensureDefaults(store: DataStore): Promise<void> {
   const brand = await store.getSetting(SETTING_KEYS.brandTitle);
   if (!brand || !brand.trim()) {
+    await store.setSetting(SETTING_KEYS.brandTitle, DEFAULT_BRAND_TITLE);
+  } else if (brand.trim() === LEGACY_BRAND_TITLE) {
+    // v3.1 renamed the app: an untouched old default becomes the new one.
+    // A title the owner typed themselves is never overwritten.
     await store.setSetting(SETTING_KEYS.brandTitle, DEFAULT_BRAND_TITLE);
   }
   const provider = await store.getSetting(SETTING_KEYS.brainProvider);

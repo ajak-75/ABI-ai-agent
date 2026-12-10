@@ -18,10 +18,11 @@ import { STAFF_SKILL_LABELS } from '../../store/types';
 import type { Staff, StaffSkill } from '../../store/types';
 import { colors, monogramTones, radius, spacing } from '../../theme';
 import { useApp } from '../AppContext';
+import { pickAvatarFromPhotoLibrary, removeAvatarFile } from '../avatar';
 import { confirmAction } from '../confirm';
 import { noFocusRing } from '../inputStyles';
 import { MiniSwitch } from './MiniSwitch';
-import { Monogram } from './Monogram';
+import { StaffAvatar } from './StaffAvatar';
 
 const ALL_SKILLS = Object.keys(STAFF_SKILL_LABELS) as StaffSkill[];
 
@@ -38,6 +39,8 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
   const [role, setRole] = useState('');
   const [emoji, setEmoji] = useState('🧑‍💼');
   const [color, setColor] = useState<string>(monogramTones[0].background);
+  const [avatarUri, setAvatarUri] = useState<string | null>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
   const [duties, setDuties] = useState('');
   const [tone, setTone] = useState('');
   const [skills, setSkills] = useState<StaffSkill[]>([]);
@@ -52,6 +55,7 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
       setRole(staff.role);
       setEmoji(staff.emoji);
       setColor(staff.color);
+      setAvatarUri(staff.avatarUri);
       setDuties(staff.duties);
       setTone(staff.tone);
       setSkills(staff.skills);
@@ -61,6 +65,7 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
       setRole('');
       setEmoji('🧑‍💼');
       setColor(monogramTones[0].background);
+      setAvatarUri(null);
       setDuties('');
       setTone('');
       setSkills(['checklist', 'web_search']);
@@ -80,6 +85,24 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
     );
   };
 
+  const choosePhoto = async () => {
+    if (avatarBusy) return;
+    setAvatarBusy(true);
+    setError(null);
+    const outcome = await pickAvatarFromPhotoLibrary();
+    setAvatarBusy(false);
+    if (outcome.status === 'picked') {
+      setAvatarUri(outcome.uri);
+    } else if (outcome.status === 'denied' || outcome.status === 'failed') {
+      setError(outcome.message);
+    }
+  };
+
+  const clearPhoto = () => {
+    setAvatarUri(null);
+    setError(null);
+  };
+
   const handleSave = async () => {
     if (!canSave || saving) return;
     setSaving(true);
@@ -91,6 +114,7 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
         role: role.trim(),
         emoji,
         color,
+        avatarUri,
         duties: duties.trim(),
         tone: tone.trim(),
         skills,
@@ -99,6 +123,10 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
       const saved = staff
         ? await store.updateStaff(staff.id, payload)
         : await store.createStaff(payload);
+      // The replaced photo file is only removed once the new state is stored.
+      if (staff?.avatarUri && staff.avatarUri !== avatarUri) {
+        await removeAvatarFile(staff.avatarUri);
+      }
       await store.recordAudit(staff ? 'staff.updated' : 'staff.hired', `${payload.name} · ${payload.role}`);
       bumpVersion();
       onSaved(saved, false);
@@ -158,10 +186,18 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <View style={styles.profileRow}>
-              <Monogram name={name.trim() || '·'} seed={staff?.id} color={color} size={54} />
-              <View style={styles.previewText}>
-                <Text style={styles.previewName} numberOfLines={1}>
+            <View style={avatarUri ? styles.profileColumn : styles.profileRow}>
+              <StaffAvatar
+                staff={{ name: name.trim() || '·', color, avatarUri, emoji, id: staff?.id }}
+                size={avatarUri ? 76 : 54}
+                photoTestID="editor-avatar-photo"
+              />
+              <View style={avatarUri ? styles.previewTextCentered : styles.previewText}>
+                <Text
+                  testID="editor-profile-name"
+                  style={styles.previewName}
+                  numberOfLines={1}
+                >
                   {name.trim() || '이름을 정해 주세요'}
                 </Text>
                 <Text style={styles.previewRole} numberOfLines={1}>
@@ -169,6 +205,34 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
                 </Text>
               </View>
             </View>
+
+            <View style={styles.photoRow}>
+              <Pressable
+                accessibilityLabel="사진첩에서 사진 선택"
+                onPress={() => void choosePhoto()}
+                disabled={avatarBusy}
+                style={({ pressed }) => [styles.photoButton, pressed && styles.pressed, avatarBusy && styles.photoButtonBusy]}
+              >
+                <Ionicons name="images-outline" size={14} color={colors.onAccent} />
+                <Text style={styles.photoButtonLabel}>
+                  {avatarBusy ? '사진첩 여는 중' : avatarUri ? '사진 바꾸기' : '사진첩에서 선택'}
+                </Text>
+              </Pressable>
+              {avatarUri ? (
+                <Pressable
+                  accessibilityLabel="프로필 사진 삭제"
+                  onPress={clearPhoto}
+                  style={({ pressed }) => [styles.photoDelete, pressed && styles.pressed]}
+                >
+                  <Ionicons name="trash-outline" size={13} color={colors.textMuted} />
+                  <Text style={styles.photoDeleteLabel}>사진 삭제</Text>
+                </Pressable>
+              ) : null}
+            </View>
+            <Text style={styles.photoHint}>
+              사진을 넣으면 프로필 사진 바로 아래에 이름이 표시됩니다. 사진이 없으면 쨍한 색 원형에 이름 첫 글자를
+              씁니다.
+            </Text>
 
             <Text style={styles.label}>모노그램 톤</Text>
             <View style={styles.colorRow}>
@@ -181,7 +245,14 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
                     onPress={() => setColor(item.background)}
                     style={[styles.colorDot, { backgroundColor: item.background }, active && styles.colorDotActive]}
                   >
-                    {active ? <Ionicons name="checkmark" size={13} color={item.ink} /> : null}
+                    <Text style={[styles.colorDotLetter, { color: item.ink }]}>
+                      {name.trim() ? Array.from(name.trim())[0].toUpperCase() : '·'}
+                    </Text>
+                    {active ? (
+                      <View style={styles.colorDotCheck}>
+                        <Ionicons name="checkmark" size={10} color={item.ink} />
+                      </View>
+                    ) : null}
                   </Pressable>
                 );
               })}
@@ -306,20 +377,78 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingVertical: spacing.md,
   },
+  profileColumn: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xs,
+  },
   previewText: { flex: 1, gap: 2 },
+  previewTextCentered: { alignItems: 'center', gap: 2 },
   previewName: { fontSize: 18, fontWeight: '600', letterSpacing: -0.4, color: colors.text },
   previewRole: { fontSize: 11.5, letterSpacing: 0.2, color: colors.textMuted },
+  photoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    paddingTop: spacing.md,
+  },
+  photoButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 9,
+    borderRadius: radius.pill,
+    backgroundColor: colors.accent,
+  },
+  photoButtonBusy: { opacity: 0.6 },
+  photoButtonLabel: { fontSize: 12, fontWeight: '600', letterSpacing: 0.2, color: colors.onAccent },
+  photoDelete: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 9,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.borderStrong,
+  },
+  photoDeleteLabel: { fontSize: 11.5, fontWeight: '600', letterSpacing: 0.1, color: colors.textMuted },
+  photoHint: {
+    marginTop: spacing.sm,
+    fontSize: 10.5,
+    lineHeight: 16,
+    letterSpacing: 0.1,
+    color: colors.textFaint,
+    textAlign: 'center',
+  },
   colorRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingVertical: spacing.sm, alignItems: 'center' },
   colorDot: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
-  colorDotActive: { borderWidth: 1.5, borderColor: colors.text },
+  colorDotActive: { borderWidth: 2, borderColor: colors.text },
+  colorDotLetter: { fontSize: 13, fontWeight: '700', includeFontPadding: false },
+  colorDotCheck: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.borderStrong,
+  },
   toneHint: { fontSize: 10, letterSpacing: 0.1, color: colors.textFaint },
   input: {
     minHeight: 46,
@@ -369,4 +498,5 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   deleteLabel: { fontSize: 12, fontWeight: '600', letterSpacing: 0.2, color: colors.danger },
+  pressed: { opacity: 0.7 },
 });
