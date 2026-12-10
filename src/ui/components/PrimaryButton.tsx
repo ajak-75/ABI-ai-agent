@@ -17,8 +17,8 @@ interface PrimaryButtonProps {
 
 const BACKGROUNDS: Record<Variant, string> = {
   primary: colors.accent,
-  secondary: colors.surfaceMuted,
-  danger: colors.dangerSoft,
+  secondary: 'transparent',
+  danger: 'transparent',
   ghost: 'transparent',
 };
 
@@ -26,9 +26,10 @@ const TEXT_COLORS: Record<Variant, string> = {
   primary: colors.onAccent,
   secondary: colors.text,
   danger: colors.danger,
-  ghost: colors.accent,
+  ghost: colors.textMuted,
 };
 
+/** Charcoal ink button — the single action color of the app. */
 export function PrimaryButton({
   label,
   onPress,
@@ -48,6 +49,7 @@ export function PrimaryButton({
         styles.button,
         small && styles.small,
         { backgroundColor: BACKGROUNDS[variant] },
+        variant !== 'primary' && styles.outlined,
         variant === 'ghost' && styles.ghost,
         pressed && !isInactive && styles.pressed,
         isInactive && styles.inactive,
@@ -67,33 +69,38 @@ export function PrimaryButton({
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: 46,
-    paddingHorizontal: spacing.lg,
+    minHeight: 48,
+    paddingHorizontal: spacing.xl,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   small: {
-    minHeight: 34,
-    paddingHorizontal: spacing.md,
+    minHeight: 36,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.sm,
   },
-  ghost: {
+  outlined: {
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
+  },
+  ghost: {
+    borderWidth: 0,
   },
   pressed: {
-    opacity: 0.82,
+    opacity: 0.86,
   },
   inactive: {
-    opacity: 0.45,
+    opacity: 0.32,
   },
   label: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 14.5,
+    fontWeight: '600',
+    letterSpacing: 0.2,
   },
   smallLabel: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: '600',
+    letterSpacing: 0.2,
   },
 });

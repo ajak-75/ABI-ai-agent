@@ -2,17 +2,22 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react';
 
 import {
+  completeOnboarding,
   getStore,
+  hasFinishedOnboarding,
   loadProfile,
   normalizeBrandTitle,
+  resetToOnboarding,
   saveProfile,
 } from '../store';
-import type { CompanyProfile, Staff } from '../store/types';
+import type { CompanyProfile, Staff, StartMode } from '../store/types';
 import { DEFAULT_COMPANY_PROFILE } from '../store/types';
 
 interface AppStateValue {
   ready: boolean;
   error: string | null;
+  /** First run (or a deliberate reset): show the welcome screen instead of the tabs. */
+  needsOnboarding: boolean;
   brandTitle: string;
   profile: CompanyProfile;
   staff: Staff[];
@@ -23,6 +28,10 @@ interface AppStateValue {
   reloadStaff: () => Promise<void>;
   setBrandTitle: (title: string) => Promise<void>;
   updateProfile: (patch: Partial<CompanyProfile>) => Promise<void>;
+  /** Welcome screen: save the CEO title, pick the team, enter the command center. */
+  startCommander: (title: string, mode: StartMode) => Promise<void>;
+  /** 회사·설정 → 초기 화면(신규 회원)으로 리셋. */
+  restartFromOnboarding: () => Promise<void>;
 }
 
 const AppStateContext = createContext<AppStateValue | null>(null);
@@ -30,6 +39,7 @@ const AppStateContext = createContext<AppStateValue | null>(null);
 export function AppProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [profile, setProfile] = useState<CompanyProfile>(DEFAULT_COMPANY_PROFILE);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [version, setVersion] = useState(0);
@@ -55,9 +65,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const nextProfile = await loadProfile();
         const store = await getStore();
         const staffList = await store.listStaff();
+        const onboarded = await hasFinishedOnboarding();
         if (cancelled) return;
         setProfile(nextProfile);
         setStaff(staffList);
+        setNeedsOnboarding(!onboarded);
         setReady(true);
       } catch (caught) {
         if (!cancelled) {
@@ -99,12 +111,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [bumpVersion]
   );
 
+  const startCommander = useCallback(
+    async (title: string, mode: StartMode) => {
+      await completeOnboarding(title, mode);
+      const nextProfile = await loadProfile();
+      const store = await getStore();
+      setProfile(nextProfile);
+      setStaff(await store.listStaff());
+      setNeedsOnboarding(false);
+      bumpVersion();
+    },
+    [bumpVersion]
+  );
+
+  const restartFromOnboarding = useCallback(async () => {
+    await resetToOnboarding();
+    const nextProfile = await loadProfile();
+    const store = await getStore();
+    setProfile(nextProfile);
+    setStaff(await store.listStaff());
+    setNeedsOnboarding(true);
+    bumpVersion();
+  }, [bumpVersion]);
+
   const activeStaff = useMemo(() => staff.filter((member) => member.isActive), [staff]);
 
   const value = useMemo<AppStateValue>(
     () => ({
       ready,
       error,
+      needsOnboarding,
       brandTitle: profile.brandTitle,
       profile,
       staff,
@@ -115,10 +151,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
       reloadStaff,
       setBrandTitle,
       updateProfile,
+      startCommander,
+      restartFromOnboarding,
     }),
     [
       ready,
       error,
+      needsOnboarding,
       profile,
       staff,
       activeStaff,
@@ -128,6 +167,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       reloadStaff,
       setBrandTitle,
       updateProfile,
+      startCommander,
+      restartFromOnboarding,
     ]
   );
 

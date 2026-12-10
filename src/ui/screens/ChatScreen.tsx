@@ -4,7 +4,6 @@ import type { RouteProp } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -21,7 +20,10 @@ import { getStore } from '../../store';
 import type { ChatMessage, Thread } from '../../store/types';
 import { colors, radius, spacing } from '../../theme';
 import { useApp } from '../AppContext';
+import { confirmAction } from '../confirm';
+import { noFocusRing } from '../inputStyles';
 import { ChatBubble } from '../components/ChatBubble';
+import { Monogram } from '../components/Monogram';
 import { Screen } from '../components/Screen';
 import type { RootTabParamList } from '../navigation';
 
@@ -91,20 +93,20 @@ export function ChatScreen() {
 
   const clearThread = () => {
     if (!thread) return;
-    Alert.alert('이 대화를 지울까요?', '이 업무실의 메시지만 삭제됩니다. 다른 직원 대화는 남습니다.', [
-      { text: '취소', style: 'cancel' },
+    confirmAction(
       {
-        text: '지우기',
-        style: 'destructive',
-        onPress: () => {
-          void (async () => {
-            const store = await getStore();
-            await store.clearThread(thread.id);
-            setMessages([]);
-          })();
-        },
+        title: '이 대화를 지울까요?',
+        message: '이 업무실의 메시지만 삭제됩니다. 다른 직원 대화는 남습니다.',
+        confirmLabel: '지우기',
       },
-    ]);
+      () => {
+        void (async () => {
+          const store = await getStore();
+          await store.clearThread(thread.id);
+          setMessages([]);
+        })();
+      }
+    );
   };
 
   const handleSend = async (rawText?: string) => {
@@ -135,7 +137,7 @@ export function ChatScreen() {
         const failures: string[] = [];
 
         for (const member of targets) {
-          setBusyLabel(`${member.emoji} ${member.name} 보고 작성 중…`);
+          setBusyLabel(`${member.name} · 보고 작성 중`);
           try {
             const response = await respond({
               staff: member,
@@ -180,7 +182,7 @@ export function ChatScreen() {
           return;
         }
 
-        setBusyLabel(`${member.emoji} ${member.name} 서치 후 보고 작성 중…`);
+        setBusyLabel(`${member.name} · 서치 후 보고 작성 중`);
         const response = await respond({ staff: member, text, profile });
         await store.appendMessage({
           threadId: thread.id,
@@ -215,26 +217,29 @@ export function ChatScreen() {
   };
 
   const subtitle = meetingMode
-    ? `${brandTitle} 전체 회의 · ${participants.length}명 동시 보고`
+    ? participants.length > 0
+      ? `전체 회의 · ${participants.length}명 동시 보고`
+      : '전체 회의 · 직원을 먼저 채용하세요'
     : selectedStaff
-      ? `${selectedStaff.name} · ${selectedStaff.role}`
+      ? selectedStaff.role
       : `${brandTitle} 업무실`;
 
   const renderEmpty = () => (
     <View style={styles.emptyBlock}>
-      <View style={styles.emptyIcon}>
-        <Ionicons
-          name={meetingMode ? 'megaphone-outline' : 'chatbubble-ellipses-outline'}
-          size={24}
-          color={colors.accent}
-        />
-      </View>
+      <Ionicons
+        name={meetingMode ? 'megaphone-outline' : 'chatbubble-ellipses-outline'}
+        size={22}
+        color={colors.textFaint}
+        style={styles.emptyIcon}
+      />
       <Text style={styles.emptyTitle}>
-        {meetingMode ? '📢 전체 회의를 시작하세요' : '첫 지시를 내려 보세요'}
+        {meetingMode ? '전체 회의를 시작하세요' : '첫 지시를 내려 보세요'}
       </Text>
       <Text style={styles.emptyDescription}>
         {meetingMode
-          ? `${participants.map((member) => member.emoji + ' ' + member.name).join(' · ')}\n안건을 보내면 각자 자기 업무 관점으로 1건씩 보고합니다.`
+          ? participants.length > 0
+            ? `${participants.map((member) => member.name).join(' · ')}\n안건을 보내면 각자 자기 업무 관점으로 1건씩 보고합니다.`
+            : '직원을 채용하면 회의에 참여한 전원이 각자 관점으로 보고합니다.'
           : selectedStaff
             ? selectedStaff.duties
             : '직원을 고르면 그 직원의 업무실로 들어갑니다.'}
@@ -263,7 +268,7 @@ export function ChatScreen() {
           onPress={clearThread}
           style={({ pressed }) => [styles.clearButton, pressed && styles.pressed]}
         >
-          <Ionicons name="trash-outline" size={16} color={colors.textMuted} />
+          <Ionicons name="trash-outline" size={15} color={colors.textMuted} />
         </Pressable>
       }
     >
@@ -274,11 +279,12 @@ export function ChatScreen() {
           contentContainerStyle={styles.selectorRow}
         >
           <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: meetingMode }}
             onPress={() => setSelectedStaffId(null)}
             style={[styles.staffChip, meetingMode && styles.staffChipActive]}
           >
-            <Text style={[styles.staffChipEmoji, meetingMode && styles.staffChipTextActive]}>📢</Text>
-            <Text style={[styles.staffChipLabel, meetingMode && styles.staffChipTextActive]}>
+            <Text style={[styles.staffChipLabel, meetingMode && styles.staffChipLabelActive]}>
               전체 회의
             </Text>
           </Pressable>
@@ -287,17 +293,26 @@ export function ChatScreen() {
             return (
               <Pressable
                 key={member.id}
+                accessibilityState={{ selected: active }}
                 onPress={() => setSelectedStaffId(member.id)}
                 style={[styles.staffChip, active && styles.staffChipActive]}
               >
-                <Text style={styles.staffChipEmoji}>{member.emoji}</Text>
+                <Monogram
+                  name={member.name}
+                  seed={member.id}
+                  color={member.color}
+                  size={18}
+                  variant={active ? 'onDark' : 'solid'}
+                />
                 <Text
-                  style={[styles.staffChipLabel, active && styles.staffChipTextActive]}
+                  style={[styles.staffChipLabel, active && styles.staffChipLabelActive]}
                   numberOfLines={1}
                 >
                   {member.name}
                 </Text>
-                {!member.isActive ? <Text style={styles.inactiveDot}>·</Text> : null}
+                {!member.isActive ? (
+                  <Text style={[styles.inactiveMark, active && styles.staffChipLabelActive]}>·</Text>
+                ) : null}
               </Pressable>
             );
           })}
@@ -318,7 +333,9 @@ export function ChatScreen() {
           ref={listRef}
           data={messages}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <ChatBubble message={item} showStaffName={meetingMode} />}
+          renderItem={({ item }) => (
+            <ChatBubble message={item} staff={staff} showStaffName={meetingMode} />
+          )}
           contentContainerStyle={styles.listContent}
           ListEmptyComponent={loading ? undefined : renderEmpty()}
           keyboardShouldPersistTaps="handled"
@@ -327,12 +344,12 @@ export function ChatScreen() {
 
         {busyLabel ? (
           <View style={styles.busyRow}>
-            <ActivityIndicator size="small" color={colors.accent} />
+            <ActivityIndicator size="small" color={colors.text} />
             <Text style={styles.busyText}>{busyLabel}</Text>
           </View>
         ) : (
           <View style={styles.policyRow}>
-            <Ionicons name="search" size={11} color={colors.textFaint} />
+            <Ionicons name="search" size={10} color={colors.textFaint} />
             <Text style={styles.policyText}>
               답변 전 실시간 서치 · 확인 안 된 수치는 [미확인]으로 보고
             </Text>
@@ -360,7 +377,7 @@ export function ChatScreen() {
               (!input.trim() || busyLabel) && styles.sendDisabled,
             ]}
           >
-            <Ionicons name="arrow-up" size={20} color={colors.onAccent} />
+            <Ionicons name="arrow-up" size={18} color={colors.onAccent} />
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -372,58 +389,66 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   selectorWrap: {
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-    paddingBottom: spacing.sm,
+    borderBottomColor: colors.divider,
+    paddingBottom: spacing.md,
   },
   selectorRow: {
-    paddingHorizontal: spacing.lg,
-    gap: spacing.sm,
+    paddingHorizontal: spacing.xl,
+    gap: 6,
+    alignItems: 'center',
   },
   staffChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    maxWidth: 140,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 7,
+    gap: 5,
+    maxWidth: 150,
+    paddingLeft: 6,
+    paddingRight: spacing.md,
+    paddingVertical: 5,
     borderRadius: radius.pill,
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
-  staffChipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  staffChipEmoji: { fontSize: 13 },
-  staffChipLabel: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
-  staffChipTextActive: { color: colors.onAccent },
-  inactiveDot: { fontSize: 14, color: colors.textFaint, marginLeft: -2 },
+  staffChipActive: {
+    backgroundColor: colors.accent,
+    borderColor: colors.accent,
+    paddingLeft: spacing.md,
+  },
+  staffChipLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.1,
+    color: colors.textMuted,
+  },
+  staffChipLabelActive: { color: colors.onAccent },
+  inactiveMark: { fontSize: 12, color: colors.textFaint, marginLeft: -2 },
   clearButton: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
-  listContent: { paddingTop: spacing.md, paddingBottom: spacing.md, flexGrow: 1 },
+  listContent: { paddingTop: spacing.lg, paddingBottom: spacing.md, flexGrow: 1 },
   emptyBlock: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.xl + 4,
     gap: spacing.sm,
     paddingTop: spacing.xl,
   },
-  emptyIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: colors.accentSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
+  emptyIcon: { marginBottom: spacing.xs },
+  emptyTitle: {
+    fontSize: 17,
+    fontWeight: '600',
+    letterSpacing: -0.4,
+    color: colors.text,
+    textAlign: 'center',
   },
-  emptyTitle: { fontSize: 16, fontWeight: '800', color: colors.text, textAlign: 'center' },
   emptyDescription: {
     fontSize: 12.5,
     lineHeight: 19,
@@ -435,57 +460,66 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.sm,
     justifyContent: 'center',
-    marginTop: spacing.md,
+    marginTop: spacing.lg,
   },
   suggestion: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md + 2,
+    paddingVertical: spacing.sm + 2,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderStrong,
+    borderColor: colors.border,
     maxWidth: '100%',
   },
-  suggestionPressed: { backgroundColor: colors.accentSoft },
-  suggestionText: { fontSize: 12, lineHeight: 18, color: colors.textMuted, fontWeight: '600' },
+  suggestionPressed: { backgroundColor: colors.surfaceMuted },
+  suggestionText: {
+    fontSize: 11.5,
+    lineHeight: 17,
+    letterSpacing: 0.1,
+    color: colors.textMuted,
+  },
   busyRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.xl,
     paddingVertical: spacing.sm,
   },
-  busyText: { fontSize: 12, fontWeight: '700', color: colors.accent },
+  busyText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    letterSpacing: 0.2,
+    color: colors.text,
+  },
   policyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: spacing.lg,
+    gap: 5,
+    paddingHorizontal: spacing.xl,
     paddingTop: spacing.xs,
   },
-  policyText: { fontSize: 10.5, color: colors.textFaint },
+  policyText: { fontSize: 10, letterSpacing: 0.1, color: colors.textFaint },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.xl,
     paddingTop: spacing.sm,
     paddingBottom: spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
+    borderTopColor: colors.divider,
     backgroundColor: colors.background,
   },
   input: {
     flex: 1,
+    ...noFocusRing,
     minHeight: 44,
     maxHeight: 110,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.md - 2,
-    paddingBottom: spacing.md - 2,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
+    paddingHorizontal: spacing.md + 2,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
     fontSize: 14,
     color: colors.text,
   },
@@ -497,14 +531,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sendDisabled: { opacity: 0.35 },
-  pressed: { opacity: 0.8 },
+  sendDisabled: { opacity: 0.25 },
+  pressed: { opacity: 0.7 },
   errorBox: {
-    marginHorizontal: spacing.lg,
+    marginHorizontal: spacing.xl,
     marginTop: spacing.sm,
     padding: spacing.md,
     borderRadius: radius.md,
     backgroundColor: colors.dangerSoft,
   },
-  errorText: { fontSize: 12, color: colors.danger },
+  errorText: { fontSize: 11.5, lineHeight: 17, color: colors.danger },
 });

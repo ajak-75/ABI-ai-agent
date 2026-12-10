@@ -1,15 +1,17 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { ChatMessage } from '../../store/types';
+import type { ChatMessage, Staff } from '../../store/types';
 import { colors, radius, spacing } from '../../theme';
 import { ActionBar, CopyButton, SourceChips } from './MessageExtras';
+import { Monogram } from './Monogram';
 
 interface ChatBubbleProps {
   message: ChatMessage;
+  staff?: Staff[];
   showStaffName: boolean;
 }
 
-export function ChatBubble({ message, showStaffName }: ChatBubbleProps) {
+export function ChatBubble({ message, staff, showStaffName }: ChatBubbleProps) {
   const isUser = message.role === 'user';
 
   if (isUser) {
@@ -22,24 +24,32 @@ export function ChatBubble({ message, showStaffName }: ChatBubbleProps) {
     );
   }
 
+  const author = staff?.find((member) => member.id === message.staffId) ?? null;
+
   return (
     <View style={[styles.row, styles.rowAssistant]}>
       <View style={styles.assistantWrap}>
         {showStaffName && message.staffName ? (
           <View style={styles.staffLine}>
-            <Text style={styles.staffEmoji}>{message.staffEmoji ?? '🧑‍💼'}</Text>
+            <Monogram
+              name={message.staffName}
+              seed={message.staffId ?? message.staffName}
+              color={author?.color}
+              size={18}
+            />
             <Text style={styles.staffName}>{message.staffName}</Text>
+            {author?.role ? <Text style={styles.staffRole}>{author.role}</Text> : null}
           </View>
         ) : null}
         <View style={[styles.bubble, styles.assistantBubble]}>
           <Text style={styles.assistantText}>{message.content}</Text>
 
+          <SourceChips sources={message.sources} />
+          <ActionBar actions={message.actions} />
+
           <View style={styles.footer}>
             <CopyButton text={message.content} />
           </View>
-
-          <SourceChips sources={message.sources} />
-          <ActionBar actions={message.actions} />
         </View>
       </View>
     </View>
@@ -48,34 +58,54 @@ export function ChatBubble({ message, showStaffName }: ChatBubbleProps) {
 
 const styles = StyleSheet.create({
   row: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.xl,
     marginBottom: spacing.md,
     flexDirection: 'row',
   },
   rowUser: { justifyContent: 'flex-end' },
   rowAssistant: { justifyContent: 'flex-start' },
-  assistantWrap: { maxWidth: '94%', gap: 4 },
-  staffLine: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingLeft: 2 },
-  staffEmoji: { fontSize: 13 },
-  staffName: { fontSize: 12, fontWeight: '800', color: colors.text },
+  assistantWrap: { maxWidth: '96%', gap: 6 },
+  staffLine: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 2 },
+  staffName: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    letterSpacing: 0.2,
+    color: colors.text,
+  },
+  staffRole: {
+    fontSize: 10.5,
+    letterSpacing: 0.1,
+    color: colors.textFaint,
+  },
   bubble: {
     borderRadius: radius.lg,
-    paddingHorizontal: spacing.md + 2,
-    paddingVertical: spacing.sm + 4,
-    gap: 6,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md + 2,
+    gap: 8,
   },
   userBubble: {
     maxWidth: '82%',
     backgroundColor: colors.bubbleUser,
-    borderBottomRightRadius: radius.sm,
+    borderBottomRightRadius: 5,
+    paddingVertical: spacing.sm + 4,
   },
   assistantBubble: {
     backgroundColor: colors.bubbleAi,
-    borderBottomLeftRadius: radius.sm,
+    borderBottomLeftRadius: 5,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
-  userText: { fontSize: 14.5, lineHeight: 21, color: colors.bubbleUserText },
-  assistantText: { fontSize: 13.5, lineHeight: 20.5, color: colors.bubbleAiText },
-  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
+  userText: {
+    fontSize: 14,
+    lineHeight: 21,
+    letterSpacing: -0.1,
+    color: colors.bubbleUserText,
+  },
+  assistantText: {
+    fontSize: 13.5,
+    lineHeight: 21,
+    letterSpacing: -0.1,
+    color: colors.bubbleAiText,
+  },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start' },
 });

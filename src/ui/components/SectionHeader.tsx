@@ -9,37 +9,40 @@ interface SectionHeaderProps {
   action?: ReactNode;
 }
 
+/** A quiet editorial rule: small letterspaced label over a hairline. */
 export function SectionHeader({ title, caption, action }: SectionHeaderProps) {
   return (
-    <View style={styles.row}>
-      <View style={styles.textBlock}>
+    <View style={styles.block}>
+      <View style={styles.row}>
         <Text style={styles.title}>{title}</Text>
-        {caption ? <Text style={styles.caption}>{caption}</Text> : null}
+        {action}
       </View>
-      {action}
+      {caption ? <Text style={styles.caption}>{caption}</Text> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  block: {
+    marginTop: spacing.xl,
+    marginBottom: spacing.sm,
+    gap: 3,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
-    marginBottom: spacing.sm,
-  },
-  textBlock: {
-    flex: 1,
-    gap: 2,
   },
   title: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 12.5,
+    fontWeight: '600',
+    letterSpacing: 0.8,
     color: colors.text,
   },
   caption: {
-    fontSize: 12,
+    fontSize: 11,
+    letterSpacing: 0.1,
     color: colors.textFaint,
   },
 });

@@ -1,12 +1,12 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, radius, spacing } from '../../theme';
+import { colors, radius } from '../../theme';
 
 export type ChipTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger';
 
 const TONES: Record<ChipTone, { background: string; text: string }> = {
-  neutral: { background: colors.surfaceMuted, text: colors.textMuted },
-  accent: { background: colors.accentSoft, text: colors.accent },
+  neutral: { background: 'transparent', text: colors.textMuted },
+  accent: { background: colors.surfaceSunken, text: colors.text },
   success: { background: colors.successSoft, text: colors.success },
   warning: { background: colors.warningSoft, text: colors.warning },
   danger: { background: colors.dangerSoft, text: colors.danger },
@@ -17,6 +17,7 @@ interface ChipProps {
   tone?: ChipTone;
 }
 
+/** A quiet word, not a candy pill. */
 export function Chip({ label, tone = 'neutral' }: ChipProps) {
   const palette = TONES[tone];
   return (
@@ -30,13 +31,14 @@ export function Chip({ label, tone = 'neutral' }: ChipProps) {
 
 const styles = StyleSheet.create({
   chip: {
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
     borderRadius: radius.pill,
     alignSelf: 'flex-start',
   },
   label: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: 10.5,
+    fontWeight: '600',
+    letterSpacing: 0.2,
   },
 });

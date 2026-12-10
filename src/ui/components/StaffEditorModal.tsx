@@ -1,25 +1,27 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { getStore, STAFF_COLORS, STAFF_EMOJIS } from '../../store';
+import { getStore } from '../../store';
 import { STAFF_SKILL_LABELS } from '../../store/types';
 import type { Staff, StaffSkill } from '../../store/types';
-import { colors, radius, spacing } from '../../theme';
+import { colors, monogramTones, radius, spacing } from '../../theme';
 import { useApp } from '../AppContext';
+import { confirmAction } from '../confirm';
+import { noFocusRing } from '../inputStyles';
+import { MiniSwitch } from './MiniSwitch';
+import { Monogram } from './Monogram';
 
 const ALL_SKILLS = Object.keys(STAFF_SKILL_LABELS) as StaffSkill[];
 
@@ -35,7 +37,7 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
   const [name, setName] = useState('');
   const [role, setRole] = useState('');
   const [emoji, setEmoji] = useState('🧑‍💼');
-  const [color, setColor] = useState(STAFF_COLORS[0]);
+  const [color, setColor] = useState<string>(monogramTones[0].background);
   const [duties, setDuties] = useState('');
   const [tone, setTone] = useState('');
   const [skills, setSkills] = useState<StaffSkill[]>([]);
@@ -58,7 +60,7 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
       setName('');
       setRole('');
       setEmoji('🧑‍💼');
-      setColor(STAFF_COLORS[(STAFF_COLORS.length - 3) % STAFF_COLORS.length]);
+      setColor(monogramTones[0].background);
       setDuties('');
       setTone('');
       setSkills(['checklist', 'web_search']);
@@ -97,7 +99,7 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
       const saved = staff
         ? await store.updateStaff(staff.id, payload)
         : await store.createStaff(payload);
-      await store.recordAudit(staff ? 'staff.updated' : 'staff.hired', `${payload.emoji} ${payload.name} · ${payload.role}`);
+      await store.recordAudit(staff ? 'staff.updated' : 'staff.hired', `${payload.name} · ${payload.role}`);
       bumpVersion();
       onSaved(saved, false);
     } catch (caught) {
@@ -109,25 +111,21 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
 
   const handleDelete = () => {
     if (!staff) return;
-    Alert.alert(
-      `${staff.name}을(를) 내보낼까요?`,
-      '이 직원의 대화방도 함께 사라집니다. 할 일 기록은 남습니다.',
-      [
-        { text: '취소', style: 'cancel' },
-        {
-          text: '내보내기',
-          style: 'destructive',
-          onPress: () => {
-            void (async () => {
-              const store = await getStore();
-              await store.deleteStaff(staff.id);
-              await store.recordAudit('staff.removed', `${staff.name} · ${staff.role}`);
-              bumpVersion();
-              onSaved(null, true);
-            })();
-          },
-        },
-      ]
+    confirmAction(
+      {
+        title: `${staff.name}을(를) 내보낼까요?`,
+        message: '이 직원의 대화방도 함께 사라집니다. 할 일 기록은 남습니다.',
+        confirmLabel: '내보내기',
+      },
+      () => {
+        void (async () => {
+          const store = await getStore();
+          await store.deleteStaff(staff.id);
+          await store.recordAudit('staff.removed', `${staff.name} · ${staff.role}`);
+          bumpVersion();
+          onSaved(null, true);
+        })();
+      }
     );
   };
 
@@ -136,14 +134,14 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
         <View style={styles.header}>
           <Pressable onPress={onClose} hitSlop={10} style={styles.headerButton}>
-            <Ionicons name="close" size={22} color={colors.textMuted} />
+            <Ionicons name="close" size={20} color={colors.text} />
           </Pressable>
           <Text style={styles.headerTitle}>{staff ? '직원 정보 수정' : '새 직원 뽑기'}</Text>
           <Pressable
             onPress={() => void handleSave()}
             disabled={!canSave || saving}
             hitSlop={10}
-            style={styles.headerButton}
+            style={[styles.headerButton, styles.headerRightButton]}
           >
             <Text style={[styles.headerSave, (!canSave || saving) && styles.headerSaveDisabled]}>
               {saving ? '저장 중' : '저장'}
@@ -160,41 +158,34 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <Text style={styles.label}>프로필</Text>
             <View style={styles.profileRow}>
-              <View style={[styles.previewAvatar, { backgroundColor: `${color}22`, borderColor: color }]}>
-                <Text style={styles.previewEmoji}>{emoji}</Text>
-              </View>
+              <Monogram name={name.trim() || '·'} seed={staff?.id} color={color} size={54} />
               <View style={styles.previewText}>
-                <Text style={styles.previewName}>{name.trim() || '이름을 정해 주세요'}</Text>
-                <Text style={styles.previewRole}>{role.trim() || '직책'}</Text>
+                <Text style={styles.previewName} numberOfLines={1}>
+                  {name.trim() || '이름을 정해 주세요'}
+                </Text>
+                <Text style={styles.previewRole} numberOfLines={1}>
+                  {role.trim() || '직책'}
+                </Text>
               </View>
             </View>
 
-            <Text style={styles.label}>이모지</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.emojiRow}>
-              {STAFF_EMOJIS.map((item) => (
-                <Pressable
-                  key={item}
-                  onPress={() => setEmoji(item)}
-                  style={[styles.emojiChoice, emoji === item && styles.emojiChoiceActive]}
-                >
-                  <Text style={styles.emojiText}>{item}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-
-            <Text style={styles.label}>색상</Text>
+            <Text style={styles.label}>모노그램 톤</Text>
             <View style={styles.colorRow}>
-              {STAFF_COLORS.map((item) => (
-                <Pressable
-                  key={item}
-                  onPress={() => setColor(item)}
-                  style={[styles.colorDot, { backgroundColor: item }, color === item && styles.colorDotActive]}
-                >
-                  {color === item ? <Ionicons name="checkmark" size={14} color="#FFFFFF" /> : null}
-                </Pressable>
-              ))}
+              {monogramTones.map((item) => {
+                const active = color.toLowerCase() === item.background.toLowerCase();
+                return (
+                  <Pressable
+                    key={item.background}
+                    accessibilityLabel={`모노그램 톤 ${item.background}`}
+                    onPress={() => setColor(item.background)}
+                    style={[styles.colorDot, { backgroundColor: item.background }, active && styles.colorDotActive]}
+                  >
+                    {active ? <Ionicons name="checkmark" size={13} color={item.ink} /> : null}
+                  </Pressable>
+                );
+              })}
+              <Text style={styles.toneHint}>이름 첫 글자에만 쓰입니다</Text>
             </View>
 
             <Text style={styles.label}>이름 (사용자가 자유롭게 지정)</Text>
@@ -264,19 +255,14 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
                 <Text style={styles.activeTitle}>전체 회의에 참여</Text>
                 <Text style={styles.hint}>끄면 직원 목록에는 남지만 회의에서는 빠집니다.</Text>
               </View>
-              <Switch
-                value={isActive}
-                onValueChange={setIsActive}
-                trackColor={{ true: colors.accent, false: colors.borderStrong }}
-                thumbColor={colors.surface}
-              />
+              <MiniSwitch value={isActive} onValueChange={setIsActive} accessibilityLabel="전체 회의에 참여" />
             </View>
 
             {error ? <Text style={styles.error}>{error}</Text> : null}
 
             {staff ? (
-              <Pressable onPress={handleDelete} style={({ pressed }) => [styles.deleteButton, pressed && { opacity: 0.8 }]}>
-                <Ionicons name="trash-outline" size={15} color={colors.danger} />
+              <Pressable onPress={handleDelete} style={({ pressed }) => [styles.deleteButton, pressed && { opacity: 0.7 }]}>
+                <Ionicons name="trash-outline" size={14} color={colors.danger} />
                 <Text style={styles.deleteLabel}>이 직원 내보내기</Text>
               </Pressable>
             ) : null}
@@ -297,114 +283,90 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
+    borderBottomColor: colors.divider,
   },
-  headerButton: { minWidth: 44, minHeight: 32, justifyContent: 'center' },
-  headerTitle: { fontSize: 16, fontWeight: '800', color: colors.text },
-  headerSave: { fontSize: 15, fontWeight: '800', color: colors.accent, textAlign: 'right' },
+  headerButton: { minWidth: 44, minHeight: 30, justifyContent: 'center' },
+  headerRightButton: { alignItems: 'flex-end' },
+  headerTitle: { fontSize: 15, fontWeight: '600', letterSpacing: -0.2, color: colors.text },
+  headerSave: { fontSize: 13.5, fontWeight: '600', letterSpacing: 0.2, color: colors.text, textAlign: 'right' },
   headerSaveDisabled: { color: colors.textFaint },
-  content: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, gap: spacing.xs },
+  content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, gap: spacing.xs },
   label: {
-    fontSize: 12,
-    fontWeight: '800',
+    fontSize: 10.5,
+    fontWeight: '600',
+    letterSpacing: 0.4,
     color: colors.textMuted,
-    marginTop: spacing.md,
+    marginTop: spacing.xl,
   },
   profileRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    padding: spacing.md,
-    marginTop: spacing.sm,
+    paddingVertical: spacing.md,
   },
-  previewAvatar: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-  },
-  previewEmoji: { fontSize: 26 },
   previewText: { flex: 1, gap: 2 },
-  previewName: { fontSize: 16, fontWeight: '800', color: colors.text },
-  previewRole: { fontSize: 12, color: colors.textMuted },
-  emojiRow: { gap: spacing.sm, paddingVertical: spacing.xs },
-  emojiChoice: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emojiChoiceActive: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
-  emojiText: { fontSize: 20 },
-  colorRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingVertical: spacing.xs },
+  previewName: { fontSize: 18, fontWeight: '600', letterSpacing: -0.4, color: colors.text },
+  previewRole: { fontSize: 11.5, letterSpacing: 0.2, color: colors.textMuted },
+  colorRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingVertical: spacing.sm, alignItems: 'center' },
   colorDot: {
     width: 30,
     height: 30,
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
   },
-  colorDotActive: { borderWidth: 2, borderColor: colors.text },
+  colorDotActive: { borderWidth: 1.5, borderColor: colors.text },
+  toneHint: { fontSize: 10, letterSpacing: 0.1, color: colors.textFaint },
   input: {
     minHeight: 46,
+    ...noFocusRing,
     borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderStrong,
+    backgroundColor: colors.surfaceMuted,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    fontSize: 15,
+    fontSize: 14,
     color: colors.text,
   },
-  multiline: { minHeight: 96, textAlignVertical: 'top' },
-  skillWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingVertical: spacing.xs },
+  multiline: { minHeight: 100, textAlignVertical: 'top' },
+  skillWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingVertical: spacing.xs },
   skillChip: {
     paddingHorizontal: spacing.md,
-    paddingVertical: 7,
+    paddingVertical: 6,
     borderRadius: radius.pill,
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderStrong,
   },
-  skillChipActive: { backgroundColor: colors.accentSoft, borderColor: colors.accent },
-  skillLabel: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
-  skillLabelActive: { color: colors.accent },
-  hint: { fontSize: 11, lineHeight: 16, color: colors.textFaint },
+  skillChipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+  skillLabel: { fontSize: 11.5, fontWeight: '600', letterSpacing: 0.1, color: colors.textMuted },
+  skillLabelActive: { color: colors.onAccent },
+  hint: { fontSize: 10.5, lineHeight: 16, letterSpacing: 0.1, color: colors.textFaint },
   activeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    marginTop: spacing.lg,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    padding: spacing.md,
+    marginTop: spacing.xl,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.divider,
+    paddingTop: spacing.lg,
   },
-  activeText: { flex: 1, gap: 2 },
-  activeTitle: { fontSize: 14, fontWeight: '700', color: colors.text },
-  error: { fontSize: 12, color: colors.danger, marginTop: spacing.sm },
+  activeText: { flex: 1, gap: 3 },
+  activeTitle: { fontSize: 13, fontWeight: '600', color: colors.text },
+  error: { fontSize: 11.5, color: colors.danger, marginTop: spacing.sm },
   deleteButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    marginTop: spacing.xl,
+    marginTop: spacing.xxl,
     paddingVertical: spacing.md,
     borderRadius: radius.md,
-    backgroundColor: colors.dangerSoft,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
   },
-  deleteLabel: { fontSize: 13, fontWeight: '700', color: colors.danger },
+  deleteLabel: { fontSize: 12, fontWeight: '600', letterSpacing: 0.2, color: colors.danger },
 });

@@ -138,7 +138,7 @@ function searchBlock(search: SearchOutcome | null, relevantTopic: string): strin
 
 function greeting(staff: Staff, profile: CompanyProfile): string {
   const brand = profile.brandTitle;
-  return `${staff.emoji} ${brand}님, ${staff.role} 담당 ${staff.name}입니다. ${staff.role} 관점에서 보고드립니다.`;
+  return `${brand}님, ${staff.role} 담당 ${staff.name}입니다. ${staff.role} 관점에서 보고드립니다.`;
 }
 
 function toneTail(staff: Staff): string {
@@ -546,8 +546,9 @@ function meetingReport(
   const brand = profile.brandTitle;
   const topic = extractTopic(text);
   const hint = parseDateHint(text);
+  // The bubble header already shows monogram · name · role, so the report
+  // starts with the finding, not a repeated name tag.
   const lines: string[] = [
-    `${staff.emoji} ${staff.name} · ${staff.role}`,
     `${brand}님, ${staff.role} 관점 실행안입니다.`,
     '',
   ];
@@ -603,6 +604,6 @@ export function localReply(input: BrainInput): BrainOutput {
 /** A meeting-ready summary of who answered and what each one owns. */
 export function meetingSummary(staffList: Staff[]): string {
   return staffList
-    .map((staff) => `· ${staff.emoji} ${staff.name} — ${staff.role}: ${staff.duties.slice(0, 40)}…`)
+    .map((staff) => `· ${staff.name} — ${staff.role}: ${staff.duties.slice(0, 40)}…`)
     .join('\n');
 }

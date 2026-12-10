@@ -221,4 +221,14 @@ export const SETTING_KEYS = {
   brainProvider: 'brain_provider',
   searchGrounding: 'search_grounding',
   seeded: 'staff_seeded_v1',
+  /** '1' once the owner has finished the welcome screen. */
+  onboardingDone: 'onboarding_done',
 } as const;
+
+/** How a brand-new owner starts: an empty desk, or the four-person starter team. */
+export type StartMode = 'empty' | 'starter';
+
+export const START_MODE_LABELS: Record<StartMode, string> = {
+  empty: '직접 채용하며 시작하기',
+  starter: '추천 스타터 팀으로 시작하기',
+};

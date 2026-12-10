@@ -3,13 +3,11 @@ import { useFocusEffect } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   TextInput,
   View,
@@ -27,16 +25,19 @@ import type { BrainProvider, BrainSettings } from '../../store/types';
 import { BRAIN_PROVIDER_LABELS, DEFAULT_BRAIN } from '../../store/types';
 import { colors, radius, spacing } from '../../theme';
 import { useApp } from '../AppContext';
+import { confirmAction } from '../confirm';
+import { noFocusRing } from '../inputStyles';
 import { Card } from '../components/Card';
 import { Chip } from '../components/Chip';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { MiniSwitch } from '../components/MiniSwitch';
 import { Screen } from '../components/Screen';
 import { SectionHeader } from '../components/SectionHeader';
 
 const PROVIDERS: BrainProvider[] = ['local', 'groq', 'gemini'];
 
 export function SettingsScreen() {
-  const { profile, staff, brandTitle, updateProfile, reload, bumpVersion } = useApp();
+  const { profile, staff, brandTitle, updateProfile, reload, bumpVersion, restartFromOnboarding } = useApp();
   const [companyName, setCompanyName] = useState(profile.companyName);
   const [ownerName, setOwnerName] = useState(profile.ownerName);
   const [industry, setIndustry] = useState(profile.industry);
@@ -144,22 +145,22 @@ export function SettingsScreen() {
 
   const removeKey = () => {
     if (brain.provider === 'local') return;
-    Alert.alert('API 키를 삭제할까요?', '키만 지우고 다른 데이터는 그대로 둡니다.', [
-      { text: '취소', style: 'cancel' },
+    confirmAction(
       {
-        text: '삭제',
-        style: 'destructive',
-        onPress: () => {
-          void (async () => {
-            await deleteBrainKey(brain.provider);
-            const store = await getStore();
-            await store.recordAudit('brain.key_deleted', brain.provider);
-            setNotice('API 키를 삭제했습니다.');
-            await refresh();
-          })();
-        },
+        title: 'API 키를 삭제할까요?',
+        message: '키만 지우고 다른 데이터는 그대로 둡니다.',
+        confirmLabel: '삭제',
       },
-    ]);
+      () => {
+        void (async () => {
+          await deleteBrainKey(brain.provider);
+          const store = await getStore();
+          await store.recordAudit('brain.key_deleted', brain.provider);
+          setNotice('API 키를 삭제했습니다.');
+          await refresh();
+        })();
+      }
+    );
   };
 
   const toggleGrounding = async (value: boolean) => {
@@ -181,43 +182,54 @@ export function SettingsScreen() {
   };
 
   const clearConversations = () => {
-    Alert.alert('대화 기록을 모두 지울까요?', '직원 업무실·회의 대화만 삭제됩니다. 직원과 할 일은 남습니다.', [
-      { text: '취소', style: 'cancel' },
+    confirmAction(
       {
-        text: '지우기',
-        style: 'destructive',
-        onPress: () => {
-          void (async () => {
-            const store = await getStore();
-            await store.clearConversations();
-            await store.recordAudit('data.conversations_cleared');
-            setNotice('대화 기록을 지웠습니다.');
-            bumpVersion();
-          })();
-        },
+        title: '대화 기록을 모두 지울까요?',
+        message: '직원 업무실·회의 대화만 삭제됩니다. 직원과 할 일은 남습니다.',
+        confirmLabel: '지우기',
       },
-    ]);
+      () => {
+        void (async () => {
+          const store = await getStore();
+          await store.clearConversations();
+          await store.recordAudit('data.conversations_cleared');
+          setNotice('대화 기록을 지웠습니다.');
+          bumpVersion();
+        })();
+      }
+    );
+  };
+
+  const resetToWelcome = () => {
+    confirmAction(
+      {
+        title: '초기 화면(신규 회원)으로 리셋할까요?',
+        message: '직원·대화·할 일·회사 정보가 모두 지워지고, 신규 회원처럼 첫 설정 화면부터 다시 시작합니다.',
+        confirmLabel: '리셋',
+      },
+      () => {
+        void (async () => {
+          await restartFromOnboarding();
+        })();
+      }
+    );
   };
 
   const resetAll = () => {
-    Alert.alert(
-      '전체 초기화할까요?',
-      '직원·대화·할 일·설정이 모두 사라지고 스타터 직원 4명으로 다시 시작합니다.',
-      [
-        { text: '취소', style: 'cancel' },
-        {
-          text: '초기화',
-          style: 'destructive',
-          onPress: () => {
-            void (async () => {
-              await factoryReset();
-              await reload();
-              bumpVersion();
-              setNotice('초기화했습니다. 스타터 직원 4명이 다시 채용되었습니다.');
-            })();
-          },
-        },
-      ]
+    confirmAction(
+      {
+        title: '전체 초기화할까요?',
+        message: '직원·대화·할 일·설정이 모두 사라지고 스타터 직원 4명으로 다시 시작합니다.',
+        confirmLabel: '초기화',
+      },
+      () => {
+        void (async () => {
+          await factoryReset();
+          await reload();
+          bumpVersion();
+          setNotice('초기화했습니다. 스타터 직원 4명이 다시 채용되었습니다.');
+        })();
+      }
     );
   };
 
@@ -374,11 +386,10 @@ export function SettingsScreen() {
                       <Text style={styles.switchTitle}>Google Search Grounding</Text>
                       <Text style={styles.hint}>Gemini가 실제 구글 검색 결과를 인용하게 합니다.</Text>
                     </View>
-                    <Switch
+                    <MiniSwitch
                       value={brain.searchGrounding}
                       onValueChange={(value) => void toggleGrounding(value)}
-                      trackColor={{ true: colors.accent, false: colors.borderStrong }}
-                      thumbColor={colors.surface}
+                      accessibilityLabel="Google Search Grounding"
                     />
                   </View>
                 ) : null}
@@ -428,12 +439,27 @@ export function SettingsScreen() {
               <PrimaryButton label="백업 JSON 복사" variant="secondary" small onPress={() => void backup()} style={styles.halfButton} />
               <PrimaryButton label="대화만 지우기" variant="secondary" small onPress={clearConversations} style={styles.halfButton} />
             </View>
-            <PrimaryButton label="전체 초기화 (스타터 4명 재채용)" variant="danger" small onPress={resetAll} style={styles.resetButton} />
+            <PrimaryButton label="전체 초기화 (스타터 4명 재채용)" variant="secondary" small onPress={resetAll} style={styles.resetButton} />
+          </Card>
+
+          <SectionHeader title="처음부터 다시" caption="신규 회원처럼 첫 설정 화면부터 테스트합니다" />
+          <Card style={styles.formCard}>
+            <Text style={styles.resetNote}>
+              호칭과 시작 방식을 다시 고르고 싶을 때 쓰세요. 직원·대화·할일·회사 정보가 모두 지워지고
+              초기 회원의 환영 화면으로 돌아갑니다.
+            </Text>
+            <PrimaryButton
+              label="초기 화면(신규 회원)으로 리셋"
+              variant="secondary"
+              small
+              onPress={resetToWelcome}
+              style={styles.resetButton}
+            />
           </Card>
 
           <View style={styles.appInfo}>
             <Text style={styles.appName}>{brandTitle}</Text>
-            <Text style={styles.appMeta}>AbiCEO v2.0.0 · 1인 사업자 AI 직원 사령부</Text>
+            <Text style={styles.appMeta}>AbiCEO v3.0.0 · Minimal White · 1인 사업자 AI 직원 사령부</Text>
             <Text style={styles.appMeta}>앱 ID com.ajak75.androidaiagent</Text>
           </View>
         </ScrollView>
@@ -444,46 +470,51 @@ export function SettingsScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl },
+  content: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl, paddingTop: spacing.xs },
   notice: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     padding: spacing.md,
     borderRadius: radius.md,
-    backgroundColor: colors.accentSoft,
+    backgroundColor: colors.surfaceMuted,
     marginBottom: spacing.md,
   },
-  noticeText: { flex: 1, fontSize: 11.5, lineHeight: 17, color: colors.accent, fontWeight: '600' },
+  noticeText: { flex: 1, fontSize: 11.5, lineHeight: 17, color: colors.text, letterSpacing: 0.1 },
   formCard: { gap: spacing.xs },
-  label: { fontSize: 11.5, fontWeight: '800', color: colors.textMuted, marginTop: spacing.sm },
+  label: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    letterSpacing: 0.6,
+    color: colors.textMuted,
+    marginTop: spacing.md,
+  },
   input: {
-    height: 44,
+    height: 46,
+    ...noFocusRing,
     borderRadius: radius.md,
-    backgroundColor: colors.background,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderStrong,
+    backgroundColor: colors.surfaceMuted,
     paddingHorizontal: spacing.md,
-    fontSize: 14,
+    fontSize: 13.5,
     color: colors.text,
   },
-  multiline: { height: 84, paddingTop: spacing.sm, textAlignVertical: 'top' },
+  multiline: { height: 88, paddingTop: spacing.md, textAlignVertical: 'top' },
   inlineRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   inlineInput: { flex: 1 },
-  hint: { fontSize: 10.5, lineHeight: 16, color: colors.textFaint, marginTop: 3 },
-  saveButton: { marginTop: spacing.md },
-  providerRow: { flexDirection: 'row', gap: spacing.sm },
+  hint: { fontSize: 10.5, lineHeight: 16, letterSpacing: 0.1, color: colors.textFaint, marginTop: 4 },
+  saveButton: { marginTop: spacing.lg },
+  providerRow: { flexDirection: 'row', gap: 6, marginTop: spacing.xs },
   providerButton: {
     flex: 1,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    backgroundColor: colors.background,
+    paddingVertical: spacing.sm + 1,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
     alignItems: 'center',
   },
   providerButtonActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  providerLabel: { fontSize: 11.5, fontWeight: '800', color: colors.textMuted },
+  providerLabel: { fontSize: 11, fontWeight: '600', letterSpacing: 0.2, color: colors.textMuted },
   providerLabelActive: { color: colors.onAccent },
   keyStatusRow: {
     flexDirection: 'row',
@@ -526,8 +557,14 @@ const styles = StyleSheet.create({
   dataValue: { fontSize: 12, color: colors.text, fontWeight: '700' },
   buttonRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   halfButton: { flex: 1 },
-  resetButton: { marginTop: spacing.sm },
-  appInfo: { alignItems: 'center', gap: 2, marginTop: spacing.xl },
-  appName: { fontSize: 14, fontWeight: '800', color: colors.text },
-  appMeta: { fontSize: 10.5, color: colors.textFaint },
+  resetButton: { marginTop: spacing.md },
+  resetNote: {
+    fontSize: 11.5,
+    lineHeight: 18,
+    letterSpacing: 0.1,
+    color: colors.textMuted,
+  },
+  appInfo: { alignItems: 'center', gap: 3, marginTop: spacing.xxl, marginBottom: spacing.lg },
+  appName: { fontSize: 13, fontWeight: '600', letterSpacing: 0.2, color: colors.text },
+  appMeta: { fontSize: 10, letterSpacing: 0.2, color: colors.textFaint },
 });

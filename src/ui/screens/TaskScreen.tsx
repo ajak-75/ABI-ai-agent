@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useMemo, useState } from 'react';
 import {
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,16 +14,18 @@ import { getStore } from '../../store';
 import type { WorkTask } from '../../store/types';
 import { colors, radius, spacing } from '../../theme';
 import { useApp } from '../AppContext';
+import { confirmAction } from '../confirm';
+import { noFocusRing } from '../inputStyles';
 import { Card } from '../components/Card';
-import { Chip } from '../components/Chip';
 import { EmptyState } from '../components/EmptyState';
+import { Monogram } from '../components/Monogram';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { Screen } from '../components/Screen';
 
 type Filter = 'all' | string;
 
 export function TaskScreen() {
-  const { staff, brandTitle, version, bumpVersion } = useApp();
+  const { staff, version, bumpVersion } = useApp();
   const [tasks, setTasks] = useState<WorkTask[]>([]);
   const [filter, setFilter] = useState<Filter>('all');
   const [newTitle, setNewTitle] = useState('');
@@ -66,20 +67,16 @@ export function TaskScreen() {
   };
 
   const remove = (task: WorkTask) => {
-    Alert.alert('할 일을 지울까요?', task.title, [
-      { text: '취소', style: 'cancel' },
-      {
-        text: '지우기',
-        style: 'destructive',
-        onPress: () => {
-          void (async () => {
-            const store = await getStore();
-            await store.deleteTask(task.id);
-            await load();
-          })();
-        },
-      },
-    ]);
+    confirmAction(
+      { title: '할 일을 지울까요?', message: task.title, confirmLabel: '지우기' },
+      () => {
+        void (async () => {
+          const store = await getStore();
+          await store.deleteTask(task.id);
+          await load();
+        })();
+      }
+    );
   };
 
   const addTask = async () => {
@@ -101,32 +98,35 @@ export function TaskScreen() {
   const filterLabel = filter === 'all' ? '전체' : staff.find((member) => member.id === filter)?.name ?? '전체';
 
   return (
-    <Screen title="할일" subtitle={`${brandTitle} · 직원별 체크리스트 (미완료 ${openTasks.length}건)`}>
+    <Screen title="할일" subtitle={`미완료 ${openTasks.length}건 · 완료 ${doneTasks.length}건`}>
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Card style={styles.todayCard}>
-          <View style={styles.todayHeader}>
-            <Text style={styles.todayTitle}>오늘의 직원별 업무 현황</Text>
-            <Text style={styles.todayCount}>
-              완료 {doneTasks.length} / 전체 {tasks.length}
-            </Text>
-          </View>
-          {perStaff.length === 0 ? (
-            <Text style={styles.todayEmpty}>직원을 먼저 채용하면 업무 현황이 표시됩니다.</Text>
-          ) : (
-            perStaff.map((row) => {
+        {perStaff.length > 0 ? (
+          <Card style={styles.todayCard}>
+            <View style={styles.todayHeader}>
+              <Text style={styles.todayTitle}>직원별 현황</Text>
+              <Text style={styles.todayCount}>
+                {doneTasks.length} / {tasks.length}
+              </Text>
+            </View>
+            {perStaff.map((row) => {
               const total = row.open + row.done;
               const ratio = total === 0 ? 0 : row.done / total;
               return (
                 <Pressable
                   key={row.staff.id}
                   onPress={() => setFilter(filter === row.staff.id ? 'all' : row.staff.id)}
-                  style={styles.staffStatusRow}
+                  style={({ pressed }) => [styles.staffStatusRow, pressed && styles.pressed]}
                 >
-                  <Text style={styles.staffEmoji}>{row.staff.emoji}</Text>
+                  <Monogram
+                    name={row.staff.name}
+                    seed={row.staff.id}
+                    color={row.staff.color}
+                    size={24}
+                  />
                   <View style={styles.staffStatusBody}>
                     <View style={styles.staffStatusTop}>
                       <Text style={styles.staffStatusName}>{row.staff.name}</Text>
@@ -135,19 +135,14 @@ export function TaskScreen() {
                       </Text>
                     </View>
                     <View style={styles.progressTrack}>
-                      <View
-                        style={[
-                          styles.progressFill,
-                          { width: `${Math.round(ratio * 100)}%`, backgroundColor: row.staff.color },
-                        ]}
-                      />
+                      <View style={[styles.progressFill, { width: `${Math.round(ratio * 100)}%` }]} />
                     </View>
                   </View>
                 </Pressable>
               );
-            })
-          )}
-        </Card>
+            })}
+          </Card>
+        ) : null}
 
         <View style={styles.addRow}>
           <TextInput
@@ -170,21 +165,27 @@ export function TaskScreen() {
           >
             <Text style={[styles.filterLabel, filter === 'all' && styles.filterLabelActive]}>전체</Text>
           </Pressable>
-          {staff.map((member) => (
-            <Pressable
-              key={member.id}
-              onPress={() => setFilter(member.id)}
-              style={[styles.filterChip, filter === member.id && styles.filterChipActive]}
-            >
-              <Text style={styles.filterEmoji}>{member.emoji}</Text>
-              <Text
-                style={[styles.filterLabel, filter === member.id && styles.filterLabelActive]}
-                numberOfLines={1}
+          {staff.map((member) => {
+            const active = filter === member.id;
+            return (
+              <Pressable
+                key={member.id}
+                onPress={() => setFilter(member.id)}
+                style={[styles.filterChip, active && styles.filterChipActive]}
               >
-                {member.name}
-              </Text>
-            </Pressable>
-          ))}
+                <Monogram
+                  name={member.name}
+                  seed={member.id}
+                  color={member.color}
+                  size={16}
+                  variant={active ? 'onDark' : 'solid'}
+                />
+                <Text style={[styles.filterLabel, active && styles.filterLabelActive]} numberOfLines={1}>
+                  {member.name}
+                </Text>
+              </Pressable>
+            );
+          })}
         </ScrollView>
 
         {visible.length === 0 ? (
@@ -197,34 +198,32 @@ export function TaskScreen() {
           </Card>
         ) : (
           visible.map((task) => {
-            const owner = staff.find((member) => member.id === task.staffId);
             const done = task.status === 'done';
             return (
-              <Card key={task.id} style={styles.taskCard}>
+              <Card key={task.id} style={styles.taskCard} padded={false}>
                 <View style={styles.taskRow}>
                   <Pressable
                     accessibilityLabel={done ? '완료 취소' : '완료 표시'}
                     onPress={() => void toggle(task)}
                     style={[styles.checkbox, done && styles.checkboxDone]}
                   >
-                    {done ? <Ionicons name="checkmark" size={14} color={colors.onAccent} /> : null}
+                    {done ? <Ionicons name="checkmark" size={13} color={colors.onAccent} /> : null}
                   </Pressable>
                   <View style={styles.taskBody}>
                     <Text style={[styles.taskTitle, done && styles.taskTitleDone]}>{task.title}</Text>
                     {task.detail ? <Text style={styles.taskDetail}>{task.detail}</Text> : null}
                     <View style={styles.taskMeta}>
-                      {owner ? (
-                        <Chip label={`${owner.emoji} ${owner.name}`} tone="accent" />
-                      ) : task.staffName ? (
-                        <Chip label={task.staffName} tone="accent" />
-                      ) : (
-                        <Chip label="공통" tone="neutral" />
-                      )}
-                      {task.dueLabel ? <Chip label={task.dueLabel} tone="warning" /> : null}
+                      <Text style={styles.taskOwner}>{task.staffName ?? '공통'}</Text>
+                      {task.dueLabel ? (
+                        <>
+                          <Text style={styles.metaDot}>·</Text>
+                          <Text style={styles.taskDue}>{task.dueLabel}</Text>
+                        </>
+                      ) : null}
                     </View>
                   </View>
                   <Pressable onPress={() => remove(task)} hitSlop={8} style={styles.deleteButton}>
-                    <Ionicons name="close" size={16} color={colors.textFaint} />
+                    <Ionicons name="close" size={15} color={colors.textFaint} />
                   </Pressable>
                 </View>
               </Card>
@@ -237,71 +236,87 @@ export function TaskScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
-  todayCard: { gap: spacing.sm },
+  content: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl, gap: spacing.md },
+  todayCard: { gap: spacing.md },
   todayHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  todayTitle: { fontSize: 14, fontWeight: '800', color: colors.text },
-  todayCount: { fontSize: 11, color: colors.textMuted, fontWeight: '700' },
-  todayEmpty: { fontSize: 12, color: colors.textMuted },
-  staffStatusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 3 },
-  staffEmoji: { fontSize: 18, width: 24, textAlign: 'center' },
-  staffStatusBody: { flex: 1, gap: 4 },
+  todayTitle: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    letterSpacing: 0.8,
+    color: colors.text,
+  },
+  todayCount: { fontSize: 11, fontWeight: '600', letterSpacing: 0.4, color: colors.textFaint },
+  staffStatusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm + 2 },
+  staffStatusBody: { flex: 1, gap: 5 },
   staffStatusTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  staffStatusName: { fontSize: 13, fontWeight: '700', color: colors.text },
+  staffStatusName: { fontSize: 12.5, fontWeight: '600', color: colors.text },
   staffStatusCount: { fontSize: 10.5, color: colors.textMuted },
   progressTrack: {
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: colors.surfaceMuted,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: colors.divider,
     overflow: 'hidden',
   },
-  progressFill: { height: 5, borderRadius: 3 },
+  progressFill: { height: 3, borderRadius: 2, backgroundColor: colors.accent },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   addInput: {
     flex: 1,
-    height: 42,
+    ...noFocusRing,
+    height: 44,
     borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
     paddingHorizontal: spacing.md,
     fontSize: 13,
     color: colors.text,
   },
-  filterRow: { gap: spacing.sm },
+  filterRow: { gap: 6, alignItems: 'center' },
   filterChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    maxWidth: 130,
+    gap: 5,
+    maxWidth: 140,
     paddingHorizontal: spacing.md,
-    paddingVertical: 6,
+    paddingVertical: 5,
     borderRadius: radius.pill,
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
   filterChipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  filterEmoji: { fontSize: 12 },
-  filterLabel: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
+  filterLabel: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    letterSpacing: 0.1,
+    color: colors.textMuted,
+  },
   filterLabelActive: { color: colors.onAccent },
-  taskCard: { paddingVertical: spacing.md },
+  taskCard: { paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
   taskRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1.5,
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderWidth: 1,
     borderColor: colors.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 1,
   },
-  checkboxDone: { backgroundColor: colors.success, borderColor: colors.success },
+  checkboxDone: { backgroundColor: colors.accent, borderColor: colors.accent },
   taskBody: { flex: 1, gap: 3 },
-  taskTitle: { fontSize: 14, fontWeight: '700', color: colors.text, lineHeight: 20 },
+  taskTitle: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    letterSpacing: -0.2,
+    color: colors.text,
+    lineHeight: 20,
+  },
   taskTitleDone: { color: colors.textFaint, textDecorationLine: 'line-through' },
   taskDetail: { fontSize: 11.5, lineHeight: 17, color: colors.textMuted },
-  taskMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: 2 },
+  taskMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 3, alignItems: 'center' },
+  taskOwner: { fontSize: 10.5, fontWeight: '600', letterSpacing: 0.2, color: colors.textMuted },
+  metaDot: { fontSize: 10.5, color: colors.textFaint },
+  taskDue: { fontSize: 10.5, fontWeight: '600', letterSpacing: 0.2, color: colors.warning },
   deleteButton: { padding: 2 },
+  pressed: { opacity: 0.7 },
 });

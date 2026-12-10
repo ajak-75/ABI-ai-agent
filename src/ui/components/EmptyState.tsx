@@ -12,9 +12,7 @@ interface EmptyStateProps {
 export function EmptyState({ icon, title, description }: EmptyStateProps) {
   return (
     <View style={styles.container}>
-      <View style={styles.iconCircle}>
-        <Ionicons name={icon} size={22} color={colors.accent} />
-      </View>
+      <Ionicons name={icon} size={22} color={colors.textFaint} style={styles.icon} />
       <Text style={styles.title}>{title}</Text>
       {description ? <Text style={styles.description}>{description}</Text> : null}
     </View>
@@ -29,23 +27,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     gap: spacing.sm,
   },
-  iconCircle: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.accentSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
+  icon: {
     marginBottom: spacing.xs,
   },
   title: {
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
+    letterSpacing: -0.2,
     color: colors.text,
     textAlign: 'center',
   },
   description: {
-    fontSize: 13,
+    fontSize: 12.5,
     lineHeight: 19,
     color: colors.textMuted,
     textAlign: 'center',

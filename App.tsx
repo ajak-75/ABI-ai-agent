@@ -12,6 +12,7 @@ import { colors, spacing } from './src/theme';
 import { AppProvider, useApp } from './src/ui/AppContext';
 import type { RootTabParamList } from './src/ui/navigation';
 import { ChatScreen } from './src/ui/screens/ChatScreen';
+import { OnboardingScreen } from './src/ui/screens/OnboardingScreen';
 import { SettingsScreen } from './src/ui/screens/SettingsScreen';
 import { StaffScreen } from './src/ui/screens/StaffScreen';
 import { TaskScreen } from './src/ui/screens/TaskScreen';
@@ -29,16 +30,17 @@ const navigationTheme: Theme = {
     background: colors.background,
     card: colors.surface,
     text: colors.text,
-    border: colors.border,
+    border: colors.divider,
     primary: colors.accent,
   },
 };
 
-const TAB_ICONS: Record<keyof RootTabParamList, { active: keyof typeof Ionicons.glyphMap; inactive: keyof typeof Ionicons.glyphMap }> = {
-  Staff: { active: 'people', inactive: 'people-outline' },
-  Chat: { active: 'chatbubbles', inactive: 'chatbubbles-outline' },
-  Tasks: { active: 'checkbox', inactive: 'checkbox-outline' },
-  Settings: { active: 'business', inactive: 'business-outline' },
+/** Line icons only — no filled candy glyphs. */
+const TAB_ICONS: Record<keyof RootTabParamList, keyof typeof Ionicons.glyphMap> = {
+  Staff: 'people-outline',
+  Chat: 'chatbubbles-outline',
+  Tasks: 'checkbox-outline',
+  Settings: 'business-outline',
 };
 
 const TAB_LABELS: Record<keyof RootTabParamList, string> = {
@@ -49,7 +51,7 @@ const TAB_LABELS: Record<keyof RootTabParamList, string> = {
 };
 
 function Shell() {
-  const { ready, error, brandTitle } = useApp();
+  const { ready, error, needsOnboarding, brandTitle } = useApp();
 
   useEffect(() => {
     if (ready || error) {
@@ -75,20 +77,28 @@ function Shell() {
     );
   }
 
+  if (needsOnboarding) {
+    return (
+      <>
+        <StatusBar style="dark" />
+        <OnboardingScreen />
+      </>
+    );
+  }
+
   return (
     <NavigationContainer theme={navigationTheme}>
       <StatusBar style="dark" />
       <Tab.Navigator
         screenOptions={({ route }) => ({
           headerShown: false,
-          tabBarActiveTintColor: colors.accent,
+          tabBarActiveTintColor: colors.text,
           tabBarInactiveTintColor: colors.tabInactive,
           tabBarStyle: styles.tabBar,
           tabBarLabelStyle: styles.tabLabel,
-          tabBarIcon: ({ focused, color, size }) => {
-            const icons = TAB_ICONS[route.name];
-            return <Ionicons name={focused ? icons.active : icons.inactive} size={size} color={color} />;
-          },
+          tabBarIcon: ({ color }) => (
+            <Ionicons name={TAB_ICONS[route.name]} size={21} color={color} />
+          ),
         })}
       >
         <Tab.Screen name="Staff" component={StaffScreen} options={{ title: TAB_LABELS.Staff }} />
@@ -119,15 +129,21 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
     gap: spacing.sm,
   },
-  loadingText: { fontSize: 13, color: colors.textMuted },
-  errorTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
+  loadingText: { fontSize: 12, letterSpacing: 0.2, color: colors.textMuted },
+  errorTitle: { fontSize: 16, fontWeight: '600', color: colors.text },
   errorBody: { fontSize: 13, lineHeight: 19, color: colors.danger, textAlign: 'center' },
   tabBar: {
     backgroundColor: colors.surface,
-    borderTopColor: colors.border,
-    height: 72,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.divider,
+    height: 68,
     paddingTop: 8,
     paddingBottom: 10,
+    elevation: 0,
   },
-  tabLabel: { fontSize: 11, fontWeight: '600' },
+  tabLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    letterSpacing: 0.4,
+  },
 });

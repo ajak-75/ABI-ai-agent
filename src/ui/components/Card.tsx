@@ -11,6 +11,10 @@ interface CardProps {
   padded?: boolean;
 }
 
+/**
+ * Paper card: white fill, one hairline border, no shadow.
+ * Depth is drawn with rules and whitespace, not elevation.
+ */
 export function Card({ children, onPress, style, padded = true }: CardProps) {
   if (onPress) {
     return (
@@ -29,9 +33,7 @@ export function Card({ children, onPress, style, padded = true }: CardProps) {
   }
 
   return (
-    <View style={[styles.card, padded && styles.padded, style]}>
-      {children}
-    </View>
+    <View style={[styles.card, padded && styles.padded, style]}>{children}</View>
   );
 }
 
@@ -41,10 +43,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
-    overflow: 'hidden',
   },
   padded: {
-    padding: spacing.lg,
+    padding: spacing.lg + 2,
   },
   pressed: {
     backgroundColor: colors.surfaceMuted,

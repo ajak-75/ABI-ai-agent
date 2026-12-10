@@ -14,10 +14,10 @@ echo "   ok"
 echo "== 2/4 Compile pure modules for offline tests =="
 npx tsc src/memory/schema.ts src/engine/placeholderReply.ts src/security/approvals.ts \
   --ignoreConfig --outDir "$SCRATCH" --module commonjs --target es2020 \
-  --skipLibCheck --moduleResolution node >/dev/null 2>&1 || true
+  --skipLibCheck --moduleResolution node --ignoreDeprecations 6.0
 
 node -e "
-const { MIGRATION_V1, SCHEMA_VERSION } = require('$PWD/$SCRATCH/schema.js');
+const { MIGRATION_V1, SCHEMA_VERSION } = require('$PWD/$SCRATCH/memory/schema.js');
 require('fs').writeFileSync('$SCRATCH/ddl.json', JSON.stringify({ v: SCHEMA_VERSION, s: MIGRATION_V1 }));
 console.log('   ddl statements:', MIGRATION_V1.length, '| schema version:', SCHEMA_VERSION);
 "

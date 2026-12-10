@@ -1,6 +1,6 @@
 {
   "name": "abiceo",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "private": true,
   "main": "index.ts",
   "description": "AbiCEO — 1인 사업자 AI 직원 사령부 (Expo + React Native + TypeScript + SQLite). 이름을 붙여 쓰는 AI 직원 채용·업무실·전체 회의·실시간 서치·무할루시네이션.",

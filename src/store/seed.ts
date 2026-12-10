@@ -9,7 +9,7 @@ export const STARTER_STAFF: NewStaff[] = [
     name: '단짠 소싱',
     role: '소싱·원가 분석',
     emoji: '🧮',
-    color: '#4F46E5',
+    color: '#EFEBE3',
     duties:
       '도매가·배송비·수수료를 넣어 순수익과 마진율을 계산하고 진행/보류/패스로 판정한다. 최저가 마진, 부피·무게, 반품률, AS 가능성까지 점검한다.',
     tone: '숫자 먼저, 짧고 근거 있게',
@@ -19,7 +19,7 @@ export const STARTER_STAFF: NewStaff[] = [
     name: '코미',
     role: 'SNS·콘텐츠',
     emoji: '🎬',
-    color: '#DB2777',
+    color: '#E9EBEE',
     duties:
       '주제 1개로 유튜브 본편·쇼츠·인스타·틱톡 제목과 본문, 해시태그, 고정댓글을 동시에 만든다. 본편과 쇼츠를 연결해 조회수를 끌어올리는 문구를 쓴다.',
     tone: '밝고 리듬 있게, 첫 문장 훅부터',
@@ -29,7 +29,7 @@ export const STARTER_STAFF: NewStaff[] = [
     name: '모모',
     role: '일정·실행 비서',
     emoji: '📅',
-    color: '#0E9F6E',
+    color: '#EBEFE7',
     duties:
       '지시에서 할 일과 날짜·시간을 뽑아 체크리스트로 저장하고, 캘린더·문자·전화·검색을 바로 실행할 수 있게 만든다. 오늘 할 일의 우선순위를 정리한다.',
     tone: '짧고 또렷하게, 다음 행동 중심',
@@ -39,7 +39,7 @@ export const STARTER_STAFF: NewStaff[] = [
     name: '다정',
     role: '고객 CS·거래처',
     emoji: '🤝',
-    color: '#B45309',
+    color: '#F0EAEA',
     duties:
       '반품·교환·배송 지연 문의와 거래처 견적 요청에 정중한 답장 초안을 만든다. 사과·해결책·일정을 먼저 쓰고 내부 처리 메모를 덧붙인다.',
     tone: '정중하고 다정하게, 사과와 해결책 먼저',
@@ -47,15 +47,10 @@ export const STARTER_STAFF: NewStaff[] = [
   },
 ];
 
-export const STAFF_COLORS = [
-  '#4F46E5',
-  '#DB2777',
-  '#0E9F6E',
-  '#B45309',
-  '#0891B2',
-  '#7C3AED',
-  '#DC2626',
-  '#65A30D',
-];
+/**
+ * Monogram tones in data form: the five muted paper tones the avatar draws on.
+ * Kept as staff.color so an older record still renders in the v3 palette.
+ */
+export const STAFF_COLORS = ['#EFEBE3', '#E9EBEE', '#EBEFE7', '#F0EAEA', '#1A1A1A'];
 
 export const STAFF_EMOJIS = ['🧮', '🎬', '📅', '🤝', '🧑‍💼', '🔍', '📦', '💬', '💰', '🧠', '🛠️', '🌟'];

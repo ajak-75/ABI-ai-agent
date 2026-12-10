@@ -90,7 +90,7 @@ export class WebStore implements DataStore {
       name: input.name.trim(),
       role: input.role.trim(),
       emoji: input.emoji?.trim() || '🧑‍💼',
-      color: input.color?.trim() || '#4F46E5',
+      color: input.color?.trim() || '#EFEBE3',
       duties: input.duties.trim(),
       tone: input.tone?.trim() || '',
       skills: input.skills ?? [],

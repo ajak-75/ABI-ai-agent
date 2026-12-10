@@ -7,6 +7,7 @@ import type {
   CompanyProfile,
   DataStore,
   StaffSkill,
+  StartMode,
 } from './types';
 import {
   DEFAULT_BRAIN,
@@ -54,10 +55,8 @@ const ALL_SKILLS: StaffSkill[] = [
   'web_search',
 ];
 
-async function seedIfNeeded(store: DataStore): Promise<void> {
-  const count = await store.countStaff();
-  if (count > 0) return;
-
+/** Hires the four starter employees. Callers decide *when* that is right. */
+async function seedStarterTeam(store: DataStore): Promise<void> {
   for (const starter of STARTER_STAFF) {
     await store.createStaff({
       ...starter,
@@ -68,6 +67,23 @@ async function seedIfNeeded(store: DataStore): Promise<void> {
   }
   await store.setSetting(SETTING_KEYS.seeded, new Date().toISOString());
   await store.recordAudit('staff.seeded', `스타터 직원 ${STARTER_STAFF.length}명 자동 채용`);
+}
+
+/**
+ * Starter staff are hired after onboarding, not before it: the welcome screen
+ * lets a new owner choose an empty desk. Until then the roster stays empty.
+ */
+async function seedIfNeeded(store: DataStore): Promise<void> {
+  const count = await store.countStaff();
+  if (count > 0) return;
+
+  const onboardingDone = await store.getSetting(SETTING_KEYS.onboardingDone);
+  if (onboardingDone !== '1') return;
+
+  const seededAt = await store.getSetting(SETTING_KEYS.seeded);
+  if (seededAt) return;
+
+  await seedStarterTeam(store);
 }
 
 async function ensureDefaults(store: DataStore): Promise<void> {
@@ -152,10 +168,68 @@ export async function saveBrain(next: BrainSettings): Promise<void> {
   await store.setSetting(SETTING_KEYS.searchGrounding, next.searchGrounding ? 'true' : 'false');
 }
 
+/** Has the owner already been through the welcome screen? */
+export async function hasFinishedOnboarding(): Promise<boolean> {
+  const store = await getStore();
+  return (await store.getSetting(SETTING_KEYS.onboardingDone)) === '1';
+}
+
+/**
+ * The welcome screen's "사령부 시작하기": saves the CEO title, sets the team
+ * (empty desk or the four starter employees) and closes onboarding.
+ */
+export async function completeOnboarding(rawTitle: string, mode: StartMode): Promise<void> {
+  const store = await getStore();
+  const brand = normalizeBrandTitle(rawTitle);
+  await store.setSetting(SETTING_KEYS.brandTitle, brand);
+
+  if (mode === 'starter') {
+    if ((await store.countStaff()) === 0) {
+      await seedStarterTeam(store);
+    } else {
+      await store.setSetting(SETTING_KEYS.seeded, new Date().toISOString());
+    }
+  } else {
+    // Empty desk: clear untouched auto-hired starter rows only. An employee the
+    // owner already talked to is their work, not ours to delete.
+    const staff = await store.listStaff();
+    const threads = await store.listThreads();
+    const starterNames = new Set(STARTER_STAFF.map((starter) => starter.name));
+    for (const member of staff) {
+      if (!starterNames.has(member.name)) continue;
+      const thread = threads.find((item) => item.staffId === member.id);
+      const messages = thread ? await store.listMessages(thread.id) : [];
+      if (messages.length === 0) {
+        await store.deleteStaff(member.id);
+      }
+    }
+    await store.setSetting(SETTING_KEYS.seeded, 'empty');
+  }
+
+  await store.setSetting(SETTING_KEYS.onboardingDone, '1');
+  await store.recordAudit(
+    'onboarding.completed',
+    `${brand} · ${mode === 'starter' ? `추천 팀 ${STARTER_STAFF.length}명` : '빈 팀 0명'}`
+  );
+}
+
+/**
+ * "초기 화면(신규 회원)으로 리셋": wipes every row, clears the onboarding flag
+ * and returns to the welcome screen so the first-run flow can be walked again.
+ */
+export async function resetToOnboarding(): Promise<void> {
+  const store = await getStore();
+  await store.resetAll();
+  await ensureDefaults(store);
+  await store.setSetting(SETTING_KEYS.onboardingDone, '0');
+  await store.recordAudit('onboarding.reset', '초기 화면(신규 회원)으로 리셋');
+}
+
 /** Full reset: wipes every row, then re-seeds the four starter employees. */
 export async function factoryReset(): Promise<void> {
   const store = await getStore();
   await store.resetAll();
-  await seedIfNeeded(store);
   await ensureDefaults(store);
+  await seedStarterTeam(store);
+  await store.setSetting(SETTING_KEYS.onboardingDone, '1');
 }

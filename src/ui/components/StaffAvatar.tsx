@@ -1,37 +1,32 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { Staff } from '../../store/types';
-import { colors, radius } from '../../theme';
+import { colors } from '../../theme';
+import { Monogram } from './Monogram';
 
 interface StaffAvatarProps {
-  staff: Pick<Staff, 'emoji' | 'color' | 'name'>;
+  staff: Pick<Staff, 'emoji' | 'color' | 'name'> & { id?: string };
   size?: number;
 }
 
+/**
+ * Monogram avatar. `emoji` is still part of the staff record (older data),
+ * but the surface never renders it — one letter, in ink, on a muted tone.
+ */
 export function StaffAvatar({ staff, size = 40 }: StaffAvatarProps) {
   return (
-    <View
-      style={[
-        styles.avatar,
-        {
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          backgroundColor: `${staff.color}1F`,
-          borderColor: `${staff.color}55`,
-        },
-      ]}
-    >
-      <Text style={{ fontSize: size * 0.5 }}>{staff.emoji}</Text>
+    <View style={styles.wrap}>
+      <Monogram name={staff.name} seed={staff.id ?? staff.name} color={staff.color} size={size} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  avatar: {
-    alignItems: 'center',
-    justifyContent: 'center',
+  // A hairline ring keeps a light monogram from dissolving into white paper.
+  wrap: {
+    borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.pill,
+    borderColor: colors.border,
+    overflow: 'hidden',
   },
 });

@@ -1,17 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { getStore } from '../../store';
-import { STAFF_SKILL_LABELS } from '../../store/types';
 import type { Staff } from '../../store/types';
 import { colors, radius, spacing } from '../../theme';
 import { useApp } from '../AppContext';
 import { Card } from '../components/Card';
-import { Chip } from '../components/Chip';
-import { EmptyState } from '../components/EmptyState';
 import { PrimaryButton } from '../components/PrimaryButton';
+import { MiniSwitch } from '../components/MiniSwitch';
 import { Screen } from '../components/Screen';
 import { StaffAvatar } from '../components/StaffAvatar';
 import { StaffEditorModal } from '../components/StaffEditorModal';
@@ -19,7 +17,7 @@ import type { TabNavigation } from '../navigation';
 
 export function StaffScreen() {
   const navigation = useNavigation<TabNavigation>();
-  const { staff, activeStaff, brandTitle, reloadStaff, bumpVersion } = useApp();
+  const { staff, activeStaff, reloadStaff, bumpVersion } = useApp();
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<Staff | null>(null);
 
@@ -50,112 +48,77 @@ export function StaffScreen() {
   return (
     <Screen
       title="직원"
-      subtitle={`${brandTitle} 사령부 · 직원 ${staff.length}명 (회의 참여 ${activeStaff.length}명)`}
+      subtitle={`${staff.length}명 · 회의 참여 ${activeStaff.length}명`}
       headerRight={
         <Pressable
           accessibilityLabel="새 직원 뽑기"
           onPress={openHire}
           style={({ pressed }) => [styles.hireButton, pressed && styles.pressed]}
         >
-          <Ionicons name="add" size={16} color={colors.onAccent} />
+          <Ionicons name="add" size={13} color={colors.onAccent} />
           <Text style={styles.hireLabel}>새 직원</Text>
         </Pressable>
       }
     >
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, staff.length === 0 && styles.contentEmpty]}
         showsVerticalScrollIndicator={false}
       >
-        <Card style={styles.summaryCard}>
-          <View style={styles.summaryRow}>
-            <View style={styles.summaryBlock}>
-              <Text style={styles.summaryValue}>{staff.length}</Text>
-              <Text style={styles.summaryLabel}>내 직원</Text>
-            </View>
-            <View style={styles.summaryDivider} />
-            <View style={styles.summaryBlock}>
-              <Text style={styles.summaryValue}>{activeStaff.length}</Text>
-              <Text style={styles.summaryLabel}>회의 참여</Text>
-            </View>
-            <View style={styles.summaryDivider} />
-            <View style={styles.summaryBlock}>
-              <Text style={styles.summaryValue}>∞</Text>
-              <Text style={styles.summaryLabel}>채용 한도</Text>
-            </View>
-          </View>
-          <Text style={styles.summaryNote}>
-            이름·직책·해야 할 일·말투를 직접 정하세요. 직원마다 자기 업무 관점으로 보고합니다.
-          </Text>
-        </Card>
-
-        <View style={styles.sectionRow}>
-          <Text style={styles.sectionTitle}>내 회사 직원 명부</Text>
-          <Text style={styles.sectionHint}>카드를 눌러 수정</Text>
-        </View>
-
         {staff.length === 0 ? (
-          <Card>
-            <EmptyState
-              icon="people-outline"
-              title="아직 직원이 없습니다"
-              description="'새 직원'을 눌러 첫 직원을 채용하세요."
-            />
-          </Card>
+          <View style={styles.emptyBlock}>
+            <Text style={styles.emptyTitle}>아직 직원이 없습니다</Text>
+            <Text style={styles.emptyBody}>
+              첫 직원을 채용하면 직책과 해야 할 일을 정해{'\n'}그 관점으로 보고하는 업무실이 열립니다.
+            </Text>
+            <PrimaryButton label="+ 새 직원 뽑기" onPress={openHire} style={styles.emptyButton} />
+          </View>
         ) : (
           staff.map((member) => (
             <Card key={member.id} style={styles.staffCard} onPress={() => openEdit(member)}>
               <View style={styles.staffHeader}>
-                <StaffAvatar staff={member} size={46} />
+                <StaffAvatar staff={member} size={44} />
                 <View style={styles.staffTitleBlock}>
-                  <View style={styles.nameRow}>
-                    <Text style={styles.staffName}>{member.name}</Text>
-                    {member.isActive ? (
-                      <Chip label="회의 참여" tone="success" />
-                    ) : (
-                      <Chip label="대기" tone="neutral" />
-                    )}
-                  </View>
-                  <Text style={styles.staffRole}>{member.role}</Text>
+                  <Text style={styles.staffName} numberOfLines={1}>
+                    {member.name}
+                  </Text>
+                  <Text style={styles.staffRole} numberOfLines={1}>
+                    {member.isActive ? member.role : `${member.role} · 회의 제외`}
+                  </Text>
                 </View>
-                <View
-                  style={styles.switchBlock}
-                  onStartShouldSetResponder={() => true}
-                >
-                  <Switch
+                <View style={styles.switchBlock} onStartShouldSetResponder={() => true}>
+                  <MiniSwitch
                     value={member.isActive}
                     onValueChange={() => void toggleActive(member)}
-                    trackColor={{ true: colors.accent, false: colors.borderStrong }}
-                    thumbColor={colors.surface}
+                    accessibilityLabel={`${member.name} 회의 참여`}
                   />
                 </View>
               </View>
 
-              <Text style={styles.duties} numberOfLines={3}>
+              <Text style={styles.duties} numberOfLines={2}>
                 {member.duties}
               </Text>
 
-              <View style={styles.chipRow}>
-                {member.skills.slice(0, 3).map((skill) => (
-                  <Chip key={skill} label={STAFF_SKILL_LABELS[skill]} tone="accent" />
-                ))}
-                {member.tone ? <Chip label={`말투 · ${member.tone}`} tone="neutral" /> : null}
-              </View>
+              <View style={styles.divider} />
 
               <View style={styles.cardActions}>
                 <Pressable
                   onPress={() => openEdit(member)}
+                  hitSlop={6}
                   style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
                 >
-                  <Ionicons name="create-outline" size={14} color={colors.textMuted} />
                   <Text style={styles.editLabel}>수정</Text>
                 </Pressable>
-                <PrimaryButton label="대화하기" small onPress={() => talk(member)} style={styles.talkButton} />
+                <Pressable
+                  onPress={() => talk(member)}
+                  style={({ pressed }) => [styles.talkButton, pressed && styles.pressed]}
+                >
+                  <Text style={styles.talkLabel}>대화하기</Text>
+                </Pressable>
               </View>
             </Card>
           ))
         )}
 
-        <PrimaryButton label="+ 새 직원 뽑기" onPress={openHire} style={styles.bigHire} />
         <Text style={styles.footerNote}>
           모든 직원은 답변 전에 실시간 서치를 하고, 확인되지 않은 수치는 [미확인]으로 보고합니다.
         </Text>
@@ -176,69 +139,107 @@ export function StaffScreen() {
 
 const styles = StyleSheet.create({
   content: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.xl,
     paddingBottom: spacing.xxl,
     gap: spacing.md,
+  },
+  contentEmpty: {
+    flexGrow: 1,
+    justifyContent: 'center',
   },
   hireButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
     backgroundColor: colors.accent,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md + 2,
+    paddingVertical: 8,
     borderRadius: radius.pill,
   },
-  hireLabel: { fontSize: 12, fontWeight: '800', color: colors.onAccent },
-  summaryCard: { gap: spacing.sm },
-  summaryRow: { flexDirection: 'row', alignItems: 'center' },
-  summaryBlock: { flex: 1, alignItems: 'center', gap: 2 },
-  summaryValue: { fontSize: 20, fontWeight: '800', color: colors.text },
-  summaryLabel: { fontSize: 11, color: colors.textMuted, fontWeight: '600' },
-  summaryDivider: { width: StyleSheet.hairlineWidth, height: 26, backgroundColor: colors.border },
-  summaryNote: { fontSize: 12, lineHeight: 18, color: colors.textMuted },
-  sectionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: spacing.sm,
+  hireLabel: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    letterSpacing: 0.2,
+    color: colors.onAccent,
   },
-  sectionTitle: { fontSize: 14, fontWeight: '800', color: colors.text },
-  sectionHint: { fontSize: 11, color: colors.textFaint },
   staffCard: { gap: spacing.sm },
   staffHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  staffTitleBlock: { flex: 1, gap: 3 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
-  staffName: { fontSize: 16, fontWeight: '800', color: colors.text },
-  staffRole: { fontSize: 12, color: colors.textMuted, fontWeight: '600' },
+  staffTitleBlock: { flex: 1, gap: 2 },
+  staffName: {
+    fontSize: 16,
+    fontWeight: '600',
+    letterSpacing: -0.3,
+    color: colors.text,
+  },
+  staffRole: {
+    fontSize: 11.5,
+    letterSpacing: 0.2,
+    color: colors.textMuted,
+  },
   switchBlock: { justifyContent: 'center' },
-  duties: { fontSize: 12, lineHeight: 18, color: colors.textMuted },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  duties: {
+    fontSize: 12.5,
+    lineHeight: 19,
+    color: colors.textMuted,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.divider,
+    marginTop: spacing.xs,
+  },
   cardActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
+    justifyContent: 'flex-end',
+    gap: spacing.lg,
     marginTop: spacing.xs,
   },
-  editButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surfaceMuted,
+  editButton: { paddingVertical: 6, paddingHorizontal: 2 },
+  editLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.3,
+    color: colors.textMuted,
   },
-  editLabel: { fontSize: 12, fontWeight: '700', color: colors.textMuted },
-  talkButton: { flex: 1, maxWidth: 160 },
-  bigHire: { marginTop: spacing.sm },
+  talkButton: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 8,
+    borderRadius: radius.sm,
+    backgroundColor: colors.accent,
+  },
+  talkLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.2,
+    color: colors.onAccent,
+  },
+  emptyBlock: {
+    paddingVertical: spacing.xxl,
+    paddingHorizontal: spacing.md,
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  emptyTitle: {
+    fontSize: 17,
+    fontWeight: '600',
+    letterSpacing: -0.4,
+    color: colors.text,
+  },
+  emptyBody: {
+    fontSize: 12.5,
+    lineHeight: 19,
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  emptyButton: { marginTop: spacing.md, minWidth: 180 },
   footerNote: {
-    fontSize: 11,
-    lineHeight: 17,
+    fontSize: 10.5,
+    lineHeight: 16,
+    letterSpacing: 0.1,
     color: colors.textFaint,
     textAlign: 'center',
-    paddingHorizontal: spacing.md,
+    paddingHorizontal: spacing.lg,
+    marginTop: spacing.md,
   },
-  pressed: { opacity: 0.75 },
+  pressed: { opacity: 0.7 },
 });

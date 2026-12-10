@@ -13,6 +13,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors, radius, spacing, typography } from '../../theme';
 import { useApp } from '../AppContext';
+import { noFocusRing } from '../inputStyles';
 
 interface ScreenProps {
   title: string;
@@ -21,7 +22,10 @@ interface ScreenProps {
   children: ReactNode;
 }
 
-/** Common frame: brand pill (tap to rename the CEO title), title, body. */
+/**
+ * Common frame: a small letterspaced wordmark (tap to rename the CEO title),
+ * an editorial display title, then the body.
+ */
 export function Screen({ title, subtitle, headerRight, children }: ScreenProps) {
   const { brandTitle, setBrandTitle } = useApp();
   const [editing, setEditing] = useState(false);
@@ -44,12 +48,13 @@ export function Screen({ title, subtitle, headerRight, children }: ScreenProps) 
           <Pressable
             accessibilityLabel="회사 이름(CEO 타이틀) 바꾸기"
             onPress={open}
-            style={({ pressed }) => [styles.brandPill, pressed && styles.pressed]}
+            hitSlop={8}
+            style={({ pressed }) => [styles.brandRow, pressed && styles.pressed]}
           >
             <Text style={styles.brandText} numberOfLines={1}>
               {brandTitle}
             </Text>
-            <Ionicons name="pencil" size={11} color={colors.accent} />
+            <Ionicons name="pencil-outline" size={14} color="#BEBEC6" />
           </Pressable>
           <Text style={styles.title}>{title}</Text>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
@@ -62,9 +67,10 @@ export function Screen({ title, subtitle, headerRight, children }: ScreenProps) 
       <Modal visible={editing} transparent animationType="fade" onRequestClose={() => setEditing(false)}>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
+            <Text style={styles.modalEyebrow}>CEO 타이틀</Text>
             <Text style={styles.modalTitle}>내 회사 이름</Text>
             <Text style={styles.modalHint}>
-              직원들이 이 이름으로 보고합니다. 예: 모모CEO, 단짠CEO, AbiCEO
+              직원들이 이 이름으로 보고합니다. 예: 모모CEO, 진아 스튜디오, AbiCEO
             </Text>
             <TextInput
               style={styles.modalInput}
@@ -107,68 +113,75 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
-    paddingBottom: spacing.md,
+    paddingBottom: spacing.lg,
     gap: spacing.md,
   },
   headerText: {
     flex: 1,
-    gap: 2,
+    gap: 1,
   },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+    // Sits on the title line, clear of the wordmark above it.
+    marginTop: 26,
   },
-  brandPill: {
+  brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'flex-start',
-    gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: radius.pill,
-    backgroundColor: colors.accentSoft,
-    marginBottom: 2,
+    gap: 5,
+    marginBottom: 6,
   },
   brandText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: colors.accent,
-    letterSpacing: 0.2,
+    ...typography.brand,
+    textTransform: 'uppercase',
   },
   title: {
     ...typography.title,
   },
   subtitle: {
+    marginTop: 4,
     fontSize: 12,
+    letterSpacing: 0.1,
     color: colors.textMuted,
   },
   body: {
     flex: 1,
   },
   pressed: {
-    opacity: 0.75,
+    opacity: 0.6,
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(18,20,26,0.45)',
+    backgroundColor: 'rgba(17,17,17,0.28)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.xl,
   },
   modalCard: {
     width: '100%',
-    maxWidth: 360,
+    maxWidth: 340,
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    padding: spacing.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    padding: spacing.xl,
     gap: spacing.sm,
   },
+  modalEyebrow: {
+    fontSize: 10,
+    fontWeight: '600',
+    letterSpacing: 2,
+    color: colors.textFaint,
+  },
   modalTitle: {
-    fontSize: 16,
-    fontWeight: '800',
+    fontSize: 19,
+    fontWeight: '600',
+    letterSpacing: -0.4,
     color: colors.text,
   },
   modalHint: {
@@ -177,15 +190,17 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
   },
   modalInput: {
-    height: 46,
+    height: 50,
+    ...noFocusRing,
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderStrong,
+    backgroundColor: colors.surfaceMuted,
     paddingHorizontal: spacing.md,
     fontSize: 16,
-    fontWeight: '700',
+    fontWeight: '600',
     color: colors.text,
-    marginTop: spacing.xs,
+    marginTop: spacing.sm,
   },
   modalRow: {
     flexDirection: 'row',
@@ -194,17 +209,18 @@ const styles = StyleSheet.create({
   },
   modalButton: {
     flex: 1,
-    height: 44,
+    height: 46,
     borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   modalCancel: {
-    backgroundColor: colors.surfaceMuted,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.borderStrong,
   },
   modalCancelText: {
     fontSize: 14,
-    fontWeight: '700',
+    fontWeight: '600',
     color: colors.textMuted,
   },
   modalSave: {
@@ -212,7 +228,7 @@ const styles = StyleSheet.create({
   },
   modalSaveText: {
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '600',
     color: colors.onAccent,
   },
 });
