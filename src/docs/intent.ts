@@ -29,6 +29,8 @@ function cleanTopic(text: string, label: string): string {
   cleaned = cleaned
     .replace(/(하나|한\s*장|한\s*개|좀)?\s*(만들어\s*줘|만들어|작성해\s*줘|작성해|써\s*줘|써줘|뽑아\s*줘|뽑아줘|생성해\s*줘|생성해|준비해\s*줘|부탁해|부탁드려요)/g, ' ')
     .replace(/(으로|로|를|을|좀|해\s*줘|해줘)\s*$/g, ' ')
+    .replace(/^(주제는|주제\s*:|주제)\s*/g, ' ')
+    .replace(/^[—–-]\s*/g, ' ')
     .replace(/[.!?~]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();

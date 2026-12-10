@@ -67,6 +67,15 @@ function pad(value: number): string {
   return String(value).padStart(2, '0');
 }
 
+/** Korean particle after a word: 은/는, 을/를, 이/가, 과/와. */
+function josa(word: string, withBatchim: string, withoutBatchim: string): string {
+  const trimmed = word.trim();
+  const last = trimmed.slice(-1);
+  const code = last.charCodeAt(0);
+  if (!last || code < 0xac00 || code > 0xd7a3) return withoutBatchim;
+  return (code - 0xac00) % 28 === 0 ? withoutBatchim : withBatchim;
+}
+
 function today(): string {
   const date = new Date();
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -134,6 +143,9 @@ function kindTitle(kind: DocumentKind, topic: string, contractType?: 'nda' | 'se
   if (kind === 'contract') {
     return `${topic} ${contractType === 'nda' ? '비밀유지계약서' : '용역계약서'}`;
   }
+  // Marketing pieces already carry a kind badge in the vault, so the title is
+  // the topic itself and stays readable in the header.
+  if (kind === 'detail_page' || kind === 'card_news' || kind === 'deck') return topic;
   return `${topic} ${DOCUMENT_KIND_LABELS[kind]}`;
 }
 
@@ -188,7 +200,7 @@ function localDraft(input: GenerateDocumentInput, profile: CompanyProfile, money
         {
           title: '견적 개요',
           body: [
-            `${company}은(는) ${topic}에 대해 아래 품목과 조건으로 견적을 제출합니다.`,
+            `${company}${josa(company, '은', '는')} ${topic}에 대해 아래 품목과 조건으로 견적을 제출합니다.`,
             `수량 ${qtyText}, 단가 ${unitText} 기준이며, 부가세는 ${
               money.taxIncluded ? '금액에 포함되어 있습니다' : '별도입니다'
             }.`,
@@ -209,7 +221,7 @@ function localDraft(input: GenerateDocumentInput, profile: CompanyProfile, money
         {
           title: '발주 내용',
           body: [
-            `${company}은(는) ${client}에 ${topic}을(를) 아래 조건으로 발주합니다.`,
+            `${company}${josa(company, '은', '는')} ${client}에 ${topic}${josa(topic, '을', '를')} 아래 조건으로 발주합니다.`,
             `수량 ${qtyText}, 단가 ${unitText}.`,
           ],
         },
@@ -226,7 +238,7 @@ function localDraft(input: GenerateDocumentInput, profile: CompanyProfile, money
       draft.sections = [
         {
           title: '거래 내역',
-          body: [`${company}과(와) ${client} 사이의 ${topic} 거래 내역입니다.`],
+          body: [`${company}${josa(company, '과', '와')} ${client} 사이의 ${topic} 거래 내역입니다.`],
         },
       ];
       draft.notes = [
@@ -242,7 +254,7 @@ function localDraft(input: GenerateDocumentInput, profile: CompanyProfile, money
               {
                 title: '제1조 (목적)',
                 body: [
-                  `본 계약은 ${company}과(와) ${client}이(가) ${topic} 논의 과정에서 교환하는 비밀정보의 보호 범위와 의무를 정하는 것을 목적으로 합니다.`,
+                  `본 계약은 ${company}${josa(company, '과', '와')} ${client}${josa(client, '이', '가')} ${topic} 논의 과정에서 교환하는 비밀정보의 보호 범위와 의무를 정하는 것을 목적으로 합니다.`,
                 ],
               },
               {
@@ -273,7 +285,7 @@ function localDraft(input: GenerateDocumentInput, profile: CompanyProfile, money
               {
                 title: '제1조 (목적)',
                 body: [
-                  `${company}은(는) ${client}에게 ${topic} 용역을 제공하고, ${client}은(는) 그 대가를 지급합니다.`,
+                  `${company}${josa(company, '은', '는')} ${client}에게 ${topic} 용역을 제공하고, ${client}${josa(client, '은', '는')} 그 대가를 지급합니다.`,
                 ],
               },
               {
@@ -315,7 +327,7 @@ function localDraft(input: GenerateDocumentInput, profile: CompanyProfile, money
         {
           title: '1. 사업 개요',
           body: [
-            `${company}은(는) ${topic}을(를) 중심으로 ${profile.industry || '생활·유통'} 분야의 사업을 운영합니다.`,
+            `${company}${josa(company, '은', '는')} ${topic}${josa(topic, '을', '를')} 중심으로 ${profile.industry || '생활·유통'} 분야의 사업을 운영합니다.`,
             '고객이 반복해서 겪는 불편을 찾아, 실제로 쓸 수 있는 제품과 콘텐츠로 해결하는 것을 목표로 합니다.',
           ],
         },
@@ -406,14 +418,14 @@ function localDraft(input: GenerateDocumentInput, profile: CompanyProfile, money
         {
           title: '1. 제안 배경',
           body: [
-            `${client}의 현재 상황에서 ${topic}이(가) 필요한 이유를 정리했습니다.`,
+            `${client}의 현재 상황에서 ${topic}${josa(topic, '이', '가')} 필요한 이유를 정리했습니다.`,
             '확인되지 않은 시장 수치는 [미확인]으로 두고, 확인된 사실만 근거로 사용합니다.',
           ],
         },
         {
           title: '2. 제안 내용',
           body: [
-            `${company}은(는) ${topic}의 기획부터 제작·납품까지 한 흐름으로 진행할 것을 제안합니다.`,
+            `${company}${josa(company, '은', '는')} ${topic}의 기획부터 제작·납품까지 한 흐름으로 진행할 것을 제안합니다.`,
             '중간 점검을 두어 방향을 일찍 맞추고, 완성도와 일정을 함께 관리합니다.',
           ],
         },
@@ -470,7 +482,7 @@ function localDraft(input: GenerateDocumentInput, profile: CompanyProfile, money
         { q: '교환·반품이 가능한가요?', a: '수령 후 7일 이내 미사용 상태라면 교환·반품이 가능합니다. 자세한 조건은 판매처 정책을 따릅니다.' },
       ];
       draft.story = [
-        `${company}은(는) 살림에서 반복해서 겪는 불편을 하나씩 줄이는 물건을 만듭니다.`,
+        `${company}${josa(company, '은', '는')} 살림에서 반복해서 겪는 불편을 하나씩 줄이는 물건을 만듭니다.`,
         '보기 좋은 것보다 매일 손이 가는 물건, 사고 나서 후회가 적은 물건을 먼저 봅니다. 그래서 이 페이지에는 좋은 말보다 실제로 확인해야 할 정보를 먼저 적었습니다.',
       ];
       draft.cta = '오늘 바로 써보기';
@@ -478,7 +490,7 @@ function localDraft(input: GenerateDocumentInput, profile: CompanyProfile, money
 
     case 'card_news':
       draft.cards = [
-        { title: '매일 쓰는 물건, 왜 자꾸 바꾸게 될까요?', body: `${topic}을(를) 고를 때 우리는 대개 가격부터 봅니다. 그런데 정작 오래 쓰는 기준은 따로 있습니다.`, kicker: 'CARD NEWS' },
+        { title: '매일 쓰는 물건, 왜 자꾸 바꾸게 될까요?', body: `${topic}, 고를 때 우리는 대개 가격부터 봅니다. 그런데 정작 오래 쓰는 기준은 따로 있습니다.`, kicker: 'CARD NEWS' },
         { title: '문제는 가격이 아니라 반복 비용', body: '싸게 사서 자주 바꾸는 것보다, 한 번 제대로 고르는 편이 결국 덜 듭니다.', kicker: 'POINT 01' },
         { title: '기준 1. 매일 닿는 소재', body: '손과 입에 닿는 부분일수록 자극이 적고 관리가 쉬운 소재인지 확인하세요.', kicker: 'POINT 02' },
         { title: '기준 2. 보관과 청소의 편함', body: '쓰고 나서 바로 정리할 수 있는 구조인지가 실제 사용 만족도를 바꿉니다.', kicker: 'POINT 03' },
@@ -787,6 +799,28 @@ function factRows(
   docNo: string
 ): Array<[string, string]> {
   const vendor = supplier(profile);
+
+  if (input.kind === 'minutes') {
+    return [
+      ['안건', input.topic],
+      ['작성일', today()],
+      ['작성', input.staffName?.trim() || vendor.name],
+      ['참석', '[미확인] — 실제 참석자로 수정하세요'],
+      ['문서번호', docNo],
+    ];
+  }
+
+  if (input.kind === 'business_plan') {
+    return [
+      ['회사', vendor.name],
+      ['대표', vendor.owner],
+      ['업종', vendor.industry],
+      ['작성일', today()],
+      ['문서번호', docNo],
+      ['담당', input.staffName?.trim() || vendor.name],
+    ];
+  }
+
   const rows: Array<[string, string]> = [
     ['공급자', vendor.name],
     ['대표', vendor.owner],
@@ -929,10 +963,29 @@ function buildHtml(
     table,
     totals,
     notes: draft.notes,
-    signatures: [
-      { label: input.kind === 'purchase_order' ? '발주자' : '공급자', name: vendor.name, role: `대표 ${vendor.owner}` },
-      { label: input.kind === 'purchase_order' ? '공급처' : '수요자', name: input.client?.trim() || '미정', role: '서명 · 날인' },
-    ],
+    signatures:
+      input.kind === 'minutes'
+        ? [
+            { label: '작성자', name: input.staffName?.trim() || vendor.name, role: '서명' },
+            { label: '확인자', name: '미정', role: '서명 · 날인' },
+          ]
+        : input.kind === 'business_plan'
+          ? [
+              { label: '작성', name: vendor.name, role: `대표 ${vendor.owner}` },
+              { label: '확인', name: '미정', role: '서명 · 날인' },
+            ]
+          : [
+              {
+                label: input.kind === 'purchase_order' ? '발주자' : '공급자',
+                name: vendor.name,
+                role: `대표 ${vendor.owner}`,
+              },
+              {
+                label: input.kind === 'purchase_order' ? '공급처' : '수요자',
+                name: input.client?.trim() || '미정',
+                role: '서명 · 날인',
+              },
+            ],
     footer: `${brand} · ABI 문서 스튜디오 · ${today()}`,
   });
 }

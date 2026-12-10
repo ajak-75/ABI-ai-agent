@@ -438,8 +438,6 @@ export interface DataStore {
 }
 
 export const SETTING_KEYS = {
-  /** '1' once the v4 example document has been offered on the empty vault. */
-  studioSeeded: 'studio_seeded_v1',
   /** '1' once the old local-only default has been moved to the keyless brain. */
   brainAutoMigrated: 'brain_auto_migrated_v1',
   brandTitle: 'brand_title',
