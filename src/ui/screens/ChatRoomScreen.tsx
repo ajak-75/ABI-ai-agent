@@ -1,6 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRoute } from '@react-navigation/native';
-import type { RouteProp } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -14,30 +12,38 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { respond, runSearch } from '../../brain';
+import { generateDocument } from '../../docs/generator';
+import { detectDocumentIntent, detectMiniAppIntent } from '../../docs/intent';
+import { generateMiniApp } from '../../docs/miniApps';
 import { getStore } from '../../store';
-import type { ChatMessage, Thread } from '../../store/types';
+import type { ChatMessage, DocumentKind, PhoneAction, Staff, Thread } from '../../store/types';
+import { DOCUMENT_KIND_LABELS, isMarketingKind } from '../../store/types';
 import { colors, radius, spacing } from '../../theme';
 import { useApp } from '../AppContext';
 import { confirmAction } from '../confirm';
 import { noFocusRing } from '../inputStyles';
+import { useAppNav } from '../navigation';
+import { BackHeader } from '../components/BackHeader';
 import { ChatBubble } from '../components/ChatBubble';
 import { Monogram } from '../components/Monogram';
-import { Screen } from '../components/Screen';
-import type { RootTabParamList } from '../navigation';
 
 const SUGGESTIONS = [
   '도매가 8,900원, 배송비 2,500원, 판매가 19,900원, 수수료 11%로 마진 계산해줘',
   '이번 주 소싱 후보 3개를 전체 회의로 검토해줘',
-  '내일 오후 2시에 쿠팡 소싱 후보 등록하고 거래처에 전화해줘',
-  '학교 웹툰 3화 주제로 유튜브·쇼츠·인스타·틱톡 문구 만들어줘',
+  '실리콘 찜기 견적서 만들어줘',
+  '상세페이지 만들어줘 — 주제는 실리콘 찜기 2종',
 ];
 
-export function ChatScreen() {
-  const route = useRoute<RouteProp<RootTabParamList, 'Chat'>>();
-  const { staff, activeStaff, profile, brandTitle, version, bumpVersion } = useApp();
-  const [selectedStaffId, setSelectedStaffId] = useState<string | null>(route.params?.staffId ?? null);
+interface ChatRoomScreenProps {
+  staffId: string | null;
+}
+
+export function ChatRoomScreen({ staffId }: ChatRoomScreenProps) {
+  const nav = useAppNav();
+  const { staff, activeStaff, profile, version, bumpVersion } = useApp();
   const [thread, setThread] = useState<Thread | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -46,30 +52,16 @@ export function ChatScreen() {
   const [loading, setLoading] = useState(true);
   const listRef = useRef<FlatList<ChatMessage>>(null);
 
-  const selectedStaff = selectedStaffId ? staff.find((member) => member.id === selectedStaffId) ?? null : null;
-  const meetingMode = selectedStaffId === null;
+  const member = staffId ? staff.find((item) => item.id === staffId) ?? null : null;
+  const meetingMode = staffId === null;
   const participants = activeStaff.length > 0 ? activeStaff : staff.slice(0, 4);
 
-  useEffect(() => {
-    if (route.params && route.params.staffId !== undefined) {
-      setSelectedStaffId(route.params.staffId);
-    }
-  }, [route.params?.nonce, route.params?.staffId]);
-
-  // A removed employee must not leave the room pointing at a missing person.
-  useEffect(() => {
-    if (staff.length === 0) return;
-    if (selectedStaffId && !staff.some((member) => member.id === selectedStaffId)) {
-      setSelectedStaffId(null);
-    }
-  }, [staff, selectedStaffId]);
-
-  const load = useCallback(async (staffId: string | null) => {
+  const load = useCallback(async (targetStaffId: string | null) => {
     setLoading(true);
     setError(null);
     try {
       const store = await getStore();
-      const nextThread = await store.getOrCreateThread(staffId);
+      const nextThread = await store.getOrCreateThread(targetStaffId);
       setThread(nextThread);
       setMessages(await store.listMessages(nextThread.id));
     } catch (caught) {
@@ -79,15 +71,13 @@ export function ChatScreen() {
     }
   }, []);
 
-  useFocusEffect(
-    useCallback(() => {
-      void load(selectedStaffId);
-    }, [load, selectedStaffId, version])
-  );
+  useEffect(() => {
+    void load(staffId);
+  }, [load, staffId, version]);
 
   useEffect(() => {
     if (messages.length === 0) return;
-    const timer = setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 50);
+    const timer = setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 60);
     return () => clearTimeout(timer);
   }, [messages.length, busyLabel]);
 
@@ -96,7 +86,7 @@ export function ChatScreen() {
     confirmAction(
       {
         title: '이 대화를 지울까요?',
-        message: '이 업무실의 메시지만 삭제됩니다. 다른 직원 대화는 남습니다.',
+        message: '이 대화방의 메시지만 삭제됩니다. 다른 직원 대화와 저장한 문서는 남습니다.',
         confirmLabel: '지우기',
       },
       () => {
@@ -107,6 +97,87 @@ export function ChatScreen() {
         })();
       }
     );
+  };
+
+  /** A document or mini-app request is built and saved, not just described. */
+  const handleCreateFromText = async (text: string): Promise<boolean> => {
+    const docIntent = detectDocumentIntent(text);
+    const miniIntent = !docIntent && detectMiniAppIntent(text);
+    if (!docIntent && !miniIntent) return false;
+
+    const store = await getStore();
+    const author: Staff | null = member ?? participants[0] ?? staff[0] ?? null;
+    if (!thread) return false;
+
+    if (docIntent) {
+      const label = DOCUMENT_KIND_LABELS[docIntent.kind as DocumentKind];
+      setBusyLabel(`기본 AI 두뇌 · ${label} 작성 중`);
+      const generated = await generateDocument(
+        {
+          kind: docIntent.kind,
+          topic: docIntent.topic,
+          amount: docIntent.amount,
+          contractType: docIntent.contractType,
+          staffId: author?.id ?? null,
+          staffName: author?.name ?? null,
+        },
+        profile
+      );
+      const saved = await store.createDocument({
+        kind: generated.kind,
+        title: generated.title,
+        text: generated.text,
+        html: generated.html,
+        staffId: author?.id ?? null,
+        staffName: author?.name ?? null,
+        meta: generated.meta,
+      });
+      await store.appendMessage({
+        threadId: thread.id,
+        role: 'assistant',
+        content: `📄 ${generated.title}를 만들었습니다.\n보관함 › ${
+          isMarketingKind(generated.kind) ? '판매·발표물' : '회사 서류'
+        }에 저장했습니다. 아래 버튼으로 바로 열 수 있습니다.\n${
+          generated.generatedBy === 'auto'
+            ? '기본 AI 두뇌가 실제 문서 본문을 작성했습니다.'
+            : '내장 편집기로 작성했습니다(무료 AI 연결 지연).'
+        }`,
+        staffId: author?.id ?? null,
+        staffName: author?.name ?? null,
+        staffEmoji: author?.emoji ?? null,
+        actions: [{ kind: 'document', label: '문서 열기', url: saved.id }],
+      });
+      setMessages(await store.listMessages(thread.id));
+      bumpVersion();
+      return true;
+    }
+
+    setBusyLabel('기본 AI 두뇌 · 미니앱 만드는 중');
+    const generated = await generateMiniApp({ prompt: text });
+    const saved = await store.createMiniApp({
+      title: generated.title,
+      prompt: text,
+      kind: generated.kind,
+      html: generated.html,
+      staffId: author?.id ?? null,
+      staffName: author?.name ?? null,
+    });
+    await store.appendMessage({
+      threadId: thread.id,
+      role: 'assistant',
+      content: `🧩 ${generated.title} 미니앱을 만들었습니다.\n보관함 › 미니앱에 저장했고, 입력값은 이 기기에만 남습니다. 아래 버튼으로 바로 실행할 수 있습니다.\n${
+        generated.generatedBy === 'auto'
+          ? '기본 AI 두뇌가 앱 구조를 설계했습니다.'
+          : '기본 템플릿으로 만들었습니다(무료 AI 연결 지연).'
+      }`,
+      staffId: author?.id ?? null,
+      staffName: author?.name ?? null,
+      staffEmoji: author?.emoji ?? null,
+      actions: [{ kind: 'miniapp', label: '미니앱 실행', url: saved.id }],
+    });
+    setMessages(await store.listMessages(thread.id));
+    bumpVersion();
+    return true;
   };
 
   const handleSend = async (rawText?: string) => {
@@ -125,6 +196,10 @@ export function ChatScreen() {
       });
       setMessages((current) => [...current, userMessage]);
 
+      if (await handleCreateFromText(text)) {
+        return;
+      }
+
       if (meetingMode) {
         const targets = participants;
         if (targets.length === 0) {
@@ -136,11 +211,11 @@ export function ChatScreen() {
         const search = await runSearch(text);
         const failures: string[] = [];
 
-        for (const member of targets) {
-          setBusyLabel(`${member.name} · 보고 작성 중`);
+        for (const target of targets) {
+          setBusyLabel(`${target.name} · 보고 작성 중`);
           try {
             const response = await respond({
-              staff: member,
+              staff: target,
               text,
               profile,
               meeting: true,
@@ -151,16 +226,16 @@ export function ChatScreen() {
               threadId: thread.id,
               role: 'assistant',
               content: response.content,
-              staffId: member.id,
-              staffName: member.name,
-              staffEmoji: member.emoji,
+              staffId: target.id,
+              staffName: target.name,
+              staffEmoji: target.emoji,
               sources: response.sources,
               actions: response.actions,
             });
             for (const draft of response.tasks.slice(0, 2)) {
               await store.createTask({
-                staffId: member.id,
-                staffName: member.name,
+                staffId: target.id,
+                staffName: target.name,
                 title: draft.title,
                 detail: draft.detail ?? null,
                 dueLabel: draft.dueLabel ?? null,
@@ -169,35 +244,35 @@ export function ChatScreen() {
             }
             setMessages(await store.listMessages(thread.id));
           } catch (caught) {
-            failures.push(`${member.name}: ${caught instanceof Error ? caught.message : '보고 실패'}`);
+            failures.push(`${target.name}: ${caught instanceof Error ? caught.message : '보고 실패'}`);
           }
         }
 
         setMessages(await store.listMessages(thread.id));
         if (failures.length > 0) setError(failures.join(' / '));
       } else {
-        const member = selectedStaff ?? participants[0];
-        if (!member) {
+        const author = member ?? participants[0];
+        if (!author) {
           setError('직원이 없습니다. 직원 탭에서 먼저 채용하세요.');
           return;
         }
 
-        setBusyLabel(`${member.name} · 서치 후 보고 작성 중`);
-        const response = await respond({ staff: member, text, profile });
+        setBusyLabel(`${author.name} · 서치 후 보고 작성 중`);
+        const response = await respond({ staff: author, text, profile });
         await store.appendMessage({
           threadId: thread.id,
           role: 'assistant',
           content: response.content,
-          staffId: member.id,
-          staffName: member.name,
-          staffEmoji: member.emoji,
+          staffId: author.id,
+          staffName: author.name,
+          staffEmoji: author.emoji,
           sources: response.sources,
           actions: response.actions,
         });
         for (const draft of response.tasks.slice(0, 2)) {
           await store.createTask({
-            staffId: member.id,
-            staffName: member.name,
+            staffId: author.id,
+            staffName: author.name,
             title: draft.title,
             detail: draft.detail ?? null,
             dueLabel: draft.dueLabel ?? null,
@@ -216,13 +291,21 @@ export function ChatScreen() {
     }
   };
 
+  const openAction = (action: PhoneAction) => {
+    if (action.kind === 'document') {
+      nav.push({ name: 'viewer', documentId: action.url });
+    } else if (action.kind === 'miniapp') {
+      nav.push({ name: 'miniapp', appId: action.url });
+    }
+  };
+
   const subtitle = meetingMode
     ? participants.length > 0
       ? `전체 회의 · ${participants.length}명 동시 보고`
       : '전체 회의 · 직원을 먼저 채용하세요'
-    : selectedStaff
-      ? selectedStaff.role
-      : `${brandTitle} 업무실`;
+    : member
+      ? member.role
+      : '업무실';
 
   const renderEmpty = () => (
     <View style={styles.emptyBlock}>
@@ -233,15 +316,15 @@ export function ChatScreen() {
         style={styles.emptyIcon}
       />
       <Text style={styles.emptyTitle}>
-        {meetingMode ? '전체 회의를 시작하세요' : '첫 지시를 내려 보세요'}
+        {meetingMode ? '전체 회의를 시작하세요' : `${member?.name ?? '직원'}와 1:1 대화`}
       </Text>
       <Text style={styles.emptyDescription}>
         {meetingMode
           ? participants.length > 0
-            ? `${participants.map((member) => member.name).join(' · ')}\n안건을 보내면 각자 자기 업무 관점으로 1건씩 보고합니다.`
+            ? `${participants.map((item) => item.name).join(' · ')}\n안건을 보내면 각자 자기 업무 관점으로 1건씩 보고합니다.`
             : '직원을 채용하면 회의에 참여한 전원이 각자 관점으로 보고합니다.'
-          : selectedStaff
-            ? selectedStaff.duties
+          : member
+            ? `${member.duties}\n\n문서나 미니앱도 이 대화에서 바로 만들 수 있습니다. 예: “실리콘 찜기 견적서 만들어줘”`
             : '직원을 고르면 그 직원의 업무실로 들어갑니다.'}
       </Text>
       <View style={styles.suggestionRow}>
@@ -259,65 +342,39 @@ export function ChatScreen() {
   );
 
   return (
-    <Screen
-      title="업무실"
-      subtitle={subtitle}
-      headerRight={
-        <Pressable
-          accessibilityLabel="이 대화 지우기"
-          onPress={clearThread}
-          style={({ pressed }) => [styles.clearButton, pressed && styles.pressed]}
-        >
-          <Ionicons name="trash-outline" size={15} color={colors.textMuted} />
-        </Pressable>
-      }
-    >
-      <View style={styles.selectorWrap}>
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
+      <BackHeader
+        eyebrow={meetingMode ? '전체 회의' : '1:1 대화'}
+        title={meetingMode ? '전체 회의' : member?.name ?? '업무실'}
+        subtitle={subtitle}
+        onBack={nav.back}
+        right={
+          <Pressable
+            accessibilityLabel="이 대화 지우기"
+            onPress={clearThread}
+            style={({ pressed }) => [styles.clearButton, pressed && styles.pressed]}
+          >
+            <Ionicons name="trash-outline" size={15} color={colors.textMuted} />
+          </Pressable>
+        }
+      />
+
+      {meetingMode && participants.length > 0 ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.selectorRow}
+          contentContainerStyle={styles.participantRow}
         >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ selected: meetingMode }}
-            onPress={() => setSelectedStaffId(null)}
-            style={[styles.staffChip, meetingMode && styles.staffChipActive]}
-          >
-            <Text style={[styles.staffChipLabel, meetingMode && styles.staffChipLabelActive]}>
-              전체 회의
-            </Text>
-          </Pressable>
-          {staff.map((member) => {
-            const active = !meetingMode && member.id === selectedStaffId;
-            return (
-              <Pressable
-                key={member.id}
-                accessibilityState={{ selected: active }}
-                onPress={() => setSelectedStaffId(member.id)}
-                style={[styles.staffChip, active && styles.staffChipActive]}
-              >
-                <Monogram
-                  name={member.name}
-                  seed={member.id}
-                  color={member.color}
-                  size={18}
-                  variant={active ? 'onDark' : 'solid'}
-                />
-                <Text
-                  style={[styles.staffChipLabel, active && styles.staffChipLabelActive]}
-                  numberOfLines={1}
-                >
-                  {member.name}
-                </Text>
-                {!member.isActive ? (
-                  <Text style={[styles.inactiveMark, active && styles.staffChipLabelActive]}>·</Text>
-                ) : null}
-              </Pressable>
-            );
-          })}
+          {participants.map((item) => (
+            <View key={item.id} style={styles.participantChip}>
+              <Monogram name={item.name} seed={item.id} color={item.color} size={18} />
+              <Text style={styles.participantName} numberOfLines={1}>
+                {item.name}
+              </Text>
+            </View>
+          ))}
         </ScrollView>
-      </View>
+      ) : null}
 
       <KeyboardAvoidingView
         style={styles.flex}
@@ -334,7 +391,12 @@ export function ChatScreen() {
           data={messages}
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => (
-            <ChatBubble message={item} staff={staff} showStaffName={meetingMode} />
+            <ChatBubble
+              message={item}
+              staff={staff}
+              showStaffName={meetingMode}
+              onOpenAction={openAction}
+            />
           )}
           contentContainerStyle={styles.listContent}
           ListEmptyComponent={loading ? undefined : renderEmpty()}
@@ -349,19 +411,25 @@ export function ChatScreen() {
           </View>
         ) : (
           <View style={styles.policyRow}>
-            <Ionicons name="search" size={10} color={colors.textFaint} />
+            <Ionicons name="sparkles-outline" size={10} color={colors.textFaint} />
             <Text style={styles.policyText}>
-              답변 전 실시간 서치 · 확인 안 된 수치는 [미확인]으로 보고
+              기본 AI 두뇌 · 답변 전 실시간 서치 · 확인 안 된 수치는 [미확인]
             </Text>
           </View>
         )}
 
         <View style={styles.composer}>
           <TextInput
+            testID="chat-input"
+            accessibilityLabel="메시지 입력"
             style={styles.input}
             value={input}
             onChangeText={setInput}
-            placeholder={meetingMode ? '전체 회의에 올릴 안건을 입력하세요' : '직원에게 지시를 입력하세요'}
+            placeholder={
+              meetingMode
+                ? '전체 회의에 올릴 안건을 입력하세요'
+                : '지시 · 문서 요청 · 미니앱 요청을 입력하세요'
+            }
             placeholderTextColor={colors.textFaint}
             multiline
             maxLength={1000}
@@ -381,48 +449,40 @@ export function ChatScreen() {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
-    </Screen>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-  selectorWrap: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.divider,
-    paddingBottom: spacing.md,
-  },
-  selectorRow: {
+  participantRow: {
     paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.sm,
     gap: 6,
     alignItems: 'center',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.divider,
   },
-  staffChip: {
+  participantChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    maxWidth: 150,
-    paddingLeft: 6,
+    paddingLeft: 5,
     paddingRight: spacing.md,
-    paddingVertical: 5,
+    paddingVertical: 4,
     borderRadius: radius.pill,
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
+    maxWidth: 150,
   },
-  staffChipActive: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
-    paddingLeft: spacing.md,
-  },
-  staffChipLabel: {
-    fontSize: 12,
+  participantName: {
+    fontSize: 11.5,
     fontWeight: '600',
     letterSpacing: 0.1,
     color: colors.textMuted,
   },
-  staffChipLabelActive: { color: colors.onAccent },
-  inactiveMark: { fontSize: 12, color: colors.textFaint, marginLeft: -2 },
   clearButton: {
     width: 32,
     height: 32,

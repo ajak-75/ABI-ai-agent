@@ -9,16 +9,18 @@ interface CardProps {
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
   padded?: boolean;
+  testID?: string;
 }
 
 /**
  * Paper card: white fill, one hairline border, no shadow.
  * Depth is drawn with rules and whitespace, not elevation.
  */
-export function Card({ children, onPress, style, padded = true }: CardProps) {
+export function Card({ children, onPress, style, padded = true, testID }: CardProps) {
   if (onPress) {
     return (
       <Pressable
+        testID={testID}
         onPress={onPress}
         style={({ pressed }) => [
           styles.card,
@@ -33,7 +35,9 @@ export function Card({ children, onPress, style, padded = true }: CardProps) {
   }
 
   return (
-    <View style={[styles.card, padded && styles.padded, style]}>{children}</View>
+    <View testID={testID} style={[styles.card, padded && styles.padded, style]}>
+      {children}
+    </View>
   );
 }
 

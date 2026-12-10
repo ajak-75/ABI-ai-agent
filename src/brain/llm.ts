@@ -219,6 +219,169 @@ export async function askGemini(
   throw lastError ?? new LlmError('Gemini 응답을 받지 못했습니다.');
 }
 
+/* --------------------------------------------------------------------------
+ * 기본 AI 두뇌 (키 없음)
+ *
+ * v4.0 answers with a real LLM without asking the owner for an API key. It
+ * calls keyless, OpenAI-compatible gateways that allow browser/WebView CORS
+ * requests (verified with a real POST from the app's web build, 2026-12-10):
+ *
+ *   1. JarvisClaw  — model `auto/free`        (fast, good Korean writing)
+ *   2. OVHcloud AI — model `gpt-oss-120b`     (EU, 2 requests/minute per IP)
+ *   3. flm         — model `auto`             (best prose, slow queue)
+ *   4. Pollinations— model `openai`           (1 reply / 45 s per IP)
+ *
+ * If none answers — offline, rate limit, or a gateway change — the caller
+ * falls back to the on-device engine and says so. No key is ever stored or
+ * requested by the default path. Kilo Gateway was tested but blocks browser
+ * CORS, so it is not used in the app even though a server-side call works.
+ * -------------------------------------------------------------------------- */
+
+interface AutoRequestOptions {
+  maxTokens?: number;
+  temperature?: number;
+  json?: boolean;
+}
+
+const AUTO_ENDPOINTS: Array<{ name: string; url: string; model: string; timeoutMs: number }> = [
+  {
+    name: 'JarvisClaw',
+    url: 'https://api.jarvisclaw.ai/v1/chat/completions',
+    model: 'auto/free',
+    timeoutMs: 35_000,
+  },
+  {
+    name: 'OVHcloud',
+    url: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions',
+    model: 'gpt-oss-120b',
+    timeoutMs: 40_000,
+  },
+  {
+    name: 'flm',
+    url: 'https://flm.stonech.at/v1/chat/completions',
+    model: 'auto',
+    timeoutMs: 55_000,
+  },
+  {
+    name: 'Pollinations',
+    url: 'https://text.pollinations.ai/openai',
+    model: 'openai',
+    timeoutMs: 40_000,
+  },
+];
+
+async function askOpenAiCompatible(
+  url: string,
+  model: string,
+  system: string,
+  user: string,
+  options: AutoRequestOptions,
+  timeoutMs = 40_000
+): Promise<LlmResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model,
+        temperature: options.temperature ?? 0.4,
+        max_tokens: options.maxTokens ?? 1200,
+        ...(options.json ? { response_format: { type: 'json_object' } } : {}),
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: user },
+        ],
+      }),
+      signal: controller.signal,
+    });
+    const text = await response.text();
+    if (!response.ok) {
+      const detail = text.slice(0, 160).replace(/\s+/g, ' ');
+      throw new LlmError(`무료 AI 응답 오류 (HTTP ${response.status}) ${detail}`);
+    }
+    if (!text.trim().startsWith('{')) {
+      throw new LlmError('무료 AI가 JSON이 아닌 응답을 보냈습니다.');
+    }
+
+    let json: unknown;
+    try {
+      json = JSON.parse(text) as unknown;
+    } catch {
+      throw new LlmError('무료 AI가 JSON이 아닌 응답을 보냈습니다.');
+    }
+    const data = json as {
+      model?: string;
+      choices?: Array<{ message?: { content?: string } }>;
+      error?: { message?: string };
+    };
+    const content = data.choices?.[0]?.message?.content?.trim();
+    if (!content) {
+      throw new LlmError(data.error?.message ?? '무료 AI가 빈 응답을 보냈습니다.');
+    }
+    return { text: content, sources: [], model: data.model ?? model };
+  } catch (caught) {
+    if (caught instanceof LlmError) throw caught;
+    throw new LlmError('무료 AI 서버에 연결하지 못했습니다.', caught);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Real LLM with no key: keyless gateways in order, CORS-safe, then local. */
+export async function askAutoFree(
+  system: string,
+  user: string,
+  options: AutoRequestOptions = {}
+): Promise<LlmResult> {
+  const failures: string[] = [];
+  for (const endpoint of AUTO_ENDPOINTS) {
+    try {
+      return await askOpenAiCompatible(
+        endpoint.url,
+        endpoint.model,
+        system,
+        user,
+        endpoint.name === 'OVHcloud'
+          ? { ...options, maxTokens: Math.max(options.maxTokens ?? 1200, 1500) }
+          : options,
+        endpoint.timeoutMs
+      );
+    } catch (caught) {
+      failures.push(`${endpoint.name}: ${caught instanceof Error ? caught.message : '연결 실패'}`);
+    }
+  }
+  throw new LlmError(failures.join(' / '));
+}
+
+/** Settings' “연결 확인” — a tiny real request, never a key. */
+export async function pingAutoBrain(): Promise<{ model: string; latencyMs: number }> {
+  const started = Date.now();
+  const result = await askAutoFree(
+    'You are a connectivity probe. Reply with exactly: OK',
+    'OK?',
+    { maxTokens: 40, temperature: 0 }
+  );
+  return { model: result.model, latencyMs: Date.now() - started };
+}
+
+/**
+ * Models answer in Markdown; the chat bubble is plain text, so keep the words
+ * and drop the syntax (bold stars, headings, backticks). Bullets become "·".
+ */
+export function cleanModelMarkdown(input: string): string {
+  return input
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1')
+    .replace(/^#{1,6}\s*/gm, '')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/^\s*[-*]\s+/gm, '· ')
+    .replace(/\*([^*\n]+)\*/g, '$1')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 /** Appends an honest footer when the reply may contain unverified claims. */
 export function ensureHonestyFooter(text: string, search: SearchOutcome | null): string {
   const hasMarkers = text.includes('[확인됨]') || text.includes('[미확인]');

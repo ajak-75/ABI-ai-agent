@@ -1,9 +1,13 @@
 /**
- * ABI — app theme tokens (v3.2 · Minimal White Luxury).
+ * ABI — app theme tokens (v4.0 · Pastel Monogram Studio).
  *
  * Single source of truth for colors, spacing, radius, monogram tones and
  * typography. Editorial / Apple · Remember tone: pure white paper, warm
- * off-white blocks, one charcoal ink, hairline rules, no glow, no pastel.
+ * off-white blocks, one charcoal ink, hairline rules, no glow.
+ *
+ * v4.0 swaps the five near-identical paper tones for six pastel harmony
+ * colours that are clearly distinguishable from each other while still
+ * sitting together (analogous, equal-lightness pastels) — plus charcoal.
  */
 
 export const colors = {
@@ -46,33 +50,53 @@ export const colors = {
 } as const;
 
 /**
- * Monogram tones — the v3 palette, unchanged: four quiet paper tones (warm
- * sand, cool stone, sage gray, rose gray) and one charcoal. A letter in ink on
- * a soft circle: light tones carry dark ink, charcoal carries white.
- * v3.2 restores these five; the user asked for exactly these circles.
+ * Monogram tones — v4.0 pastel harmony six.
+ *
+ * Six soft tokens of the same lightness (peach, sky, mint, lavender, butter,
+ * charcoal). Each carries its own deep ink so the first letter stays readable;
+ * charcoal is the one that flips to white.
  */
-export const monogramTones: ReadonlyArray<{ id: string; background: string; ink: string }> = [
-  { id: 'sand', background: '#EFEBE3', ink: '#4A443A' },
-  { id: 'stone', background: '#E9EBEE', ink: '#3F4650' },
-  { id: 'sage', background: '#EBEFE7', ink: '#3E4A3C' },
-  { id: 'rose', background: '#F0EAEA', ink: '#4E4141' },
-  { id: 'charcoal', background: '#1A1A1A', ink: '#FFFFFF' },
+export interface MonogramTone {
+  id: string;
+  label: string;
+  background: string;
+  ink: string;
+}
+
+export const monogramTones: ReadonlyArray<MonogramTone> = [
+  { id: 'peach', label: '피치 코랄', background: '#FADCD9', ink: '#5C2B29' },
+  { id: 'sky', label: '스카이 블루', background: '#D6E8FA', ink: '#1E3F5E' },
+  { id: 'mint', label: '세이지 민트', background: '#D5EFE3', ink: '#1B4D3E' },
+  { id: 'lavender', label: '소프트 라벤더', background: '#E6DDF7', ink: '#3D2C5E' },
+  { id: 'butter', label: '버터 레몬', background: '#FAF0CA', ink: '#594A1E' },
+  { id: 'charcoal', label: '차콜 블랙', background: '#1A1A1A', ink: '#FFFFFF' },
 ];
 
 /** The tone used when a record has no colour of its own. */
 export const DEFAULT_MONOGRAM_TONE = monogramTones[0];
 
 /**
- * Colours written by v3.1 (the six deep tones). A staff row saved then keeps
- * its hex, so it is read back as the matching v3 tone instead of a random one.
+ * Colours written by earlier versions. A staff row saved then keeps its hex,
+ * so it is read back as the closest v4 pastel tone instead of a random one.
  */
 export const LEGACY_MONOGRAM_TONES: Record<string, string> = {
-  '#1e3a5f': 'stone',
-  '#1b5e4a': 'sage',
-  '#8b2635': 'rose',
-  '#b45309': 'sand',
-  '#5b3765': 'charcoal',
+  // v3 / v3.2 paper tones
+  '#efebe3': 'peach',
+  '#e9ebee': 'sky',
+  '#ebefe7': 'mint',
+  '#f0eaea': 'lavender',
+  '#faf0ca': 'butter',
+  '#1a1a1a': 'charcoal',
+  // v3.1 deep tones
+  '#1e3a5f': 'sky',
+  '#1b5e4a': 'mint',
+  '#8b2635': 'peach',
+  '#b45309': 'butter',
+  '#5b3765': 'lavender',
 };
+
+/** Order used when assigning a colour to a brand-new employee. */
+export const STAFF_COLOR_ROTATION = monogramTones.map((tone) => tone.background);
 
 export const spacing = {
   xs: 4,
@@ -93,7 +117,7 @@ export const radius = {
 } as const;
 
 export const typography = {
-  /** Small caps wordmark line: "ABICO". */
+  /** Small caps wordmark line: "ABI". */
   brand: { fontSize: 11, fontWeight: '600' as const, letterSpacing: 2.4, color: colors.textMuted },
   /** Onboarding display line. */
   display: { fontSize: 30, fontWeight: '600' as const, letterSpacing: -0.9, color: colors.text },

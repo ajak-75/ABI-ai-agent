@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { ChatMessage, Staff } from '../../store/types';
+import type { ChatMessage, PhoneAction, Staff } from '../../store/types';
 import { colors, radius, spacing } from '../../theme';
 import { ActionBar, CopyButton, SourceChips } from './MessageExtras';
 import { Monogram } from './Monogram';
@@ -9,14 +9,15 @@ interface ChatBubbleProps {
   message: ChatMessage;
   staff?: Staff[];
   showStaffName: boolean;
+  onOpenAction?: (action: PhoneAction) => void;
 }
 
-export function ChatBubble({ message, staff, showStaffName }: ChatBubbleProps) {
+export function ChatBubble({ message, staff, showStaffName, onOpenAction }: ChatBubbleProps) {
   const isUser = message.role === 'user';
 
   if (isUser) {
     return (
-      <View style={[styles.row, styles.rowUser]}>
+      <View testID="chat-bubble-user" style={[styles.row, styles.rowUser]}>
         <View style={[styles.bubble, styles.userBubble]}>
           <Text style={styles.userText}>{message.content}</Text>
         </View>
@@ -27,7 +28,7 @@ export function ChatBubble({ message, staff, showStaffName }: ChatBubbleProps) {
   const author = staff?.find((member) => member.id === message.staffId) ?? null;
 
   return (
-    <View style={[styles.row, styles.rowAssistant]}>
+    <View testID="chat-bubble-assistant" style={[styles.row, styles.rowAssistant]}>
       <View style={styles.assistantWrap}>
         {showStaffName && message.staffName ? (
           <View style={styles.staffLine}>
@@ -45,7 +46,7 @@ export function ChatBubble({ message, staff, showStaffName }: ChatBubbleProps) {
           <Text style={styles.assistantText}>{message.content}</Text>
 
           <SourceChips sources={message.sources} />
-          <ActionBar actions={message.actions} />
+          <ActionBar actions={message.actions} onOpenAction={onOpenAction} />
 
           <View style={styles.footer}>
             <CopyButton text={message.content} />

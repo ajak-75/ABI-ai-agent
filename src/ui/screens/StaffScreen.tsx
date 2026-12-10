@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -13,10 +12,10 @@ import { MiniSwitch } from '../components/MiniSwitch';
 import { Screen } from '../components/Screen';
 import { StaffAvatar } from '../components/StaffAvatar';
 import { StaffEditorModal } from '../components/StaffEditorModal';
-import type { TabNavigation } from '../navigation';
+import { useAppNav } from '../navigation';
 
 export function StaffScreen() {
-  const navigation = useNavigation<TabNavigation>();
+  const nav = useAppNav();
   const { staff, activeStaff, reloadStaff, bumpVersion } = useApp();
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<Staff | null>(null);
@@ -42,7 +41,7 @@ export function StaffScreen() {
   );
 
   const talk = (member: Staff) => {
-    navigation.navigate('Chat', { staffId: member.id, nonce: Date.now() });
+    nav.push({ name: 'chat', staffId: member.id });
   };
 
   return (

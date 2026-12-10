@@ -17,6 +17,7 @@ import { getStore } from '../../store';
 import { STAFF_SKILL_LABELS } from '../../store/types';
 import type { Staff, StaffSkill } from '../../store/types';
 import { colors, monogramTones, radius, spacing } from '../../theme';
+import { monogramTone } from './Monogram';
 import { useApp } from '../AppContext';
 import { confirmAction } from '../confirm';
 import { noFocusRing } from '../inputStyles';
@@ -51,7 +52,7 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
       setName(staff.name);
       setRole(staff.role);
       setEmoji(staff.emoji);
-      setColor(staff.color);
+      setColor(monogramTone(staff.color, staff.id).background);
       setDuties(staff.duties);
       setTone(staff.tone);
       setSkills(staff.skills);
@@ -133,8 +134,14 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
         <View style={styles.header}>
-          <Pressable onPress={onClose} hitSlop={10} style={styles.headerButton}>
-            <Ionicons name="close" size={20} color={colors.text} />
+          <Pressable
+            accessibilityLabel="뒤로"
+            onPress={onClose}
+            hitSlop={10}
+            style={({ pressed }) => [styles.backButton, pressed && { opacity: 0.6 }]}
+          >
+            <Ionicons name="arrow-back" size={18} color={colors.text} />
+            <Text style={styles.backLabel}>뒤로</Text>
           </Pressable>
           <Text style={styles.headerTitle}>{staff ? '직원 정보 수정' : '새 직원 뽑기'}</Text>
           <Pressable
@@ -186,7 +193,7 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
                   </Pressable>
                 );
               })}
-              <Text style={styles.toneHint}>이름 첫 글자에만 쓰입니다</Text>
+              <Text style={styles.toneHint}>파스텔 6색 · 이름 첫 글자에만 쓰입니다</Text>
             </View>
 
             <Text style={styles.label}>이름 (사용자가 자유롭게 지정)</Text>
@@ -289,6 +296,8 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.divider,
   },
   headerButton: { minWidth: 44, minHeight: 30, justifyContent: 'center' },
+  backButton: { flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 64, minHeight: 30 },
+  backLabel: { fontSize: 13, fontWeight: '600', letterSpacing: 0.1, color: colors.text },
   headerRightButton: { alignItems: 'flex-end' },
   headerTitle: { fontSize: 15, fontWeight: '600', letterSpacing: -0.2, color: colors.text },
   headerSave: { fontSize: 13.5, fontWeight: '600', letterSpacing: 0.2, color: colors.text, textAlign: 'right' },

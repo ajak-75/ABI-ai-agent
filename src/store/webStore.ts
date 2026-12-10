@@ -2,12 +2,19 @@ import type {
   AuditEntry,
   ChatMessage,
   DataStore,
+  DocumentKind,
+  DocumentPatch,
+  MiniApp,
+  MiniAppPatch,
   NewChatMessage,
+  NewMiniApp,
   NewStaff,
+  NewVaultDocument,
   NewWorkTask,
   Staff,
   StaffPatch,
   Thread,
+  VaultDocument,
   WorkTask,
   WorkTaskStatus,
 } from './types';
@@ -20,12 +27,23 @@ interface WebState {
   threads: Thread[];
   messages: ChatMessage[];
   tasks: WorkTask[];
+  documents: VaultDocument[];
+  miniApps: MiniApp[];
   settings: Record<string, string>;
   audit: AuditEntry[];
 }
 
 function emptyState(): WebState {
-  return { staff: [], threads: [], messages: [], tasks: [], settings: {}, audit: [] };
+  return {
+    staff: [],
+    threads: [],
+    messages: [],
+    tasks: [],
+    documents: [],
+    miniApps: [],
+    settings: {},
+    audit: [],
+  };
 }
 
 function readStorage(): WebState | null {
@@ -39,6 +57,8 @@ function readStorage(): WebState | null {
       threads: parsed.threads ?? [],
       messages: parsed.messages ?? [],
       tasks: parsed.tasks ?? [],
+      documents: parsed.documents ?? [],
+      miniApps: parsed.miniApps ?? [],
       settings: parsed.settings ?? {},
       audit: parsed.audit ?? [],
     };
@@ -217,6 +237,110 @@ export class WebStore implements DataStore {
 
   async deleteTask(id: string): Promise<void> {
     this.state.tasks = this.state.tasks.filter((task) => task.id !== id);
+    this.persist();
+  }
+
+  async listDocuments(kind?: DocumentKind): Promise<VaultDocument[]> {
+    return this.state.documents
+      .filter((document) => (kind ? document.kind === kind : true))
+      .sort((a, b) => {
+        if (a.favorite !== b.favorite) return a.favorite ? -1 : 1;
+        return b.createdAt - a.createdAt;
+      })
+      .slice(0, 300);
+  }
+
+  async getDocument(id: string): Promise<VaultDocument | null> {
+    return this.state.documents.find((document) => document.id === id) ?? null;
+  }
+
+  async createDocument(input: NewVaultDocument): Promise<VaultDocument> {
+    const timestamp = now();
+    const document: VaultDocument = {
+      id: newId('doc'),
+      kind: input.kind,
+      title: input.title.trim(),
+      text: input.text,
+      html: input.html,
+      staffId: input.staffId ?? null,
+      staffName: input.staffName ?? null,
+      meta: input.meta,
+      favorite: input.favorite ?? false,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+    this.state.documents.unshift(document);
+    this.persist();
+    return document;
+  }
+
+  async updateDocument(id: string, patch: DocumentPatch): Promise<VaultDocument | null> {
+    const index = this.state.documents.findIndex((document) => document.id === id);
+    if (index < 0) return null;
+    const current = this.state.documents[index];
+    const next: VaultDocument = { ...current, ...patch, id, updatedAt: now() };
+    this.state.documents[index] = next;
+    this.persist();
+    return next;
+  }
+
+  async deleteDocument(id: string): Promise<void> {
+    this.state.documents = this.state.documents.filter((document) => document.id !== id);
+    this.persist();
+  }
+
+  async listMiniApps(): Promise<MiniApp[]> {
+    return [...this.state.miniApps].sort((a, b) => {
+      if (a.favorite !== b.favorite) return a.favorite ? -1 : 1;
+      return b.updatedAt - a.updatedAt;
+    });
+  }
+
+  async getMiniApp(id: string): Promise<MiniApp | null> {
+    return this.state.miniApps.find((app) => app.id === id) ?? null;
+  }
+
+  async createMiniApp(input: NewMiniApp): Promise<MiniApp> {
+    const timestamp = now();
+    const app: MiniApp = {
+      id: newId('app'),
+      title: input.title.trim(),
+      prompt: input.prompt,
+      kind: input.kind,
+      html: input.html,
+      staffId: input.staffId ?? null,
+      staffName: input.staffName ?? null,
+      favorite: input.favorite ?? false,
+      openCount: 0,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+    this.state.miniApps.unshift(app);
+    this.persist();
+    return app;
+  }
+
+  async updateMiniApp(id: string, patch: MiniAppPatch): Promise<MiniApp | null> {
+    const index = this.state.miniApps.findIndex((app) => app.id === id);
+    if (index < 0) return null;
+    const current = this.state.miniApps[index];
+    const next: MiniApp = { ...current, ...patch, id, updatedAt: now() };
+    this.state.miniApps[index] = next;
+    this.persist();
+    return next;
+  }
+
+  async touchMiniApp(id: string): Promise<void> {
+    const app = this.state.miniApps.find((item) => item.id === id);
+    if (app) {
+      app.openCount += 1;
+      app.updatedAt = now();
+      this.persist();
+    }
+  }
+
+  async deleteMiniApp(id: string): Promise<void> {
+    this.state.miniApps = this.state.miniApps.filter((app) => app.id !== id);
     this.persist();
   }
 

@@ -82,8 +82,14 @@ export interface SearchOutcome {
 /** A phone action the user can fire from a bubble. */
 export type ActionKind = 'calendar' | 'sms' | 'call' | 'search' | 'url';
 
+/**
+ * `document` is not a phone action: it opens a saved document inside ABI.
+ * `url` then carries the document id instead of a link.
+ */
+export type CheatActionKind = ActionKind | 'document' | 'miniapp';
+
 export interface PhoneAction {
-  kind: ActionKind;
+  kind: CheatActionKind;
   label: string;
   url: string;
 }
@@ -136,6 +142,205 @@ export interface NewWorkTask {
   source?: string;
 }
 
+/* ------------------------------------------------------------------ *
+ * 문서·제작 스튜디오 + 문서 보관함 (v4.0)
+ * ------------------------------------------------------------------ */
+
+/** Office paperwork and marketing deliverables share one vault. */
+export type DocumentKind =
+  | 'quote'
+  | 'purchase_order'
+  | 'statement'
+  | 'contract'
+  | 'business_plan'
+  | 'minutes'
+  | 'proposal'
+  | 'detail_page'
+  | 'card_news'
+  | 'deck';
+
+export const DOCUMENT_KIND_LABELS: Record<DocumentKind, string> = {
+  quote: '견적서',
+  purchase_order: '발주서',
+  statement: '거래명세표',
+  contract: '계약서',
+  business_plan: '사업계획서',
+  minutes: '회의록',
+  proposal: '제안서',
+  detail_page: '상세페이지',
+  card_news: '카드뉴스',
+  deck: 'PPT 발표자료',
+};
+
+/** Short label used on chips and list rows. */
+export const DOCUMENT_KIND_SHORT: Record<DocumentKind, string> = {
+  quote: '견적',
+  purchase_order: '발주',
+  statement: '명세',
+  contract: '계약',
+  business_plan: '사업계획',
+  minutes: '회의록',
+  proposal: '제안',
+  detail_page: '상세페이지',
+  card_news: '카드뉴스',
+  deck: 'PPT',
+};
+
+export type DocumentGroup = 'office' | 'marketing';
+
+export interface DocumentGroupInfo {
+  id: DocumentGroup;
+  label: string;
+  caption: string;
+  kinds: DocumentKind[];
+}
+
+export const DOCUMENT_GROUPS: DocumentGroupInfo[] = [
+  {
+    id: 'office',
+    label: '회사 서류',
+    caption: '견적·발주·계약·계획·회의록·제안',
+    kinds: ['quote', 'purchase_order', 'statement', 'contract', 'business_plan', 'minutes', 'proposal'],
+  },
+  {
+    id: 'marketing',
+    label: '판매·발표물',
+    caption: '상세페이지·카드뉴스·PPT',
+    kinds: ['detail_page', 'card_news', 'deck'],
+  },
+];
+
+export function isMarketingKind(kind: DocumentKind): boolean {
+  return kind === 'detail_page' || kind === 'card_news' || kind === 'deck';
+}
+
+/** Structured values captured in the composer; kept with the document. */
+export interface DocumentMeta {
+  topic: string;
+  client?: string;
+  amount?: number | null;
+  quantity?: number | null;
+  taxIncluded?: boolean;
+  contractType?: 'nda' | 'service';
+  audience?: string;
+  notes?: string;
+  slides?: number;
+  cards?: number;
+  generatedBy?: 'local' | 'auto' | 'groq' | 'gemini';
+}
+
+export interface VaultDocument {
+  id: string;
+  kind: DocumentKind;
+  title: string;
+  /** Plain text — what 복사 puts on the clipboard. */
+  text: string;
+  /** Print-ready / interactive HTML — what the viewer shows. */
+  html: string;
+  staffId: string | null;
+  staffName: string | null;
+  meta: DocumentMeta;
+  favorite: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface NewVaultDocument {
+  kind: DocumentKind;
+  title: string;
+  text: string;
+  html: string;
+  staffId?: string | null;
+  staffName?: string | null;
+  meta: DocumentMeta;
+  favorite?: boolean;
+}
+
+export type DocumentPatch = Partial<Pick<VaultDocument, 'title' | 'favorite'>>;
+
+/* ------------------------------------------------------------------ *
+ * 나만의 미니앱 (v4.0)
+ * ------------------------------------------------------------------ */
+
+export type MiniAppKind = 'margin_calc' | 'ledger' | 'checklist' | 'quote_calc' | 'board' | 'custom';
+
+export const MINI_APP_KIND_LABELS: Record<MiniAppKind, string> = {
+  margin_calc: '마진 계산기',
+  ledger: '매출·가계 장부',
+  checklist: '소싱 검수표',
+  quote_calc: '견적 계산기',
+  board: '할 일 보드',
+  custom: '맞춤 도구',
+};
+
+export interface MiniApp {
+  id: string;
+  title: string;
+  /** The sentence the owner typed when they made it. */
+  prompt: string;
+  kind: MiniAppKind;
+  /** Standalone HTML + JS; runs in a WebView (iframe on web). */
+  html: string;
+  staffId: string | null;
+  staffName: string | null;
+  favorite: boolean;
+  openCount: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface NewMiniApp {
+  title: string;
+  prompt: string;
+  kind: MiniAppKind;
+  html: string;
+  staffId?: string | null;
+  staffName?: string | null;
+  favorite?: boolean;
+}
+
+export type MiniAppPatch = Partial<Pick<MiniApp, 'title' | 'favorite'>>;
+
+/** Ready-made mini-app templates offered above the prompt box. */
+export interface MiniAppTemplate {
+  id: string;
+  title: string;
+  caption: string;
+  prompt: string;
+  kind: MiniAppKind;
+}
+
+export const MINI_APP_TEMPLATES: MiniAppTemplate[] = [
+  {
+    id: 'margin_calc',
+    title: '마진·원가 계산기',
+    caption: '도매가·배송비·수수료를 넣으면 순익과 마진율',
+    prompt: '마진 계산기 만들어줘. 도매가, 배송비, 판매가, 수수료율을 넣으면 순수익과 마진율이 나오게.',
+    kind: 'margin_calc',
+  },
+  {
+    id: 'ledger',
+    title: '일일 매출·가계 장부',
+    caption: '날짜별 매출과 지출을 기록하고 합계 확인',
+    prompt: '일일 매출 기록장 만들어줘. 날짜, 항목, 매출, 지출을 적으면 오늘 합계가 나오게.',
+    kind: 'ledger',
+  },
+  {
+    id: 'checklist',
+    title: '소싱 검수표',
+    caption: '최저가 마진·부피·반품률·인증을 체크',
+    prompt: '소싱 체크리스트 만들어줘. 최저가 마진, 부피·무게, 반품률, AS, 인증, 공급 안정성을 점검하게.',
+    kind: 'checklist',
+  },
+  {
+    id: 'quote_calc',
+    title: '견적 계산기',
+    caption: '품목·수량·단가로 공급가·부가세·합계',
+    prompt: '견적 계산기 만들어줘. 품목, 수량, 단가를 여러 줄 넣으면 공급가액, 부가세, 합계가 나오게.',
+    kind: 'quote_calc',
+  },
+];
+
 export interface CompanyProfile {
   brandTitle: string;
   companyName: string;
@@ -157,13 +362,17 @@ export const DEFAULT_COMPANY_PROFILE: CompanyProfile = {
   rules: '',
 };
 
-export type BrainProvider = 'local' | 'groq' | 'gemini';
+export type BrainProvider = 'auto' | 'local' | 'groq' | 'gemini';
 
 export const BRAIN_PROVIDER_LABELS: Record<BrainProvider, string> = {
-  local: '내장 로컬 엔진 (0원·오프라인)',
-  groq: 'Groq 무료 API',
-  gemini: 'Google Gemini 무료 API',
+  auto: '기본 AI 두뇌 (자동 연결 · 키 없음)',
+  local: '내장 로컬 엔진 (오프라인)',
+  groq: 'Groq (고급 · 내 키)',
+  gemini: 'Google Gemini (고급 · 내 키)',
 };
+
+/** Shown in settings without ever asking the owner for a key. */
+export const AUTO_BRAIN_LABEL = '기본 AI 두뇌 자동 연결됨';
 
 export interface BrainSettings {
   provider: BrainProvider;
@@ -172,7 +381,7 @@ export interface BrainSettings {
 }
 
 export const DEFAULT_BRAIN: BrainSettings = {
-  provider: 'local',
+  provider: 'auto',
   searchGrounding: true,
 };
 
@@ -205,6 +414,19 @@ export interface DataStore {
   setTaskStatus(id: string, status: WorkTaskStatus): Promise<void>;
   deleteTask(id: string): Promise<void>;
 
+  listDocuments(kind?: DocumentKind): Promise<VaultDocument[]>;
+  getDocument(id: string): Promise<VaultDocument | null>;
+  createDocument(input: NewVaultDocument): Promise<VaultDocument>;
+  updateDocument(id: string, patch: DocumentPatch): Promise<VaultDocument | null>;
+  deleteDocument(id: string): Promise<void>;
+
+  listMiniApps(): Promise<MiniApp[]>;
+  getMiniApp(id: string): Promise<MiniApp | null>;
+  createMiniApp(input: NewMiniApp): Promise<MiniApp>;
+  updateMiniApp(id: string, patch: MiniAppPatch): Promise<MiniApp | null>;
+  touchMiniApp(id: string): Promise<void>;
+  deleteMiniApp(id: string): Promise<void>;
+
   getSetting(key: string): Promise<string | null>;
   setSetting(key: string, value: string): Promise<void>;
 
@@ -216,6 +438,10 @@ export interface DataStore {
 }
 
 export const SETTING_KEYS = {
+  /** '1' once the v4 example document has been offered on the empty vault. */
+  studioSeeded: 'studio_seeded_v1',
+  /** '1' once the old local-only default has been moved to the keyless brain. */
+  brainAutoMigrated: 'brain_auto_migrated_v1',
   brandTitle: 'brand_title',
   companyName: 'company_name',
   ownerName: 'owner_name',

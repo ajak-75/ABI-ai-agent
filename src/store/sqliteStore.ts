@@ -5,13 +5,22 @@ import type {
   AuditEntry,
   ChatMessage,
   DataStore,
+  DocumentKind,
+  DocumentMeta,
+  DocumentPatch,
+  MiniApp,
+  MiniAppKind,
+  MiniAppPatch,
   NewChatMessage,
+  NewMiniApp,
   NewStaff,
+  NewVaultDocument,
   NewWorkTask,
   Staff,
   StaffPatch,
   StaffSkill,
   Thread,
+  VaultDocument,
   WorkTask,
   WorkTaskStatus,
 } from '../store/types';
@@ -64,6 +73,34 @@ interface TaskRow {
   due_label: string | null;
   status: string;
   source: string;
+  created_at: number;
+  updated_at: number;
+}
+
+interface DocumentRow {
+  id: string;
+  kind: string;
+  title: string;
+  plain_text: string;
+  html: string;
+  staff_id: string | null;
+  staff_name: string | null;
+  meta: string | null;
+  favorite: number;
+  created_at: number;
+  updated_at: number;
+}
+
+interface MiniAppRow {
+  id: string;
+  title: string;
+  prompt: string;
+  kind: string;
+  html: string;
+  staff_id: string | null;
+  staff_name: string | null;
+  favorite: number;
+  open_count: number;
   created_at: number;
   updated_at: number;
 }
@@ -128,6 +165,38 @@ function mapMessage(row: MessageRow): ChatMessage {
     sources: parseJson(row.sources, []),
     actions: parseJson(row.actions, []),
     createdAt: row.created_at,
+  };
+}
+
+function mapDocument(row: DocumentRow): VaultDocument {
+  return {
+    id: row.id,
+    kind: row.kind as DocumentKind,
+    title: row.title,
+    text: row.plain_text,
+    html: row.html,
+    staffId: row.staff_id,
+    staffName: row.staff_name,
+    meta: parseJson<DocumentMeta>(row.meta, { topic: row.title }),
+    favorite: row.favorite === 1,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapMiniApp(row: MiniAppRow): MiniApp {
+  return {
+    id: row.id,
+    title: row.title,
+    prompt: row.prompt,
+    kind: row.kind as MiniAppKind,
+    html: row.html,
+    staffId: row.staff_id,
+    staffName: row.staff_name,
+    favorite: row.favorite === 1,
+    openCount: row.open_count,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
   };
 }
 
@@ -206,6 +275,33 @@ const CREATE_TABLES = [
     action TEXT NOT NULL,
     detail TEXT,
     created_at INTEGER NOT NULL
+  );`,
+  `CREATE TABLE IF NOT EXISTS documents (
+    id TEXT PRIMARY KEY NOT NULL,
+    kind TEXT NOT NULL,
+    title TEXT NOT NULL,
+    plain_text TEXT NOT NULL,
+    html TEXT NOT NULL,
+    staff_id TEXT,
+    staff_name TEXT,
+    meta TEXT NOT NULL DEFAULT '{}',
+    favorite INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );`,
+  `CREATE INDEX IF NOT EXISTS idx_documents_kind ON documents (kind, created_at DESC);`,
+  `CREATE TABLE IF NOT EXISTS mini_apps (
+    id TEXT PRIMARY KEY NOT NULL,
+    title TEXT NOT NULL,
+    prompt TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    html TEXT NOT NULL,
+    staff_id TEXT,
+    staff_name TEXT,
+    favorite INTEGER NOT NULL DEFAULT 0,
+    open_count INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
   );`,
 ];
 
@@ -478,6 +574,163 @@ export class SqliteStore implements DataStore {
     await db.runAsync('DELETE FROM work_tasks WHERE id = ?;', id);
   }
 
+  async listDocuments(kind?: DocumentKind): Promise<VaultDocument[]> {
+    const db = await this.handle();
+    const rows = kind
+      ? await db.getAllAsync<DocumentRow>(
+          'SELECT * FROM documents WHERE kind = ? ORDER BY favorite DESC, created_at DESC LIMIT 300;',
+          kind
+        )
+      : await db.getAllAsync<DocumentRow>(
+          'SELECT * FROM documents ORDER BY favorite DESC, created_at DESC LIMIT 300;'
+        );
+    return rows.map(mapDocument);
+  }
+
+  async getDocument(id: string): Promise<VaultDocument | null> {
+    const db = await this.handle();
+    const row = await db.getFirstAsync<DocumentRow>('SELECT * FROM documents WHERE id = ?;', id);
+    return row ? mapDocument(row) : null;
+  }
+
+  async createDocument(input: NewVaultDocument): Promise<VaultDocument> {
+    const db = await this.handle();
+    const timestamp = now();
+    const document: VaultDocument = {
+      id: newId('doc'),
+      kind: input.kind,
+      title: input.title.trim(),
+      text: input.text,
+      html: input.html,
+      staffId: input.staffId ?? null,
+      staffName: input.staffName ?? null,
+      meta: input.meta,
+      favorite: input.favorite ?? false,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+    await db.runAsync(
+      `INSERT INTO documents
+        (id, kind, title, plain_text, html, staff_id, staff_name, meta, favorite, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      document.id,
+      document.kind,
+      document.title,
+      document.text,
+      document.html,
+      document.staffId,
+      document.staffName,
+      JSON.stringify(document.meta),
+      document.favorite ? 1 : 0,
+      document.createdAt,
+      document.updatedAt
+    );
+    return document;
+  }
+
+  async updateDocument(id: string, patch: DocumentPatch): Promise<VaultDocument | null> {
+    const db = await this.handle();
+    const current = await this.getDocument(id);
+    if (!current) return null;
+    const next: VaultDocument = {
+      ...current,
+      ...patch,
+      id: current.id,
+      updatedAt: now(),
+    };
+    await db.runAsync(
+      'UPDATE documents SET title = ?, favorite = ?, updated_at = ? WHERE id = ?;',
+      next.title,
+      next.favorite ? 1 : 0,
+      next.updatedAt,
+      id
+    );
+    return next;
+  }
+
+  async deleteDocument(id: string): Promise<void> {
+    const db = await this.handle();
+    await db.runAsync('DELETE FROM documents WHERE id = ?;', id);
+  }
+
+  async listMiniApps(): Promise<MiniApp[]> {
+    const db = await this.handle();
+    const rows = await db.getAllAsync<MiniAppRow>(
+      'SELECT * FROM mini_apps ORDER BY favorite DESC, updated_at DESC LIMIT 200;'
+    );
+    return rows.map(mapMiniApp);
+  }
+
+  async getMiniApp(id: string): Promise<MiniApp | null> {
+    const db = await this.handle();
+    const row = await db.getFirstAsync<MiniAppRow>('SELECT * FROM mini_apps WHERE id = ?;', id);
+    return row ? mapMiniApp(row) : null;
+  }
+
+  async createMiniApp(input: NewMiniApp): Promise<MiniApp> {
+    const db = await this.handle();
+    const timestamp = now();
+    const app: MiniApp = {
+      id: newId('app'),
+      title: input.title.trim(),
+      prompt: input.prompt,
+      kind: input.kind,
+      html: input.html,
+      staffId: input.staffId ?? null,
+      staffName: input.staffName ?? null,
+      favorite: input.favorite ?? false,
+      openCount: 0,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+    await db.runAsync(
+      `INSERT INTO mini_apps
+        (id, title, prompt, kind, html, staff_id, staff_name, favorite, open_count, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      app.id,
+      app.title,
+      app.prompt,
+      app.kind,
+      app.html,
+      app.staffId,
+      app.staffName,
+      app.favorite ? 1 : 0,
+      app.openCount,
+      app.createdAt,
+      app.updatedAt
+    );
+    return app;
+  }
+
+  async updateMiniApp(id: string, patch: MiniAppPatch): Promise<MiniApp | null> {
+    const db = await this.handle();
+    const current = await this.getMiniApp(id);
+    if (!current) return null;
+    const next: MiniApp = { ...current, ...patch, id: current.id, updatedAt: now() };
+    await db.runAsync(
+      'UPDATE mini_apps SET title = ?, favorite = ?, updated_at = ? WHERE id = ?;',
+      next.title,
+      next.favorite ? 1 : 0,
+      next.updatedAt,
+      id
+    );
+    return next;
+  }
+
+  async touchMiniApp(id: string): Promise<void> {
+    const db = await this.handle();
+    await db.runAsync(
+      'UPDATE mini_apps SET open_count = open_count + 1, updated_at = ? WHERE id = ?;',
+      now(),
+      id
+    );
+  }
+
+  async deleteMiniApp(id: string): Promise<void> {
+    const db = await this.handle();
+    await db.runAsync('DELETE FROM mini_apps WHERE id = ?;', id);
+  }
+
   async getSetting(key: string): Promise<string | null> {
     const db = await this.handle();
     const row = await db.getFirstAsync<SettingRow>('SELECT * FROM settings WHERE key = ?;', key);
@@ -531,6 +784,8 @@ export class SqliteStore implements DataStore {
       await db.execAsync('DELETE FROM staff_messages;');
       await db.execAsync('DELETE FROM threads;');
       await db.execAsync('DELETE FROM work_tasks;');
+      await db.execAsync('DELETE FROM documents;');
+      await db.execAsync('DELETE FROM mini_apps;');
       await db.execAsync('DELETE FROM audit_logs;');
       await db.execAsync('DELETE FROM settings;');
       await db.execAsync('DELETE FROM staff;');

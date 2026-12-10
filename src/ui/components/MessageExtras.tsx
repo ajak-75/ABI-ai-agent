@@ -88,21 +88,37 @@ const ACTION_ICONS: Record<PhoneAction['kind'], keyof typeof Ionicons.glyphMap> 
   call: 'call-outline',
   search: 'search-outline',
   url: 'link-outline',
+  document: 'document-text-outline',
+  miniapp: 'grid-outline',
 };
 
-export function ActionBar({ actions }: { actions: PhoneAction[] }) {
+export function ActionBar({
+  actions,
+  onOpenAction,
+}: {
+  actions: PhoneAction[];
+  onOpenAction?: (action: PhoneAction) => void;
+}) {
   if (actions.length === 0) return null;
   return (
     <View style={styles.actionRow}>
       {actions.map((action) => (
         <Pressable
           key={`${action.kind}-${action.url}`}
-          onPress={() => void openUrl(action.url)}
+          onPress={() => {
+            if ((action.kind === 'document' || action.kind === 'miniapp') && onOpenAction) {
+              onOpenAction(action);
+              return;
+            }
+            void openUrl(action.url);
+          }}
           style={({ pressed }) => [styles.actionButton, pressed && styles.actionPressed]}
         >
           <Ionicons name={ACTION_ICONS[action.kind]} size={12} color={colors.textMuted} />
           <Text style={styles.actionLabel} numberOfLines={1}>
-            {action.label.replace(/^[^\s]+\s/, '')}
+            {action.kind === 'document' || action.kind === 'miniapp'
+              ? action.label
+              : action.label.replace(/^[^\s]+\s/, '')}
           </Text>
         </Pressable>
       ))}

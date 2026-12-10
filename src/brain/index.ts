@@ -11,7 +11,15 @@ import { buildPhoneActions } from './actions';
 import { readBrainKey } from './keyStore';
 import { localReply } from './local';
 import type { BrainTaskDraft } from './local';
-import { askGemini, askGroq, buildSystemPrompt, ensureHonestyFooter, LlmError } from './llm';
+import {
+  askAutoFree,
+  askGemini,
+  askGroq,
+  buildSystemPrompt,
+  cleanModelMarkdown,
+  ensureHonestyFooter,
+  LlmError,
+} from './llm';
 import { buildSearchQuery, searchWeb } from './search';
 
 export interface BrainRequest {
@@ -91,6 +99,46 @@ export async function respond(request: BrainRequest): Promise<BrainResponse> {
     };
   }
 
+  // 기본 AI 두뇌: no key, no setup, a real LLM on a public free gateway.
+  // Only a failed call (offline, rate limit, gateway down) drops to local.
+  if (provider === 'auto') {
+    const autoSystem = buildSystemPrompt(request.staff, request.profile, search);
+    const autoUser = request.meeting
+      ? `전체 회의 안건: ${request.text}\n다른 직원: ${(request.colleagues ?? [])
+          .filter((mate) => mate.id !== request.staff.id)
+          .map((mate) => `${mate.name}(${mate.role})`)
+          .join(', ')}\n당신의 담당 관점에서만 보고하세요.`
+      : request.text;
+    try {
+      const result = await askAutoFree(autoSystem, autoUser, {
+        maxTokens: 1100,
+        temperature: 0.4,
+      });
+      return {
+        content: ensureHonestyFooter(cleanModelMarkdown(result.text), search),
+        sources: search.sources.slice(0, 5),
+        actions: local.actions,
+        tasks: local.tasks,
+        provider: 'auto',
+        model: result.model,
+        search,
+        fallbackNote: null,
+      };
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message : '기본 AI 두뇌에 연결하지 못했습니다.';
+      return {
+        content: `${local.content}\n\n⚠️ 기본 AI 두뇌 연결이 잠시 지연되어 내장 엔진으로 답변했습니다.`,
+        sources: search.sources,
+        actions: local.actions,
+        tasks: local.tasks,
+        provider: 'local',
+        model: null,
+        search,
+        fallbackNote: message,
+      };
+    }
+  }
+
   const key = await readBrainKey(provider);
   if (!key) {
     return {
@@ -119,7 +167,7 @@ export async function respond(request: BrainRequest): Promise<BrainResponse> {
         ? await askGroq(key, system, userText)
         : await askGemini(key, system, userText, brain.searchGrounding);
 
-    const content = ensureHonestyFooter(result.text, search);
+    const content = ensureHonestyFooter(cleanModelMarkdown(result.text), search);
     const actions = buildPhoneActions({
       text: request.text,
       searchQuery: search.query,

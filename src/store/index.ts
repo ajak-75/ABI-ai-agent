@@ -104,6 +104,18 @@ async function ensureDefaults(store: DataStore): Promise<void> {
   if (grounding === null) {
     await store.setSetting(SETTING_KEYS.searchGrounding, DEFAULT_BRAIN.searchGrounding ? 'true' : 'false');
   }
+
+  // v4.0: the keyless AI brain is the default. An install that still has the
+  // old 'local' default is moved to it once; a provider the owner picked after
+  // v4.0 is never touched.
+  const autoMigrated = await store.getSetting(SETTING_KEYS.brainAutoMigrated);
+  if (autoMigrated !== '1') {
+    const current = await store.getSetting(SETTING_KEYS.brainProvider);
+    if (!current || current === 'local') {
+      await store.setSetting(SETTING_KEYS.brainProvider, DEFAULT_BRAIN.provider);
+    }
+    await store.setSetting(SETTING_KEYS.brainAutoMigrated, '1');
+  }
 }
 
 /** Normalises whatever the user typed into a short, usable brand title. */
@@ -158,11 +170,11 @@ export async function loadBrain(): Promise<BrainSettings> {
     store.getSetting(SETTING_KEYS.brainProvider),
     store.getSetting(SETTING_KEYS.searchGrounding),
   ]);
-  const allowed: BrainProvider[] = ['local', 'groq', 'gemini'];
+  const allowed: BrainProvider[] = ['auto', 'local', 'groq', 'gemini'];
   return {
     provider: allowed.includes((provider ?? '') as BrainProvider)
-      ? ((provider ?? 'local') as BrainProvider)
-      : 'local',
+      ? ((provider ?? 'auto') as BrainProvider)
+      : 'auto',
     searchGrounding: grounding === null ? true : grounding === 'true',
   };
 }
