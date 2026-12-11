@@ -182,7 +182,7 @@ cd android && ./gradlew assembleDebug   # 6번 (JDK·SDK 필요)
 | --- | --- |
 | APK | `downloads/ABI-v4.1-standalone.apk` · 31,538,255 bytes · arm64-v8a · `assets/index.android.bundle`(2.56MB) |
 | 패키지/버전 | `com.ajak75.androidaiagent` · versionName `4.1.0` · versionCode 7 (매니페스트 확인) |
-| 서명 | APK Sig Block 42(v2) 존재 |
+| 서명 | APK Sig Block 42(v2) 존재 · v4.0과 **같은 인증서**(SHA-256 `fac61745…`, 895 bytes) → 덮어 설치(업데이트) 가능 |
 | 아이콘 | APK `res/-6.webp`(192×192) = `assets/icon.png`와 픽셀 차이 0.16 (새 블랙 3D ABI 아이콘) |
 | 번들 확인 | `sales-site-frame` · `salesBuilder` · `expo-file-system` 문자열 포함 |
 | Google Drive | 비공개 업로드(권한: 소유자 1명) · id `1ugSRrEqkppPa6CVGLjd-wet5yFMbCwab` |
