@@ -63,6 +63,23 @@ export function StaffScreen() {
         contentContainerStyle={[styles.content, staff.length === 0 && styles.contentEmpty]}
         showsVerticalScrollIndicator={false}
       >
+        {/* v4.1 — the app's headline job, one tap from the home tab. */}
+        <Pressable
+          accessibilityLabel="1페이지 영업 사이트 만들기"
+          onPress={() => nav.push({ name: 'salesBuilder' })}
+          style={({ pressed }) => [styles.salesEntry, pressed && styles.pressed]}
+        >
+          <View style={styles.salesIcon}>
+            <Ionicons name="globe-outline" size={17} color={colors.text} />
+          </View>
+          <View style={styles.salesText}>
+            <Text style={styles.salesEyebrow}>1PAGE SALES SITE</Text>
+            <Text style={styles.salesTitle}>내 가게 영업 사이트</Text>
+            <Text style={styles.salesCaption}>상호·소개·강점 3·연락처, 4칸이면 완성</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={15} color={colors.textFaint} />
+        </Pressable>
+
         {staff.length === 0 ? (
           <View style={styles.emptyBlock}>
             <Text style={styles.emptyTitle}>아직 직원이 없습니다</Text>
@@ -161,6 +178,39 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
     color: colors.onAccent,
   },
+  salesEntry: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md + 2,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
+  },
+  salesIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FADCD9',
+  },
+  salesText: { flex: 1, gap: 1 },
+  salesEyebrow: {
+    fontSize: 8.5,
+    fontWeight: '700',
+    letterSpacing: 1.6,
+    color: colors.textFaint,
+  },
+  salesTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    letterSpacing: -0.2,
+    color: colors.text,
+  },
+  salesCaption: { fontSize: 10.5, letterSpacing: 0.05, color: colors.textMuted },
   staffCard: { gap: spacing.sm },
   staffHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   staffTitleBlock: { flex: 1, gap: 2 },

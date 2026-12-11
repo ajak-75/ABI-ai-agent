@@ -159,10 +159,21 @@ function secondaryAction(
 interface ContactRow {
   key: string;
   label: string;
+  /** What the page prints — a link is shortened to its host when it is long. */
   value: string;
+  /** What the owner typed — used in the plain-text version. */
+  raw: string;
   href: string | null;
   /** KakaoTalk id that is not a link can still be copied. */
   copy?: string;
+}
+
+/** "https://booking.naver.com/booking/13/bizes/123456" → "booking.naver.com". */
+function prettyLink(raw: string, link: string): string {
+  const stripped = link.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  const typed = raw.trim();
+  if (!/^https?:\/\//i.test(typed) && stripped.length <= 34) return stripped;
+  return stripped.length > 34 ? stripped.split('/')[0] : stripped;
 }
 
 function contactRows(input: SalesSiteInput): ContactRow[] {
@@ -172,6 +183,7 @@ function contactRows(input: SalesSiteInput): ContactRow[] {
       key: '전화',
       label: '전화',
       value: input.phone.trim(),
+      raw: input.phone.trim(),
       href: telHref(input.phone),
     });
   }
@@ -180,25 +192,30 @@ function contactRows(input: SalesSiteInput): ContactRow[] {
     rows.push({
       key: '카카오톡',
       label: '카카오톡',
-      value: input.kakao.trim(),
+      value: link ? prettyLink(input.kakao, link) : input.kakao.trim(),
+      raw: input.kakao.trim(),
       href: link,
       copy: link ? undefined : input.kakao.trim(),
     });
   }
   if (input.naver.trim()) {
+    const link = naverHref(input.businessName, input.naver);
     rows.push({
       key: '네이버',
       label: '네이버',
-      value: input.naver.trim(),
-      href: naverHref(input.businessName, input.naver),
+      value: link ? prettyLink(input.naver, link) : input.naver.trim(),
+      raw: input.naver.trim(),
+      href: link,
     });
   }
   if (input.booking.trim()) {
+    const link = normalizeLink(input.booking);
     rows.push({
       key: '예약',
       label: '예약',
-      value: input.booking.trim(),
-      href: normalizeLink(input.booking),
+      value: link ? prettyLink(input.booking, link) : input.booking.trim(),
+      raw: input.booking.trim(),
+      href: link,
     });
   }
   return rows;
@@ -433,7 +450,7 @@ export function salesPlainText(input: SalesSiteInput, copy: SalesCopy): string {
   const rows = contactRows(input);
   if (rows.length > 0) {
     lines.push('', '■ 연락처');
-    rows.forEach((row) => lines.push(`${row.label} ${row.value}`));
+    rows.forEach((row) => lines.push(`${row.label} ${row.raw}`));
   }
   if (copy.closing.trim()) lines.push('', copy.closing.trim());
   return lines.join('\n');
