@@ -64,7 +64,9 @@ export async function shareHtmlFile(
       .replace(/\s+/g, ' ')
       .trim()
       .slice(0, 40) || 'sales-site';
-    const uri = `${FileSystem.cacheDirectory}${encodeURIComponent(safe)}.html`;
+    // Korean shop names stay as they are, so the file arrives in 카카오톡 with
+    // the name the owner recognises ("다정 요가 클래스.html").
+    const uri = `${FileSystem.cacheDirectory}${safe}.html`;
     await FileSystem.writeAsStringAsync(uri, html, {
       encoding: FileSystem.EncodingType.UTF8,
     });
