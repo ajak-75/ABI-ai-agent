@@ -128,3 +128,70 @@ cd android && ./gradlew assembleDebug   # 6번 (JDK·SDK 필요)
 - Expo 58.1.2의 Android 템플릿이 `org.gradle.toolchains.foojay-resolver-convention:1.0.0`을 요구했고, CI에서 이 플러그인을 받지 못해 `assembleDebug`가 20초 만에 실패했습니다(플러그인 저장소 미해결).
 - v3.2에서 성공했던 **Expo 58.0.26 / RN 0.88.1**로 고정하고 lock을 다시 생성하자 debug·standalone 모두 통과했습니다. 58.0.26 템플릿에는 foojay 플러그인이 없습니다.
 - 이 과정에서 `expo install --fix`가 `node_modules`를 비운 뒤 설치가 중단되어 복구 설치를 한 번 수행했습니다. 최종 lock으로 `npm ci --dry-run` 통과.
+
+## v4.1 (1페이지 영업 사이트) 검증 · 빌드 — 2026-12-11
+
+| # | 확인 | 결과 |
+| --- | --- | --- |
+| 1 | `npx tsc --noEmit` | **통과** (오류 0) |
+| 2 | `npm test` (6단계) | **통과** — 새 5·6단계: 영업 사이트 렌더러 12검사(escape·tel:/https: 링크·빈 페이지·톤 색·문구 병합) |
+| 3 | `npx expo export --platform web` | **통과** — `dist/` (661 modules) |
+| 4 | `.verify/preview_check_v41.py` (390×844) | **54/54 통과** — 페이지 오류 0 · 콘솔 오류 0 |
+| 5 | GitHub Actions run `48815615736` | **success** (debug + standalone) |
+
+### 검증한 실제 흐름 (Playwright, 웹 빌드)
+
+1. 첫 실행 온보딩 — "AI 직원이 내 가게 1페이지 영업 사이트부터 사업 서류까지" 문구 확인
+2. 직원 1:1 대화 — 실제 LLM 답변 + `[미확인]` 규칙 유지
+3. 홈(직원) 탭 맨 위 `1PAGE SALES SITE` 입구 → 빌더 진입
+4. 문서·앱 → **영업사이트** 탭 기본 선택, 4칸 안내 그리드
+5. 4칸 입력(업종 톤 강사·클래스) → AI 생성 → WebView 미리보기
+   - 상호·태그라인·강점 3·전화 표시, AI가 문구 다듬음("AI 작성")
+   - `tel:01023456789` · 예약 `https://booking.naver.com/...` · 네이버 `https://blog.naver.com/...` 실링크
+   - 카톡 ID `data-copy` 복사 버튼, 모바일 하단 고정 CTA, `.btn`은 전부 `<a href>`
+   - 종이 `rgb(255,255,255)` / 바깥 `rgb(244,243,240)` / 강사 톤 잉크 `rgb(30,63,94)`
+6. **HTML 파일** 버튼 → `.html` 다운로드(8,803 bytes, DOCTYPE~`</html>`, tel 링크 포함) → 1280px에서도 동일 렌더
+7. **코드 복사** → "HTML 코드를 복사했습니다" 확인
+8. 보관함 저장("1개 영업 사이트") → 다시 열기 → **수정**(전화번호 변경) → 다시 만들기 → 중복 없이 1건 유지
+9. 새로고침 후에도 보관함 유지, 서류(견적서 580,000원)·미니앱 템플릿 회귀 정상
+
+### 스크린샷
+
+- `downloads/abi-v41-onboarding.png` — 새 포지셔닝 문구가 들어간 첫 화면
+- `downloads/abi-v41-home.png` — 직원 탭의 `1PAGE SALES SITE` 입구
+- `downloads/abi-v41-sales-builder.png` — 4칸 입력(톤 칩·상호·소개·강점 3·연락처)
+- `downloads/abi-v41-sales-preview.png` — 앱 안 미리보기, 실제 CTA·상단 액션 바
+- `downloads/abi-v41-sales-desktop.png` — 1280px에서 같은 페이지(공유 파일)
+- `downloads/abi-v41-sales-contact.png` — 연락처 행(전화·카톡 복사·네이버·예약)
+- `downloads/abi-v41-studio-empty.png` / `abi-v41-studio-saved.png` — 영업사이트 탭 보관함
+
+### 공유 방식 — 실제로 되는 것만
+
+| 버튼 | 구현 | 근거 |
+| --- | --- | --- |
+| `HTML 파일` | `expo-file-system/legacy` `writeAsStringAsync` + `expo-sharing` `shareAsync(text/html)` | 네이티브 번들에 포함(`bundle has expo-file-system`), 웹은 Blob 다운로드로 검증 |
+| `코드 복사` | `expo-clipboard` `setStringAsync(html)` | 웹에서 확인 문구 확인 |
+| `PDF·인쇄` | `expo-print` `printAsync` | v4.0 문서와 같은 경로 |
+
+- **무료 정적 공유 링크는 넣지 않았습니다.** 앱만으로 100% 동작하는 무료 정적 호스팅이 없어,
+  실패할 버튼을 두지 않는 원칙(거짓 버튼 금지)에 따라 제외했습니다. 파일·코드·PDF만 노출합니다.
+
+### 빌드 · APK
+
+| 항목 | 결과 |
+| --- | --- |
+| APK | `downloads/ABI-v4.1-standalone.apk` · 31,538,255 bytes · arm64-v8a · `assets/index.android.bundle`(2.56MB) |
+| 패키지/버전 | `com.ajak75.androidaiagent` · versionName `4.1.0` · versionCode 7 (매니페스트 확인) |
+| 서명 | APK Sig Block 42(v2) 존재 |
+| 아이콘 | APK `res/-6.webp`(192×192) = `assets/icon.png`와 픽셀 차이 0.16 (새 블랙 3D ABI 아이콘) |
+| 번들 확인 | `sales-site-frame` · `salesBuilder` · `expo-file-system` 문자열 포함 |
+| Google Drive | 비공개 업로드(권한: 소유자 1명) · id `1ugSRrEqkppPa6CVGLjd-wet5yFMbCwab` |
+| 드라이브 링크 | https://drive.google.com/file/d/1ugSRrEqkppPa6CVGLjd-wet5yFMbCwab/view?usp=drivesdk |
+
+### 남은 확인
+
+- 실기기에서 `HTML 파일` 공유 시트가 카톡·드라이브·메일로 실제 전달되는지 1회 확인(코드 경로·번들은 검증됨).
+- 실기기 설치 후 4칸 생성 → 미리보기 → 보관함 → 수정 흐름 확인.
+- CI 첫 실행에서 Gradle 플러그인(`org.gradle.toolchains.foojay-resolver-convention`) 해석이
+  일시적으로 실패(run `48810626689`, 1분)했고 **재실행으로 통과**했습니다. 저장소 문제가 아니라
+  plugins.gradle.org 일시 장애로 보이며, 같은 커밋의 재실행(`48812611073`)은 13분 25초에 성공했습니다.
