@@ -59,6 +59,9 @@ const VENDOR_PREFIX: Record<DocumentKind, string> = {
   detail_page: 'DP',
   card_news: 'CN',
   deck: 'DK',
+  // The 1-page sales site is built by src/docs/salesSite.ts, not here; the
+  // prefix keeps this map total.
+  sales_page: 'SS',
 };
 
 const MONEY_PATTERN = /([0-9][0-9,]{2,})\s*원/g;

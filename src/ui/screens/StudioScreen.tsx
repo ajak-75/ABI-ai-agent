@@ -11,6 +11,7 @@ import {
   DOCUMENT_KIND_SHORT,
   MINI_APP_KIND_LABELS,
   MINI_APP_TEMPLATES,
+  SALES_TONE_LABELS,
 } from '../../store/types';
 import { colors, radius, spacing } from '../../theme';
 import { useApp } from '../AppContext';
@@ -19,21 +20,23 @@ import { Card } from '../components/Card';
 import { Screen } from '../components/Screen';
 import { useAppNav } from '../navigation';
 
-type VaultTab = 'office' | 'detail_page' | 'card_news' | 'deck' | 'miniapp';
+type VaultTab = 'sales' | 'office' | 'marketing' | 'miniapp';
 
 const TABS: Array<{ id: VaultTab; label: string; icon: keyof typeof Ionicons.glyphMap }> = [
+  { id: 'sales', label: '영업사이트', icon: 'globe-outline' },
   { id: 'office', label: '서류', icon: 'document-text-outline' },
-  { id: 'detail_page', label: '상세페이지', icon: 'phone-portrait-outline' },
-  { id: 'card_news', label: '카드뉴스', icon: 'albums-outline' },
-  { id: 'deck', label: 'PPT', icon: 'easel-outline' },
+  { id: 'marketing', label: '판매물', icon: 'albums-outline' },
   { id: 'miniapp', label: '미니앱', icon: 'grid-outline' },
 ];
 
 const OFFICE_KINDS = DOCUMENT_GROUPS[0].kinds;
+const MARKETING_KINDS = DOCUMENT_GROUPS[1].kinds;
 
-function tabKind(tab: VaultTab): DocumentKind | null {
-  return tab === 'office' || tab === 'miniapp' ? null : (tab as DocumentKind);
-}
+/** The document kind a tab's “새로 만들기” opens with. */
+const TAB_KIND: Record<Exclude<VaultTab, 'sales' | 'miniapp'>, DocumentKind> = {
+  office: 'quote',
+  marketing: 'detail_page',
+};
 
 function kindTone(kind: DocumentKind): { background: string; ink: string } {
   switch (kind) {
@@ -53,6 +56,8 @@ function kindTone(kind: DocumentKind): { background: string; ink: string } {
       return { background: '#FADCD9', ink: '#5C2B29' };
     case 'deck':
       return { background: '#E6DDF7', ink: '#3D2C5E' };
+    case 'sales_page':
+      return { background: '#FADCD9', ink: '#5C2B29' };
     default:
       return { background: '#F4F4F2', ink: '#3A3A3E' };
   }
@@ -61,7 +66,7 @@ function kindTone(kind: DocumentKind): { background: string; ink: string } {
 export function StudioScreen() {
   const nav = useAppNav();
   const { version, bumpVersion } = useApp();
-  const [tab, setTab] = useState<VaultTab>('office');
+  const [tab, setTab] = useState<VaultTab>('sales');
   const [documents, setDocuments] = useState<VaultDocument[]>([]);
   const [miniApps, setMiniApps] = useState<MiniApp[]>([]);
   const [loading, setLoading] = useState(true);
@@ -90,12 +95,29 @@ export function StudioScreen() {
     void load();
   }, [load, version]);
 
+  const salesSites = documents.filter((document) => document.kind === 'sales_page');
+  /** “문서” means office/marketing paperwork; sales sites are counted apart. */
+  const documentCount = documents.length - salesSites.length;
+  const officeDocuments = documents.filter((document) => OFFICE_KINDS.includes(document.kind));
+  const marketingDocuments = documents.filter((document) =>
+    MARKETING_KINDS.includes(document.kind)
+  );
+
   const visibleDocuments =
-    tab === 'office'
-      ? documents.filter((document) => OFFICE_KINDS.includes(document.kind))
-      : tab === 'miniapp'
-        ? []
-        : documents.filter((document) => document.kind === tabKind(tab));
+    tab === 'sales'
+      ? salesSites
+      : tab === 'office'
+        ? officeDocuments
+        : tab === 'marketing'
+          ? marketingDocuments
+          : [];
+
+  const countFor = (id: VaultTab): number => {
+    if (id === 'sales') return salesSites.length;
+    if (id === 'office') return officeDocuments.length;
+    if (id === 'marketing') return marketingDocuments.length;
+    return miniApps.length;
+  };
 
   const toggleDocumentFavorite = async (document: VaultDocument) => {
     const store = await getStore();
@@ -111,7 +133,11 @@ export function StudioScreen() {
 
   const removeDocument = (document: VaultDocument) => {
     confirmAction(
-      { title: '이 문서를 지울까요?', message: document.title, confirmLabel: '지우기' },
+      {
+        title: document.kind === 'sales_page' ? '이 영업 사이트를 지울까요?' : '이 문서를 지울까요?',
+        message: document.title,
+        confirmLabel: '지우기',
+      },
       () => {
         void (async () => {
           const store = await getStore();
@@ -138,32 +164,56 @@ export function StudioScreen() {
   };
 
   const startCreate = () => {
+    if (tab === 'sales') {
+      nav.push({ name: 'salesBuilder' });
+      return;
+    }
     if (tab === 'miniapp') {
       nav.push({ name: 'composer', mode: 'miniapp' });
       return;
     }
-    nav.push({
-      name: 'composer',
-      mode: 'document',
-      kind: tab === 'office' ? 'quote' : (tab as DocumentKind),
-    });
+    nav.push({ name: 'composer', mode: 'document', kind: TAB_KIND[tab] });
   };
 
-  const emptyTitle =
-    tab === 'office'
-      ? '아직 회사 서류가 없습니다'
-      : tab === 'detail_page'
-        ? '아직 상세페이지가 없습니다'
-        : tab === 'card_news'
-          ? '아직 카드뉴스가 없습니다'
-          : tab === 'deck'
-            ? '아직 발표자료가 없습니다'
-            : '아직 나만의 미니앱이 없습니다';
+  const openDocument = (document: VaultDocument) => {
+    if (document.kind === 'sales_page') {
+      nav.push({ name: 'salesSite', siteId: document.id });
+      return;
+    }
+    nav.push({ name: 'viewer', documentId: document.id });
+  };
+
+  const emptyCopy: Record<VaultTab, { title: string; body: string; button: string; icon: keyof typeof Ionicons.glyphMap }> = {
+    sales: {
+      icon: 'globe-outline',
+      title: '아직 영업 사이트가 없습니다',
+      body: '상호 · 한 줄 소개 · 강점 3가지 · 연락처, 4칸만 채우면\n화이트 톤 1페이지 영업 사이트가 바로 완성됩니다.',
+      button: '+ 1페이지 영업 사이트 만들기',
+    },
+    office: {
+      icon: 'document-text-outline',
+      title: '아직 회사 서류가 없습니다',
+      body: '주제와 조건만 넣으면 기본 AI 두뇌가 견적서·계약서·사업계획서로 만들어 여기에 저장합니다.',
+      button: '+ 회사 서류 만들기',
+    },
+    marketing: {
+      icon: 'albums-outline',
+      title: '아직 판매물이 없습니다',
+      body: '상세페이지 · 카드뉴스 · PPT를 만들면 여기에 저장되고, PDF로 인쇄·공유할 수 있습니다.',
+      button: '+ 판매물 만들기',
+    },
+    miniapp: {
+      icon: 'grid-outline',
+      title: '아직 나만의 미니앱이 없습니다',
+      body: '“마진 계산기 만들어줘”처럼 한 문장으로 만들거나, 아래 추천으로 바로 시작하세요.',
+      button: '+ 나만의 미니앱 만들기',
+    },
+  };
 
   return (
     <Screen
       title="문서·앱"
-      subtitle={`${documents.length}개 문서 · ${miniApps.length}개 미니앱 · 기기에 저장`}
+      subtitle={`${salesSites.length}개 영업 사이트 · ${documentCount}개 문서 · ${miniApps.length}개 미니앱`}
       headerRight={
         <Pressable
           accessibilityLabel="새로 만들기"
@@ -183,12 +233,7 @@ export function StudioScreen() {
       >
         {TABS.map((item) => {
           const active = tab === item.id;
-          const count =
-            item.id === 'miniapp'
-              ? miniApps.length
-              : item.id === 'office'
-                ? documents.filter((document) => OFFICE_KINDS.includes(document.kind)).length
-                : documents.filter((document) => document.kind === tabKind(item.id)).length;
+          const count = countFor(item.id);
           return (
             <Pressable
               key={item.id}
@@ -206,18 +251,13 @@ export function StudioScreen() {
         })}
       </ScrollView>
 
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {tab === 'miniapp' ? (
           miniApps.length === 0 ? (
             <View style={styles.emptyBlock}>
-              <Ionicons name="grid-outline" size={22} color={colors.textFaint} />
-              <Text style={styles.emptyTitle}>{emptyTitle}</Text>
-              <Text style={styles.emptyBody}>
-                “마진 계산기 만들어줘”처럼 한 문장으로 만들거나, 아래 추천으로 바로 시작하세요.
-              </Text>
+              <Ionicons name={emptyCopy.miniapp.icon} size={22} color={colors.textFaint} />
+              <Text style={styles.emptyTitle}>{emptyCopy.miniapp.title}</Text>
+              <Text style={styles.emptyBody}>{emptyCopy.miniapp.body}</Text>
               <View style={styles.templateGrid}>
                 {MINI_APP_TEMPLATES.map((template) => (
                   <Pressable
@@ -237,7 +277,7 @@ export function StudioScreen() {
                 onPress={() => nav.push({ name: 'composer', mode: 'miniapp' })}
                 style={({ pressed }) => [styles.emptyButton, pressed && styles.pressed]}
               >
-                <Text style={styles.emptyButtonText}>+ 나만의 미니앱 만들기</Text>
+                <Text style={styles.emptyButtonText}>{emptyCopy.miniapp.button}</Text>
               </Pressable>
             </View>
           ) : (
@@ -292,37 +332,52 @@ export function StudioScreen() {
           )
         ) : visibleDocuments.length === 0 ? (
           <View style={styles.emptyBlock}>
-            <Ionicons name="document-text-outline" size={22} color={colors.textFaint} />
-            <Text style={styles.emptyTitle}>{emptyTitle}</Text>
-            <Text style={styles.emptyBody}>
-              주제와 조건만 넣으면 기본 AI 두뇌가 실제 회사 서류·상세페이지·카드뉴스·PPT로 만들어
-              여기에 저장합니다.
-            </Text>
+            <Ionicons name={emptyCopy[tab].icon} size={22} color={colors.textFaint} />
+            <Text style={styles.emptyTitle}>{emptyCopy[tab].title}</Text>
+            <Text style={styles.emptyBody}>{emptyCopy[tab].body}</Text>
+            {tab === 'sales' ? (
+              <View style={styles.fourGrid}>
+                {[
+                  { step: '01', label: '상호 · 이름' },
+                  { step: '02', label: '한 줄 소개' },
+                  { step: '03', label: '핵심 강점 3' },
+                  { step: '04', label: '연락처 · 링크' },
+                ].map((item) => (
+                  <View key={item.step} style={styles.fourCell}>
+                    <Text style={styles.fourStep}>{item.step}</Text>
+                    <Text style={styles.fourLabel}>{item.label}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
             <Pressable
-              accessibilityLabel="문서 만들기"
+              accessibilityLabel={tab === 'sales' ? '영업 사이트 만들기' : '문서 만들기'}
               onPress={startCreate}
               style={({ pressed }) => [styles.emptyButton, pressed && styles.pressed]}
             >
-              <Text style={styles.emptyButtonText}>
-                + {tab === 'office' ? '회사 서류' : tab === 'detail_page' ? '상세페이지' : tab === 'card_news' ? '카드뉴스' : 'PPT'} 만들기
-              </Text>
+              <Text style={styles.emptyButtonText}>{emptyCopy[tab].button}</Text>
             </Pressable>
           </View>
         ) : (
           visibleDocuments.map((document) => {
             const tone = kindTone(document.kind);
+            const isSite = document.kind === 'sales_page';
             return (
               <Card
                 key={document.id}
-                testID="document-row"
+                testID={isSite ? 'sales-site-row' : 'document-row'}
                 style={styles.rowCard}
-                onPress={() => nav.push({ name: 'viewer', documentId: document.id })}
+                onPress={() => openDocument(document)}
               >
                 <View style={styles.row}>
                   <View style={[styles.kindBadge, { backgroundColor: tone.background }]}>
-                    <Text style={[styles.kindBadgeText, { color: tone.ink }]}>
-                      {DOCUMENT_KIND_SHORT[document.kind]}
-                    </Text>
+                    {isSite ? (
+                      <Ionicons name="globe-outline" size={17} color={tone.ink} />
+                    ) : (
+                      <Text style={[styles.kindBadgeText, { color: tone.ink }]}>
+                        {DOCUMENT_KIND_SHORT[document.kind]}
+                      </Text>
+                    )}
                   </View>
                   <View style={styles.rowText}>
                     <View style={styles.rowTitleLine}>
@@ -334,9 +389,15 @@ export function StudioScreen() {
                       ) : null}
                     </View>
                     <Text style={styles.rowMeta} numberOfLines={1}>
-                      {document.staffName ? `${document.staffName} · ` : ''}
-                      {formatRelativeTime(document.updatedAt)} ·{' '}
-                      {document.meta.generatedBy === 'auto' ? 'AI 작성' : '내장 편집기'}
+                      {isSite
+                        ? `${
+                            document.meta.tone ? `${SALES_TONE_LABELS[document.meta.tone]} · ` : ''
+                          }${formatRelativeTime(document.updatedAt)} · ${
+                            document.meta.generatedBy === 'auto' ? 'AI 작성' : '내용 그대로'
+                          }`
+                        : `${document.staffName ? `${document.staffName} · ` : ''}${formatRelativeTime(
+                            document.updatedAt
+                          )} · ${document.meta.generatedBy === 'auto' ? 'AI 작성' : '내장 편집기'}`}
                     </Text>
                   </View>
                   <Pressable
@@ -352,7 +413,7 @@ export function StudioScreen() {
                     />
                   </Pressable>
                   <Pressable
-                    accessibilityLabel="문서 삭제"
+                    accessibilityLabel={isSite ? '영업 사이트 삭제' : '문서 삭제'}
                     hitSlop={6}
                     onPress={() => removeDocument(document)}
                     style={styles.iconButton}
@@ -365,10 +426,21 @@ export function StudioScreen() {
           })
         )}
 
+        {tab !== 'miniapp' && visibleDocuments.length > 0 && tab === 'sales' ? (
+          <Pressable
+            accessibilityLabel="새 영업 사이트"
+            onPress={startCreate}
+            style={({ pressed }) => [styles.addRow, pressed && styles.pressed]}
+          >
+            <Ionicons name="add" size={13} color={colors.textMuted} />
+            <Text style={styles.addRowLabel}>새 영업 사이트 만들기</Text>
+          </Pressable>
+        ) : null}
+
         <Text style={styles.footerNote}>
           {loading
             ? '보관함을 불러오는 중…'
-            : `${DOCUMENT_KIND_LABELS.quote}·${DOCUMENT_KIND_LABELS.contract}부터 ${DOCUMENT_KIND_LABELS.deck}까지, 만든 문서는 기기 SQLite에 영구 저장됩니다. 열어서 복사·PDF·공유할 수 있습니다.`}
+            : `영업 사이트는 HTML 파일로 카톡·드라이브·메일로 보낼 수 있고, ${DOCUMENT_KIND_LABELS.quote}·${DOCUMENT_KIND_LABELS.contract}부터 ${DOCUMENT_KIND_LABELS.deck}까지 만든 문서는 기기 SQLite에 영구 저장됩니다.`}
         </Text>
       </ScrollView>
     </Screen>
@@ -379,7 +451,7 @@ const styles = StyleSheet.create({
   tabScroll: { flexGrow: 0, marginBottom: spacing.xs },
   tabRow: {
     paddingHorizontal: spacing.md,
-    gap: 4,
+    gap: 6,
     paddingBottom: spacing.md,
     alignItems: 'center',
   },
@@ -387,7 +459,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    paddingHorizontal: spacing.sm + 1,
+    paddingHorizontal: spacing.sm + 2,
     paddingVertical: 7,
     borderRadius: radius.pill,
     backgroundColor: colors.surface,
@@ -449,7 +521,7 @@ const styles = StyleSheet.create({
   emptyBlock: {
     alignItems: 'center',
     gap: spacing.sm,
-    paddingVertical: spacing.xxxl,
+    paddingVertical: spacing.xxl,
     paddingHorizontal: spacing.md,
   },
   emptyTitle: {
@@ -465,6 +537,31 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     textAlign: 'center',
   },
+  fourGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: spacing.md,
+    width: '100%',
+  },
+  fourCell: {
+    flexBasis: '48%',
+    flexGrow: 1,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingVertical: spacing.sm + 2,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.surfaceMuted,
+  },
+  fourStep: { fontSize: 9, fontWeight: '700', letterSpacing: 1, color: colors.textFaint },
+  fourLabel: {
+    marginTop: 2,
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: -0.1,
+    color: colors.text,
+  },
   emptyButton: {
     marginTop: spacing.md,
     paddingHorizontal: spacing.xl,
@@ -478,6 +575,18 @@ const styles = StyleSheet.create({
     letterSpacing: 0.1,
     color: colors.onAccent,
   },
+  addRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingVertical: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    borderStyle: 'dashed',
+  },
+  addRowLabel: { fontSize: 11.5, fontWeight: '600', color: colors.textMuted },
   templateGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

@@ -639,9 +639,12 @@ export class SqliteStore implements DataStore {
       updatedAt: now(),
     };
     await db.runAsync(
-      'UPDATE documents SET title = ?, favorite = ?, updated_at = ? WHERE id = ?;',
+      'UPDATE documents SET title = ?, favorite = ?, plain_text = ?, html = ?, meta = ?, updated_at = ? WHERE id = ?;',
       next.title,
       next.favorite ? 1 : 0,
+      next.text,
+      next.html,
+      JSON.stringify(next.meta),
       next.updatedAt,
       id
     );

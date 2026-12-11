@@ -4,6 +4,7 @@ interface HtmlFrameProps {
   html: string;
   testID?: string;
   style?: object;
+  openLinksExternally?: boolean;
 }
 
 /**

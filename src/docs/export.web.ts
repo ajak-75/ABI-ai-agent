@@ -38,6 +38,37 @@ export async function sharePdf(html: string, title: string): Promise<ExportResul
   return printHtml(html, title);
 }
 
+/** Browser: download the single .html file — it opens as a real page. */
+export async function shareHtmlFile(
+  html: string,
+  fileName: string,
+  _title: string
+): Promise<ExportResult> {
+  try {
+    const safe =
+      fileName
+        .replace(/[\\/:*?"<>|\n\r]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 40) || 'sales-site';
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `${safe}.html`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    return { ok: true, message: `${safe}.html 파일로 저장했습니다.` };
+  } catch (caught) {
+    return {
+      ok: false,
+      message: caught instanceof Error ? caught.message : 'HTML 파일을 저장하지 못했습니다.',
+    };
+  }
+}
+
 export async function shareText(text: string, title: string): Promise<ExportResult> {
   try {
     const nav = navigator as Navigator & { share?: (data: { title?: string; text?: string }) => Promise<void> };

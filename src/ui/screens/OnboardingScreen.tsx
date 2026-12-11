@@ -103,6 +103,7 @@ export function OnboardingScreen() {
           <Text style={styles.eyebrow}>WELCOME</Text>
           <Text style={styles.display}>사령부를 세웁니다</Text>
           <Text style={styles.lede}>
+            AI 직원이 내 가게 1페이지 영업 사이트부터 사업 서류까지 만들어 드립니다.{'\n'}
             호칭과 시작 방식, 두 가지만 정하면 됩니다.{'\n'}
             언제든 회사·설정에서 다시 바꿀 수 있습니다.
           </Text>

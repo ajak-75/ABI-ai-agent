@@ -7,11 +7,11 @@ cd "$(dirname "$0")/.."
 SCRATCH=".scratch"
 mkdir -p "$SCRATCH"
 
-echo "== 1/4 TypeScript strict type check =="
+echo "== 1/6 TypeScript strict type check =="
 npx tsc --noEmit
 echo "   ok"
 
-echo "== 2/4 Compile pure modules for offline tests =="
+echo "== 2/6 Compile pure modules for offline tests =="
 npx tsc src/memory/schema.ts src/engine/placeholderReply.ts src/security/approvals.ts \
   --ignoreConfig --outDir "$SCRATCH" --module commonjs --target es2020 \
   --skipLibCheck --moduleResolution node --ignoreDeprecations 6.0
@@ -22,11 +22,20 @@ require('fs').writeFileSync('$SCRATCH/ddl.json', JSON.stringify({ v: SCHEMA_VERS
 console.log('   ddl statements:', MIGRATION_V1.length, '| schema version:', SCHEMA_VERSION);
 "
 
-echo "== 3/4 SQLite schema + repository query validation =="
+echo "== 3/6 SQLite schema + repository query validation =="
 python3 scripts/validate_sql.py
 
-echo "== 4/4 Pure logic tests (routing reply, approval policy) =="
+echo "== 4/6 Pure logic tests (routing reply, approval policy) =="
 node scripts/logic_test.js
+
+echo "== 5/6 Compile the 1-page sales site renderer =="
+npx tsc src/store/types.ts src/docs/templates.ts src/docs/salesTemplate.ts \
+  --ignoreConfig --outDir "$SCRATCH" --module commonjs --target es2020 \
+  --skipLibCheck --moduleResolution node --ignoreDeprecations 6.0
+echo "   ok"
+
+echo "== 6/6 1-page sales site tests (escaping, links, honest copy, white shell) =="
+node scripts/sales_test.js
 
 echo
 echo "ALL TESTS PASSED"

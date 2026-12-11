@@ -146,7 +146,11 @@ export interface NewWorkTask {
  * 문서·제작 스튜디오 + 문서 보관함 (v4.0)
  * ------------------------------------------------------------------ */
 
-/** Office paperwork and marketing deliverables share one vault. */
+/**
+ * Office paperwork, marketing deliverables and the v4.1 one-page sales site
+ * share one vault. `sales_page` also carries its 4 builder fields in `meta`,
+ * so a saved site can be reopened, edited and rebuilt.
+ */
 export type DocumentKind =
   | 'quote'
   | 'purchase_order'
@@ -157,7 +161,8 @@ export type DocumentKind =
   | 'proposal'
   | 'detail_page'
   | 'card_news'
-  | 'deck';
+  | 'deck'
+  | 'sales_page';
 
 export const DOCUMENT_KIND_LABELS: Record<DocumentKind, string> = {
   quote: '견적서',
@@ -170,6 +175,7 @@ export const DOCUMENT_KIND_LABELS: Record<DocumentKind, string> = {
   detail_page: '상세페이지',
   card_news: '카드뉴스',
   deck: 'PPT 발표자료',
+  sales_page: '1페이지 영업 사이트',
 };
 
 /** Short label used on chips and list rows. */
@@ -184,6 +190,7 @@ export const DOCUMENT_KIND_SHORT: Record<DocumentKind, string> = {
   detail_page: '상세페이지',
   card_news: '카드뉴스',
   deck: 'PPT',
+  sales_page: '영업',
 };
 
 export type DocumentGroup = 'office' | 'marketing';
@@ -214,6 +221,23 @@ export function isMarketingKind(kind: DocumentKind): boolean {
   return kind === 'detail_page' || kind === 'card_news' || kind === 'deck';
 }
 
+/** 업종 톤 — the four voices the 1-page sales site can speak in. */
+export type SalesTone = 'store' | 'teacher' | 'b2b' | 'pro';
+
+export const SALES_TONE_LABELS: Record<SalesTone, string> = {
+  store: '매장·음식점',
+  teacher: '강사·클래스',
+  b2b: '영업·B2B',
+  pro: '전문직·서비스',
+};
+
+export const SALES_TONE_HINTS: Record<SalesTone, string> = {
+  store: '동네 손님이 전화·예약으로 바로 오게',
+  teacher: '수업·프로그램을 차분하게 소개',
+  b2b: '거래처가 신뢰할 수 있게 일과 강점을 정리',
+  pro: '상담으로 이어지는 전문적인 첫 페이지',
+};
+
 /** Structured values captured in the composer; kept with the document. */
 export interface DocumentMeta {
   topic: string;
@@ -227,6 +251,16 @@ export interface DocumentMeta {
   slides?: number;
   cards?: number;
   generatedBy?: 'local' | 'auto' | 'groq' | 'gemini';
+
+  /* 1페이지 영업 사이트 (v4.1) — enough to reopen and rebuild it. */
+  businessName?: string;
+  tagline?: string;
+  strengths?: string[];
+  phone?: string;
+  kakao?: string;
+  naver?: string;
+  booking?: string;
+  tone?: SalesTone;
 }
 
 export interface VaultDocument {
@@ -256,7 +290,9 @@ export interface NewVaultDocument {
   favorite?: boolean;
 }
 
-export type DocumentPatch = Partial<Pick<VaultDocument, 'title' | 'favorite'>>;
+export type DocumentPatch = Partial<
+  Pick<VaultDocument, 'title' | 'favorite' | 'html' | 'text' | 'meta'>
+>;
 
 /* ------------------------------------------------------------------ *
  * 나만의 미니앱 (v4.0)

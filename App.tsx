@@ -18,6 +18,8 @@ import { ConversationListScreen } from './src/ui/screens/ConversationListScreen'
 import { DocumentViewerScreen } from './src/ui/screens/DocumentViewerScreen';
 import { MiniAppRunnerScreen } from './src/ui/screens/MiniAppRunnerScreen';
 import { OnboardingScreen } from './src/ui/screens/OnboardingScreen';
+import { SalesSiteBuilderScreen } from './src/ui/screens/SalesSiteBuilderScreen';
+import { SalesSiteScreen } from './src/ui/screens/SalesSiteScreen';
 import { SettingsScreen } from './src/ui/screens/SettingsScreen';
 import { StaffScreen } from './src/ui/screens/StaffScreen';
 import { StudioScreen } from './src/ui/screens/StudioScreen';
@@ -99,6 +101,8 @@ function Overlay() {
       ) : null}
       {route.name === 'viewer' ? <DocumentViewerScreen documentId={route.documentId} /> : null}
       {route.name === 'miniapp' ? <MiniAppRunnerScreen appId={route.appId} /> : null}
+      {route.name === 'salesBuilder' ? <SalesSiteBuilderScreen siteId={route.siteId} /> : null}
+      {route.name === 'salesSite' ? <SalesSiteScreen siteId={route.siteId} /> : null}
     </View>
   );
 }

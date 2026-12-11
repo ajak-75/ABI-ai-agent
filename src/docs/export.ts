@@ -1,3 +1,4 @@
+import * as FileSystem from 'expo-file-system/legacy';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Share } from 'react-native';
@@ -37,6 +38,46 @@ export async function sharePdf(html: string, title: string): Promise<ExportResul
     return {
       ok: false,
       message: caught instanceof Error ? caught.message : 'PDF를 만들지 못했습니다.',
+    };
+  }
+}
+
+/**
+ * Writes the real .html file to the app cache and hands it to the Android
+ * share sheet, so the owner can send it to 카카오톡 · 드라이브 · 메일 or save it
+ * to Files. Returns false early when sharing is not available on the device.
+ */
+export async function shareHtmlFile(
+  html: string,
+  fileName: string,
+  title: string
+): Promise<ExportResult> {
+  try {
+    if (!FileSystem.cacheDirectory) {
+      return { ok: false, message: '이 기기의 저장 공간을 열지 못했습니다.' };
+    }
+    if (!(await Sharing.isAvailableAsync())) {
+      return { ok: false, message: '이 기기에서는 공유 기능을 사용할 수 없습니다.' };
+    }
+    const safe = fileName
+      .replace(/[\\/:*?"<>|\n\r]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 40) || 'sales-site';
+    const uri = `${FileSystem.cacheDirectory}${encodeURIComponent(safe)}.html`;
+    await FileSystem.writeAsStringAsync(uri, html, {
+      encoding: FileSystem.EncodingType.UTF8,
+    });
+    await Sharing.shareAsync(uri, {
+      mimeType: 'text/html',
+      dialogTitle: title,
+      UTI: 'public.html',
+    });
+    return { ok: true, message: 'HTML 파일을 공유 창으로 넘겼습니다.' };
+  } catch (caught) {
+    return {
+      ok: false,
+      message: caught instanceof Error ? caught.message : 'HTML 파일을 만들지 못했습니다.',
     };
   }
 }

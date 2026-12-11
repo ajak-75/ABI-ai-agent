@@ -37,13 +37,18 @@ export type AppRoute =
   | { key: string; name: 'chat'; staffId: string | null }
   | { key: string; name: 'composer'; mode: 'document' | 'miniapp'; kind?: DocumentKind; templateId?: string }
   | { key: string; name: 'viewer'; documentId: string }
-  | { key: string; name: 'miniapp'; appId: string };
+  | { key: string; name: 'miniapp'; appId: string }
+  /** v4.1 · 1페이지 영업 사이트: 4칸 입력 → 미리보기 → 파일 공유. */
+  | { key: string; name: 'salesBuilder'; siteId?: string }
+  | { key: string; name: 'salesSite'; siteId: string };
 
 export type RouteInput =
   | { name: 'chat'; staffId: string | null }
   | { name: 'composer'; mode: 'document' | 'miniapp'; kind?: DocumentKind; templateId?: string }
   | { name: 'viewer'; documentId: string }
-  | { name: 'miniapp'; appId: string };
+  | { name: 'miniapp'; appId: string }
+  | { name: 'salesBuilder'; siteId?: string }
+  | { name: 'salesSite'; siteId: string };
 
 interface NavValue {
   stack: AppRoute[];

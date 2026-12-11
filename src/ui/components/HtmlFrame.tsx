@@ -1,18 +1,34 @@
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+import type { WebViewNavigation } from 'react-native-webview';
 
 interface HtmlFrameProps {
   html: string;
   testID?: string;
   /** Extra bottom padding for screens that keep a composer below the frame. */
   style?: object;
+  /**
+   * A sales site's buttons must really work: 전화·카톡·예약 links open in the
+   * phone's dialer or browser instead of being swallowed by the WebView.
+   */
+  openLinksExternally?: boolean;
+}
+
+/** Same-origin page the HTML is rendered from; everything else is a link out. */
+function isInternal(url: string): boolean {
+  return (
+    url.startsWith('https://abi.local') ||
+    url.startsWith('about:') ||
+    url.startsWith('data:') ||
+    url.startsWith('blob:')
+  );
 }
 
 /**
  * Native renderer for generated documents and mini-apps. DOM storage is on so
  * a mini-app's localStorage values survive closing and reopening the app.
  */
-export function HtmlFrame({ html, testID, style }: HtmlFrameProps) {
+export function HtmlFrame({ html, testID, style, openLinksExternally }: HtmlFrameProps) {
   return (
     <View style={[styles.wrap, style]}>
       <WebView
@@ -28,6 +44,15 @@ export function HtmlFrame({ html, testID, style }: HtmlFrameProps) {
         allowFileAccess={false}
         mixedContentMode="never"
         javaScriptCanOpenWindowsAutomatically={false}
+        {...(openLinksExternally
+          ? {
+              onShouldStartLoadWithRequest: (request: WebViewNavigation) => {
+                if (isInternal(request.url)) return true;
+                void Linking.openURL(request.url).catch(() => undefined);
+                return false;
+              },
+            }
+          : {})}
       />
     </View>
   );

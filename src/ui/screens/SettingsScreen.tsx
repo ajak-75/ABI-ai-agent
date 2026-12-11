@@ -45,7 +45,7 @@ const PROVIDER_SHORT: Record<BrainProvider, string> = {
 };
 
 const APP_NAME = 'ABI';
-const APP_VERSION = Constants.expoConfig?.version ?? '4.0.0';
+const APP_VERSION = Constants.expoConfig?.version ?? '4.1.0';
 
 export function SettingsScreen() {
   const { profile, staff, brandTitle, version, updateProfile, reload, bumpVersion, restartFromOnboarding } = useApp();
@@ -388,7 +388,7 @@ export function SettingsScreen() {
             </View>
             <Text style={styles.hint}>
               {brain.provider === 'auto'
-                ? '무료 공용 AI 두뇌에 자동으로 연결됩니다. 직원 1:1 대화·전체 회의·문서·PPT·상세페이지·카드뉴스·미니앱이 실제 LLM으로 만들어집니다. 연결이 지연되면 내장 엔진이 이어받습니다. 무료 공용 AI를 거치므로 주민번호·계좌번호 같은 민감한 정보는 넣지 마세요.'
+                ? '무료 공용 AI 두뇌에 자동으로 연결됩니다. 직원 1:1 대화·전체 회의·1페이지 영업 사이트·사업 서류·PPT·상세페이지·카드뉴스·미니앱이 실제 LLM으로 만들어집니다. 연결이 지연되면 내장 엔진이 이어받습니다. 무료 공용 AI를 거치므로 주민번호·계좌번호 같은 민감한 정보는 넣지 마세요.'
                 : brain.provider === 'local'
                   ? '네트워크 없이 내장 규칙으로 답합니다. 문서·미니앱 틀은 그대로 동작합니다.'
                   : `${BRAIN_PROVIDER_LABELS[brain.provider]} · 호출이 실패하면 내장 엔진으로 자동 전환합니다.`}
@@ -568,7 +568,7 @@ export function SettingsScreen() {
           <View style={styles.appInfo}>
             <Text style={styles.appName}>{brandTitle}</Text>
             <Text style={styles.appMeta}>
-              {APP_NAME} v{APP_VERSION} · Pastel Studio · 1인 사업자 AI 직원 사령부
+              {APP_NAME} v{APP_VERSION} · Pastel Studio · 1인 사업자 AI 직원 사령부 · 1페이지 영업 사이트
             </Text>
             <Text style={styles.appMeta}>앱 ID com.ajak75.androidaiagent</Text>
           </View>
