@@ -1,9 +1,9 @@
 {
   "name": "abiceo",
-  "version": "4.1.0",
+  "version": "5.0.0",
   "private": true,
   "main": "index.ts",
-  "description": "ABI — 1인 사업자 AI 직원 사령부 (Expo + React Native + TypeScript + SQLite). 4칸으로 만드는 1페이지 영업 사이트, 키 없는 기본 AI 두뇌, 1:1 대화·전체 회의, 문서·상세페이지·카드뉴스·PPT·미니앱 제작, 문서 보관함.",
+  "description": "ABI — 한 가게, 한 회사의 영업 본부장. 심플하고 간단하게 가게와 회사를 영업해주는 앱: 영업 사이트·SNS 글·고객 답장·견적서.",
   "scripts": {
     "start": "expo start --dev-client",
     "start:go": "expo start",
