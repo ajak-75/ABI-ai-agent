@@ -39,9 +39,10 @@ const SUGGESTIONS = [
 
 interface ChatRoomScreenProps {
   staffId: string | null;
+  initialText?: string;
 }
 
-export function ChatRoomScreen({ staffId }: ChatRoomScreenProps) {
+export function ChatRoomScreen({ staffId, initialText }: ChatRoomScreenProps) {
   const nav = useAppNav();
   const { staff, activeStaff, profile, version, bumpVersion } = useApp();
   const [thread, setThread] = useState<Thread | null>(null);
@@ -51,6 +52,9 @@ export function ChatRoomScreen({ staffId }: ChatRoomScreenProps) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const listRef = useRef<FlatList<ChatMessage>>(null);
+  const nearBottomRef = useRef(true);
+  const didInitialScrollRef = useRef(false);
+  const sentInitialRef = useRef(false);
 
   const member = staffId ? staff.find((item) => item.id === staffId) ?? null : null;
   const meetingMode = staffId === null;
@@ -77,7 +81,10 @@ export function ChatRoomScreen({ staffId }: ChatRoomScreenProps) {
 
   useEffect(() => {
     if (messages.length === 0) return;
-    const timer = setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 60);
+    if (didInitialScrollRef.current && !nearBottomRef.current) return;
+    const animated = didInitialScrollRef.current;
+    didInitialScrollRef.current = true;
+    const timer = setTimeout(() => listRef.current?.scrollToEnd({ animated }), 60);
     return () => clearTimeout(timer);
   }, [messages.length, busyLabel]);
 
@@ -203,11 +210,11 @@ export function ChatRoomScreen({ staffId }: ChatRoomScreenProps) {
       if (meetingMode) {
         const targets = participants;
         if (targets.length === 0) {
-          setError('회의에 참여할 직원이 없습니다. 직원 탭에서 직원을 채용하거나 활성화하세요.');
+          setError('본부장이 아직 출근하지 않았어요. 내 가게에서 확인해 주세요.');
           return;
         }
 
-        setBusyLabel(`전 직원 실시간 서치 중 · ${targets.length}명`);
+        setBusyLabel(`보고 준비 중 · ${targets.length}명`);
         const search = await runSearch(text);
         const failures: string[] = [];
 
@@ -253,11 +260,11 @@ export function ChatRoomScreen({ staffId }: ChatRoomScreenProps) {
       } else {
         const author = member ?? participants[0];
         if (!author) {
-          setError('직원이 없습니다. 직원 탭에서 먼저 채용하세요.');
+          setError('본부장이 아직 출근하지 않았어요. 내 가게에서 확인해 주세요.');
           return;
         }
 
-        setBusyLabel(`${author.name} · 서치 후 보고 작성 중`);
+        setBusyLabel(`${author.name} 본부장 · 답장 작성 중`);
         const response = await respond({ staff: author, text, profile });
         await store.appendMessage({
           threadId: thread.id,
@@ -290,6 +297,14 @@ export function ChatRoomScreen({ staffId }: ChatRoomScreenProps) {
       setBusyLabel(null);
     }
   };
+
+  useEffect(() => {
+    if (!initialText || !thread || sentInitialRef.current) return;
+    sentInitialRef.current = true;
+    void handleSend(initialText);
+    // handleSend is recreated each render; the ref guard makes this one-shot.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialText, thread]);
 
   const openAction = (action: PhoneAction) => {
     if (action.kind === 'document') {
@@ -401,7 +416,14 @@ export function ChatRoomScreen({ staffId }: ChatRoomScreenProps) {
           contentContainerStyle={styles.listContent}
           ListEmptyComponent={loading ? undefined : renderEmpty()}
           keyboardShouldPersistTaps="handled"
-          onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
+          style={styles.list}
+          removeClippedSubviews={false}
+          onScroll={(event) => {
+            const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+            nearBottomRef.current =
+              contentOffset.y + layoutMeasurement.height >= contentSize.height - 120;
+          }}
+          scrollEventThrottle={64}
         />
 
         {busyLabel ? (
@@ -413,7 +435,7 @@ export function ChatRoomScreen({ staffId }: ChatRoomScreenProps) {
           <View style={styles.policyRow}>
             <Ionicons name="sparkles-outline" size={10} color={colors.textFaint} />
             <Text style={styles.policyText}>
-              기본 AI 두뇌 · 답변 전 실시간 서치 · 확인 안 된 수치는 [미확인]
+              영업 본부장 · 필요한 정보만 확인해서 답해요
             </Text>
           </View>
         )}
@@ -427,8 +449,8 @@ export function ChatRoomScreen({ staffId }: ChatRoomScreenProps) {
             onChangeText={setInput}
             placeholder={
               meetingMode
-                ? '전체 회의에 올릴 안건을 입력하세요'
-                : '지시 · 문서 요청 · 미니앱 요청을 입력하세요'
+                ? '본부장에게 말하기'
+                : '본부장에게 말하기'
             }
             placeholderTextColor={colors.textFaint}
             multiline
@@ -456,6 +478,7 @@ export function ChatRoomScreen({ staffId }: ChatRoomScreenProps) {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
+  list: { flex: 1 },
   participantRow: {
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.sm,
@@ -478,7 +501,7 @@ const styles = StyleSheet.create({
     maxWidth: 150,
   },
   participantName: {
-    fontSize: 11.5,
+    fontSize: 14,
     fontWeight: '600',
     letterSpacing: 0.1,
     color: colors.textMuted,
@@ -510,7 +533,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   emptyDescription: {
-    fontSize: 12.5,
+    fontSize: 15,
     lineHeight: 19,
     color: colors.textMuted,
     textAlign: 'center',
@@ -533,7 +556,7 @@ const styles = StyleSheet.create({
   },
   suggestionPressed: { backgroundColor: colors.surfaceMuted },
   suggestionText: {
-    fontSize: 11.5,
+    fontSize: 14,
     lineHeight: 17,
     letterSpacing: 0.1,
     color: colors.textMuted,
@@ -546,7 +569,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   busyText: {
-    fontSize: 11.5,
+    fontSize: 14,
     fontWeight: '600',
     letterSpacing: 0.2,
     color: colors.text,
@@ -558,7 +581,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.xs,
   },
-  policyText: { fontSize: 10, letterSpacing: 0.1, color: colors.textFaint },
+  policyText: { fontSize: 13, letterSpacing: 0.1, color: colors.textFaint },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -580,7 +603,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md + 2,
     paddingTop: spacing.md,
     paddingBottom: spacing.md,
-    fontSize: 14,
+    fontSize: 15.5,
     color: colors.text,
   },
   sendButton: {
@@ -600,5 +623,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.dangerSoft,
   },
-  errorText: { fontSize: 11.5, lineHeight: 17, color: colors.danger },
+  errorText: { fontSize: 14, lineHeight: 17, color: colors.danger },
 });

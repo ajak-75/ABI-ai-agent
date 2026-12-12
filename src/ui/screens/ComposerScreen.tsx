@@ -35,12 +35,12 @@ const TOPIC_HINTS: Partial<Record<DocumentKind, string>> = {
   purchase_order: '예: 실리콘 찜기 2종 · 수량 100 · 단가 5,900원',
   statement: '예: 12월 실리콘 찜기 납품',
   contract: '예: 상세페이지 제작 용역',
-  business_plan: '예: 단짠살림 스마트스토어 6개월 계획',
+  business_plan: '예: 우리 가게 6개월 계획',
   minutes: '예: 12월 소싱 회의',
   proposal: '예: 맘카페 공동구매 제안',
   detail_page: '예: 실리콘 찜기 2종 · 판매가 19,900원',
   card_news: '예: 오래 쓰는 주방용품 고르는 3가지 기준',
-  deck: '예: 단짠살림 2027 성장 전략',
+  deck: '예: 우리 가게 성장 전략',
 };
 
 const KIND_PLACEHOLDER: Partial<Record<DocumentKind, string>> = {
@@ -498,7 +498,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxl,
   },
   label: {
-    fontSize: 10.5,
+    fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.5,
     color: colors.textMuted,
@@ -508,7 +508,7 @@ const styles = StyleSheet.create({
   required: { color: colors.danger, fontWeight: '700' },
   group: { marginBottom: spacing.sm },
   groupLabel: {
-    fontSize: 9.5,
+    fontSize: 13,
     letterSpacing: 1.1,
     color: colors.textFaint,
     fontWeight: '700',
@@ -524,7 +524,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   kindChipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  kindChipText: { fontSize: 11.5, fontWeight: '600', letterSpacing: 0.05, color: colors.textMuted },
+  kindChipText: { fontSize: 14, fontWeight: '600', letterSpacing: 0.05, color: colors.textMuted },
   kindChipTextActive: { color: colors.onAccent },
   input: {
     minHeight: 46,
@@ -533,7 +533,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceMuted,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    fontSize: 14,
+    fontSize: 15.5,
     color: colors.text,
   },
   multiline: { minHeight: 84, textAlignVertical: 'top' },
@@ -550,8 +550,8 @@ const styles = StyleSheet.create({
     borderTopColor: colors.divider,
   },
   switchText: { flex: 1, gap: 2 },
-  switchTitle: { fontSize: 12.5, fontWeight: '600', color: colors.text },
-  hint: { fontSize: 10.5, lineHeight: 16, letterSpacing: 0.05, color: colors.textFaint, marginTop: 4 },
+  switchTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
+  hint: { fontSize: 13, lineHeight: 16, letterSpacing: 0.05, color: colors.textFaint, marginTop: 4 },
   staffRow: { gap: 6, alignItems: 'center', paddingVertical: 2 },
   staffChip: {
     flexDirection: 'row',
@@ -566,7 +566,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   staffChipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  staffChipText: { fontSize: 11.5, fontWeight: '600', color: colors.textMuted },
+  staffChipText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
   staffChipTextActive: { color: colors.onAccent },
   aiNote: {
     flexDirection: 'row',
@@ -576,7 +576,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.surfaceMuted,
   },
-  aiNoteText: { flex: 1, fontSize: 11, lineHeight: 17, color: colors.textMuted },
+  aiNoteText: { flex: 1, fontSize: 13.5, lineHeight: 17, color: colors.textMuted },
   templateGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   templateCard: {
     width: '48%',
@@ -589,11 +589,11 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   templateCardActive: { borderColor: colors.text, borderWidth: 1 },
-  templateTitle: { fontSize: 12.5, fontWeight: '600', color: colors.text },
-  templateCaption: { fontSize: 10, lineHeight: 14.5, color: colors.textMuted },
+  templateTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
+  templateCaption: { fontSize: 13, lineHeight: 14.5, color: colors.textMuted },
   error: {
     marginTop: spacing.lg,
-    fontSize: 11.5,
+    fontSize: 14,
     lineHeight: 17,
     color: colors.danger,
   },
@@ -606,7 +606,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.surfaceMuted,
   },
-  busyText: { fontSize: 11.5, fontWeight: '600', color: colors.text },
+  busyText: { fontSize: 14, fontWeight: '600', color: colors.text },
   primary: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -618,6 +618,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
   primaryDisabled: { opacity: 0.3 },
-  primaryText: { fontSize: 14, fontWeight: '700', letterSpacing: 0.1, color: colors.onAccent },
+  primaryText: { fontSize: 15.5, fontWeight: '700', letterSpacing: 0.1, color: colors.onAccent },
   pressed: { opacity: 0.75 },
 });

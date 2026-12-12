@@ -1,10 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { printHtml, shareHtmlFile } from '../../docs/export';
+import { printHtml, shareHtmlFile, shareSalesCardPdf } from '../../docs/export';
+import { SalesCardCapture } from '../../docs/salesCard';
+import type { SalesCardCaptureHandle } from '../../docs/salesCard';
+import type { SalesSiteInput } from '../../docs/salesTemplate';
 import { getStore, formatRelativeTime } from '../../store';
 import type { VaultDocument } from '../../store/types';
 import { SALES_TONE_LABELS } from '../../store/types';
@@ -29,6 +32,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const cardRef = useRef<SalesCardCaptureHandle>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -74,6 +78,36 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
     const result = await shareHtmlFile(site.html, site.title, site.title);
     setNotice(result.message);
     setBusy(false);
+  };
+
+  const sharePhotoCard = async () => {
+    if (!site || busy) return;
+    setBusy(true);
+    const input: SalesSiteInput = {
+      businessName: site.meta.businessName ?? site.title,
+      tagline: site.meta.tagline ?? '',
+      strengths: site.meta.strengths ?? [],
+      phone: site.meta.phone ?? '',
+      kakao: site.meta.kakao ?? '',
+      naver: site.meta.naver ?? '',
+      booking: site.meta.booking ?? '',
+      tone: site.meta.tone ?? 'store',
+    };
+    try {
+      const result = cardRef.current
+        ? await cardRef.current.captureAndShare(input)
+        : await shareSalesCardPdf(input, undefined, site.title);
+      setNotice(
+        result.ok
+          ? '사진 카드를 공유했어요. HTML 파일도 이어서 보내면 카톡에서 사진과 함께 보여요.'
+          : result.message
+      );
+    } catch {
+      const fallback = await shareSalesCardPdf(input, undefined, site.title);
+      setNotice(fallback.message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const copyCode = async () => {
@@ -164,15 +198,23 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
               onPress={() => void shareFile()}
               style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
             >
-              <Ionicons name="share-outline" size={13} color={colors.textMuted} />
+              <Ionicons name="share-outline" size={16} color={colors.textMuted} />
               <Text style={styles.actionLabel}>HTML 파일</Text>
+            </Pressable>
+            <Pressable
+              accessibilityLabel="사진 카드 공유"
+              onPress={() => void sharePhotoCard()}
+              style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
+            >
+              <Ionicons name="image-outline" size={16} color={colors.textMuted} />
+              <Text style={styles.actionLabel}>사진 카드</Text>
             </Pressable>
             <Pressable
               accessibilityLabel="HTML 코드 복사"
               onPress={() => void copyCode()}
               style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
             >
-              <Ionicons name="copy-outline" size={13} color={colors.textMuted} />
+              <Ionicons name="copy-outline" size={16} color={colors.textMuted} />
               <Text style={styles.actionLabel}>코드 복사</Text>
             </Pressable>
             <Pressable
@@ -180,7 +222,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
               onPress={() => void print()}
               style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
             >
-              <Ionicons name="print-outline" size={13} color={colors.textMuted} />
+              <Ionicons name="print-outline" size={16} color={colors.textMuted} />
               <Text style={styles.actionLabel}>PDF·인쇄</Text>
             </Pressable>
             {busy ? <ActivityIndicator size="small" color={colors.textMuted} /> : null}
@@ -192,6 +234,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
             </View>
           ) : null}
 
+          <SalesCardCapture ref={cardRef} />
           <HtmlFrame html={site.html} testID="sales-site-frame" openLinksExternally />
         </>
       ) : (
@@ -206,7 +249,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
-  error: { fontSize: 12.5, lineHeight: 19, color: colors.danger, textAlign: 'center' },
+  error: { fontSize: 15, lineHeight: 19, color: colors.danger, textAlign: 'center' },
   iconButton: { width: 28, height: 32, alignItems: 'center', justifyContent: 'center' },
   actionBar: {
     flexDirection: 'row',
@@ -228,12 +271,12 @@ const styles = StyleSheet.create({
     borderColor: colors.borderStrong,
   },
   actionPressed: { backgroundColor: colors.surfaceMuted },
-  actionLabel: { fontSize: 10.5, fontWeight: '600', letterSpacing: 0.1, color: colors.text },
+  actionLabel: { fontSize: 13, fontWeight: '600', letterSpacing: 0.1, color: colors.text },
   noticeBar: {
     paddingHorizontal: spacing.xl,
     paddingVertical: 7,
     backgroundColor: colors.successSoft,
   },
-  noticeText: { fontSize: 11, fontWeight: '600', color: colors.success, textAlign: 'center' },
+  noticeText: { fontSize: 13.5, fontWeight: '600', color: colors.success, textAlign: 'center' },
   pressed: { opacity: 0.6 },
 });

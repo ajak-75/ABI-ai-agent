@@ -203,7 +203,7 @@ export function MemoryScreen() {
                 key={session.id}
                 onPress={() => {
                   selectSession(session.id);
-                  navigation.navigate('Chat');
+                  navigation.navigate('Home');
                 }}
               >
                 <View style={styles.sessionRow}>
@@ -254,7 +254,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
   kindLabel: {
-    fontSize: 13,
+    fontSize: 14.5,
     fontWeight: '600',
     color: colors.textMuted,
   },
@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.surfaceMuted,
     padding: spacing.md,
-    fontSize: 14,
+    fontSize: 15.5,
     color: colors.text,
     textAlignVertical: 'top',
   },
@@ -280,12 +280,12 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   memoryValue: {
-    fontSize: 14,
+    fontSize: 15.5,
     lineHeight: 21,
     color: colors.text,
   },
   metaText: {
-    fontSize: 11,
+    fontSize: 13.5,
     color: colors.textFaint,
     marginTop: 4,
   },
@@ -297,7 +297,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   deleteLabel: {
-    fontSize: 11,
+    fontSize: 13.5,
     color: colors.textFaint,
   },
   sectionGap: {
@@ -314,12 +314,12 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   sessionTitle: {
-    fontSize: 14,
+    fontSize: 15.5,
     fontWeight: '700',
     color: colors.text,
   },
   sessionPreview: {
-    fontSize: 12,
+    fontSize: 14.5,
     color: colors.textMuted,
   },
 });

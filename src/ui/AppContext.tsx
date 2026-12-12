@@ -5,6 +5,7 @@ import {
   completeOnboarding,
   getStore,
   hasFinishedOnboarding,
+  loadDirector,
   loadProfile,
   normalizeBrandTitle,
   resetToOnboarding,
@@ -22,6 +23,8 @@ interface AppStateValue {
   profile: CompanyProfile;
   staff: Staff[];
   activeStaff: Staff[];
+  /** v5 영업 본부장 (민수). 접힌 직원들은 데이터로만 남는다. */
+  director: Staff | null;
   version: number;
   bumpVersion: () => void;
   reload: () => Promise<void>;
@@ -42,6 +45,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [profile, setProfile] = useState<CompanyProfile>(DEFAULT_COMPANY_PROFILE);
   const [staff, setStaff] = useState<Staff[]>([]);
+  const [director, setDirector] = useState<Staff | null>(null);
   const [version, setVersion] = useState(0);
 
   const bumpVersion = useCallback(() => setVersion((value) => value + 1), []);
@@ -49,6 +53,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const reloadStaff = useCallback(async () => {
     const store = await getStore();
     setStaff(await store.listStaff());
+    setDirector(await loadDirector());
   }, []);
 
   const reload = useCallback(async () => {
@@ -69,6 +74,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         setProfile(nextProfile);
         setStaff(staffList);
+        setDirector(await loadDirector());
         setNeedsOnboarding(!onboarded);
         setReady(true);
       } catch (caught) {
@@ -113,11 +119,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const startCommander = useCallback(
     async (title: string, mode: StartMode) => {
-      await completeOnboarding(title, mode);
+      await completeOnboarding('ABI', mode);
+      if (title.trim()) await saveProfile({ companyName: title.trim() });
       const nextProfile = await loadProfile();
       const store = await getStore();
       setProfile(nextProfile);
       setStaff(await store.listStaff());
+      setDirector(await loadDirector());
       setNeedsOnboarding(false);
       bumpVersion();
     },
@@ -145,6 +153,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       profile,
       staff,
       activeStaff,
+      director,
       version,
       bumpVersion,
       reload,
@@ -161,6 +170,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       profile,
       staff,
       activeStaff,
+      director,
       version,
       bumpVersion,
       reload,

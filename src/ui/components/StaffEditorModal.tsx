@@ -201,7 +201,7 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
               style={styles.input}
               value={name}
               onChangeText={setName}
-              placeholder="예: 단짠 소싱"
+              placeholder="예: 민수"
               placeholderTextColor={colors.textFaint}
               maxLength={20}
             />
@@ -255,7 +255,7 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
               })}
             </View>
             <Text style={styles.hint}>
-              첫 번째 도구가 대표 업무가 됩니다. 모든 직원은 답변 전에 실시간 서치를 수행합니다.
+              첫 번째 도구가 대표 업무가 됩니다. 필요한 정보만 확인해서 답합니다.
             </Text>
 
             <View style={styles.activeRow}>
@@ -297,14 +297,14 @@ const styles = StyleSheet.create({
   },
   headerButton: { minWidth: 44, minHeight: 30, justifyContent: 'center' },
   backButton: { flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 64, minHeight: 30 },
-  backLabel: { fontSize: 13, fontWeight: '600', letterSpacing: 0.1, color: colors.text },
+  backLabel: { fontSize: 14.5, fontWeight: '600', letterSpacing: 0.1, color: colors.text },
   headerRightButton: { alignItems: 'flex-end' },
-  headerTitle: { fontSize: 15, fontWeight: '600', letterSpacing: -0.2, color: colors.text },
-  headerSave: { fontSize: 13.5, fontWeight: '600', letterSpacing: 0.2, color: colors.text, textAlign: 'right' },
+  headerTitle: { fontSize: 17, fontWeight: '600', letterSpacing: -0.2, color: colors.text },
+  headerSave: { fontSize: 15, fontWeight: '600', letterSpacing: 0.2, color: colors.text, textAlign: 'right' },
   headerSaveDisabled: { color: colors.textFaint },
   content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, gap: spacing.xs },
   label: {
-    fontSize: 10.5,
+    fontSize: 13,
     fontWeight: '600',
     letterSpacing: 0.4,
     color: colors.textMuted,
@@ -318,7 +318,7 @@ const styles = StyleSheet.create({
   },
   previewText: { flex: 1, gap: 2 },
   previewName: { fontSize: 18, fontWeight: '600', letterSpacing: -0.4, color: colors.text },
-  previewRole: { fontSize: 11.5, letterSpacing: 0.2, color: colors.textMuted },
+  previewRole: { fontSize: 14, letterSpacing: 0.2, color: colors.textMuted },
   colorRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingVertical: spacing.sm, alignItems: 'center' },
   colorDot: {
     width: 30,
@@ -330,7 +330,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   colorDotActive: { borderWidth: 1.5, borderColor: colors.text },
-  toneHint: { fontSize: 10, letterSpacing: 0.1, color: colors.textFaint },
+  toneHint: { fontSize: 13, letterSpacing: 0.1, color: colors.textFaint },
   input: {
     minHeight: 46,
     ...noFocusRing,
@@ -338,7 +338,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceMuted,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    fontSize: 14,
+    fontSize: 15.5,
     color: colors.text,
   },
   multiline: { minHeight: 100, textAlignVertical: 'top' },
@@ -352,9 +352,9 @@ const styles = StyleSheet.create({
     borderColor: colors.borderStrong,
   },
   skillChipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  skillLabel: { fontSize: 11.5, fontWeight: '600', letterSpacing: 0.1, color: colors.textMuted },
+  skillLabel: { fontSize: 14, fontWeight: '600', letterSpacing: 0.1, color: colors.textMuted },
   skillLabelActive: { color: colors.onAccent },
-  hint: { fontSize: 10.5, lineHeight: 16, letterSpacing: 0.1, color: colors.textFaint },
+  hint: { fontSize: 13, lineHeight: 16, letterSpacing: 0.1, color: colors.textFaint },
   activeRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -365,8 +365,8 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
   },
   activeText: { flex: 1, gap: 3 },
-  activeTitle: { fontSize: 13, fontWeight: '600', color: colors.text },
-  error: { fontSize: 11.5, color: colors.danger, marginTop: spacing.sm },
+  activeTitle: { fontSize: 14.5, fontWeight: '600', color: colors.text },
+  error: { fontSize: 14, color: colors.danger, marginTop: spacing.sm },
   deleteButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -378,5 +378,5 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
-  deleteLabel: { fontSize: 12, fontWeight: '600', letterSpacing: 0.2, color: colors.danger },
+  deleteLabel: { fontSize: 14.5, fontWeight: '600', letterSpacing: 0.2, color: colors.danger },
 });

@@ -5,25 +5,21 @@ import { BackHandler } from 'react-native';
 import type { DocumentKind } from '../store/types';
 
 export type RootTabParamList = {
-  Staff: undefined;
-  Chat: undefined;
-  Studio: undefined;
-  Tasks: undefined;
-  Settings: undefined;
+  Home: undefined;
+  Vault: undefined;
+  Shop: undefined;
 };
 
 export type TabNavigation = {
   navigate: (name: keyof RootTabParamList) => void;
 };
 
-export const TAB_ORDER: Array<keyof RootTabParamList> = ['Staff', 'Chat', 'Studio', 'Tasks', 'Settings'];
+export const TAB_ORDER: Array<keyof RootTabParamList> = ['Home', 'Vault', 'Shop'];
 
 export const TAB_LABELS: Record<keyof RootTabParamList, string> = {
-  Staff: '직원',
-  Chat: '대화',
-  Studio: '문서·앱',
-  Tasks: '할일',
-  Settings: '회사',
+  Home: '홈',
+  Vault: '보관함',
+  Shop: '내 가게',
 };
 
 /**
@@ -34,7 +30,9 @@ export const TAB_LABELS: Record<keyof RootTabParamList, string> = {
  * from an overlay keeps the tab the owner was on.
  */
 export type AppRoute =
-  | { key: string; name: 'chat'; staffId: string | null }
+  | { key: string; name: 'chat'; staffId: string | null; initialText?: string }
+  | { key: string; name: 'write'; mode: 'sns' | 'cs'; initialText?: string }
+  | { key: string; name: 'quote'; initialText?: string }
   | { key: string; name: 'composer'; mode: 'document' | 'miniapp'; kind?: DocumentKind; templateId?: string }
   | { key: string; name: 'viewer'; documentId: string }
   | { key: string; name: 'miniapp'; appId: string }
@@ -43,7 +41,9 @@ export type AppRoute =
   | { key: string; name: 'salesSite'; siteId: string };
 
 export type RouteInput =
-  | { name: 'chat'; staffId: string | null }
+  | { name: 'chat'; staffId: string | null; initialText?: string }
+  | { name: 'write'; mode: 'sns' | 'cs'; initialText?: string }
+  | { name: 'quote'; initialText?: string }
   | { name: 'composer'; mode: 'document' | 'miniapp'; kind?: DocumentKind; templateId?: string }
   | { name: 'viewer'; documentId: string }
   | { name: 'miniapp'; appId: string }

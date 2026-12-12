@@ -184,7 +184,7 @@ export function DocumentViewerScreen({ documentId }: { documentId: string }) {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
-  error: { fontSize: 12.5, lineHeight: 19, color: colors.danger, textAlign: 'center' },
+  error: { fontSize: 15, lineHeight: 19, color: colors.danger, textAlign: 'center' },
   iconButton: {
     width: 30,
     height: 32,
@@ -211,13 +211,13 @@ const styles = StyleSheet.create({
     borderColor: colors.borderStrong,
   },
   actionPressed: { backgroundColor: colors.surfaceMuted },
-  actionLabel: { fontSize: 10.5, fontWeight: '600', letterSpacing: 0.1, color: colors.text },
-  savedAt: { flex: 1, textAlign: 'right', fontSize: 9.5, color: colors.textFaint },
+  actionLabel: { fontSize: 13, fontWeight: '600', letterSpacing: 0.1, color: colors.text },
+  savedAt: { flex: 1, textAlign: 'right', fontSize: 13, color: colors.textFaint },
   noticeBar: {
     paddingHorizontal: spacing.xl,
     paddingVertical: 7,
     backgroundColor: colors.successSoft,
   },
-  noticeText: { fontSize: 11, fontWeight: '600', color: colors.success, textAlign: 'center' },
+  noticeText: { fontSize: 13.5, fontWeight: '600', color: colors.success, textAlign: 'center' },
   pressed: { opacity: 0.6 },
 });

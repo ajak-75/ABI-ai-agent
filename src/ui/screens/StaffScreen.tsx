@@ -136,7 +136,7 @@ export function StaffScreen() {
         )}
 
         <Text style={styles.footerNote}>
-          모든 직원은 답변 전에 실시간 서치를 하고, 확인되지 않은 수치는 [미확인]으로 보고합니다.
+          필요한 정보만 확인해서 답하고, 확인되지 않은 수치는 지어내지 않습니다.
         </Text>
       </ScrollView>
 
@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   hireLabel: {
-    fontSize: 11.5,
+    fontSize: 14,
     fontWeight: '600',
     letterSpacing: 0.2,
     color: colors.onAccent,
@@ -199,35 +199,35 @@ const styles = StyleSheet.create({
   },
   salesText: { flex: 1, gap: 1 },
   salesEyebrow: {
-    fontSize: 8.5,
+    fontSize: 13,
     fontWeight: '700',
     letterSpacing: 1.6,
     color: colors.textFaint,
   },
   salesTitle: {
-    fontSize: 14,
+    fontSize: 15.5,
     fontWeight: '600',
     letterSpacing: -0.2,
     color: colors.text,
   },
-  salesCaption: { fontSize: 10.5, letterSpacing: 0.05, color: colors.textMuted },
+  salesCaption: { fontSize: 13, letterSpacing: 0.05, color: colors.textMuted },
   staffCard: { gap: spacing.sm },
   staffHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   staffTitleBlock: { flex: 1, gap: 2 },
   staffName: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '600',
     letterSpacing: -0.3,
     color: colors.text,
   },
   staffRole: {
-    fontSize: 11.5,
+    fontSize: 14,
     letterSpacing: 0.2,
     color: colors.textMuted,
   },
   switchBlock: { justifyContent: 'center' },
   duties: {
-    fontSize: 12.5,
+    fontSize: 15,
     lineHeight: 19,
     color: colors.textMuted,
   },
@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
   },
   editButton: { paddingVertical: 6, paddingHorizontal: 2 },
   editLabel: {
-    fontSize: 12,
+    fontSize: 14.5,
     fontWeight: '600',
     letterSpacing: 0.3,
     color: colors.textMuted,
@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
   talkLabel: {
-    fontSize: 12,
+    fontSize: 14.5,
     fontWeight: '600',
     letterSpacing: 0.2,
     color: colors.onAccent,
@@ -275,14 +275,14 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   emptyBody: {
-    fontSize: 12.5,
+    fontSize: 15,
     lineHeight: 19,
     color: colors.textMuted,
     textAlign: 'center',
   },
   emptyButton: { marginTop: spacing.md, minWidth: 180 },
   footerNote: {
-    fontSize: 10.5,
+    fontSize: 13,
     lineHeight: 16,
     letterSpacing: 0.1,
     color: colors.textFaint,

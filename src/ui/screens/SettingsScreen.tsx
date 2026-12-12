@@ -45,14 +45,21 @@ const PROVIDER_SHORT: Record<BrainProvider, string> = {
 };
 
 const APP_NAME = 'ABI';
-const APP_VERSION = Constants.expoConfig?.version ?? '4.1.0';
+const APP_VERSION = Constants.expoConfig?.version ?? '5.0.0';
 
 export function SettingsScreen() {
-  const { profile, staff, brandTitle, version, updateProfile, reload, bumpVersion, restartFromOnboarding } = useApp();
+  const { profile, staff, director, brandTitle, version, updateProfile, reload, bumpVersion, restartFromOnboarding } = useApp();
   const [companyName, setCompanyName] = useState(profile.companyName);
   const [ownerName, setOwnerName] = useState(profile.ownerName);
   const [industry, setIndustry] = useState(profile.industry);
   const [rules, setRules] = useState(profile.rules);
+  const [tagline, setTagline] = useState(profile.tagline ?? '');
+  const [strengthsText, setStrengthsText] = useState((profile.strengths ?? []).join('\n'));
+  const [phone, setPhone] = useState(profile.phone ?? '');
+  const [kakao, setKakao] = useState(profile.kakao ?? '');
+  const [naver, setNaver] = useState(profile.naver ?? '');
+  const [booking, setBooking] = useState(profile.booking ?? '');
+  const [directorName, setDirectorName] = useState(director?.name ?? '민수');
   const [brandDraft, setBrandDraft] = useState(brandTitle);
   const [brain, setBrain] = useState<BrainSettings>(DEFAULT_BRAIN);
   const [keyDraft, setKeyDraft] = useState('');
@@ -74,7 +81,17 @@ export function SettingsScreen() {
     setOwnerName(profile.ownerName);
     setIndustry(profile.industry);
     setRules(profile.rules);
+    setTagline(profile.tagline ?? '');
+    setStrengthsText((profile.strengths ?? []).join('\n'));
+    setPhone(profile.phone ?? '');
+    setKakao(profile.kakao ?? '');
+    setNaver(profile.naver ?? '');
+    setBooking(profile.booking ?? '');
   }, [profile]);
+
+  useEffect(() => {
+    if (director) setDirectorName(director.name);
+  }, [director]);
 
   const refresh = useCallback(async () => {
     const next = await loadBrain();
@@ -115,10 +132,26 @@ export function SettingsScreen() {
   const saveCompany = async () => {
     setSaving(true);
     try {
-      await updateProfile({ companyName, ownerName, industry, rules });
+      await updateProfile({
+        companyName,
+        ownerName,
+        industry,
+        rules,
+        tagline,
+        strengths: strengthsText.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 3),
+        phone,
+        kakao,
+        naver,
+        booking,
+      });
+      if (director && directorName.trim() && directorName.trim() !== director.name) {
+        const store2 = await getStore();
+        await store2.updateStaff(director.id, { name: directorName.trim() });
+        await reload();
+      }
       const store = await getStore();
       await store.recordAudit('profile.company_saved', companyName || brandTitle);
-      setNotice('회사 정보를 저장했습니다. 모든 직원 보고에 반영됩니다.');
+      setNotice('가게 정보를 저장했습니다. 본부장이 모든 결과물에 써요.');
     } finally {
       setSaving(false);
     }
@@ -244,7 +277,7 @@ export function SettingsScreen() {
     confirmAction(
       {
         title: '대화 기록을 모두 지울까요?',
-        message: '직원 업무실·회의 대화만 삭제됩니다. 직원과 할 일은 남습니다.',
+        message: '대화 기록만 삭제됩니다. 가게 정보와 결과물은 남습니다.',
         confirmLabel: '지우기',
       },
       () => {
@@ -263,7 +296,7 @@ export function SettingsScreen() {
     confirmAction(
       {
         title: '초기 화면(신규 회원)으로 리셋할까요?',
-        message: '직원·대화·할 일·회사 정보가 모두 지워지고, 신규 회원처럼 첫 설정 화면부터 다시 시작합니다.',
+        message: '본부장·대화·가게 정보가 모두 지워지고, 첫 설정 화면부터 다시 시작합니다.',
         confirmLabel: '리셋',
       },
       () => {
@@ -278,7 +311,7 @@ export function SettingsScreen() {
     confirmAction(
       {
         title: '전체 초기화할까요?',
-        message: '직원·대화·할 일·설정이 모두 사라지고 스타터 직원 4명으로 다시 시작합니다.',
+        message: '본부장과 가게 정보까지 모두 사라지고, 민수 본부장 한 명으로 다시 시작합니다.',
         confirmLabel: '초기화',
       },
       () => {
@@ -286,14 +319,14 @@ export function SettingsScreen() {
           await factoryReset();
           await reload();
           bumpVersion();
-          setNotice('초기화했습니다. 스타터 직원 4명이 다시 채용되었습니다.');
+          setNotice('초기화했습니다. 민수 본부장이 다시 출근했습니다.');
         })();
       }
     );
   };
 
   return (
-    <Screen title="회사·설정" subtitle="회사 프로필 · AI 두뇌 · 절대 원칙 · 데이터">
+    <Screen title="내 가게" subtitle="가게 정보 · 본부장 · AI 연결 · 데이터">
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -310,35 +343,35 @@ export function SettingsScreen() {
             </View>
           ) : null}
 
-          <SectionHeader title="내 회사" caption="모든 직원의 호칭과 보고에 바로 반영됩니다" />
+          <SectionHeader title="가게 정보" caption="한 번 넣어두면 본부장이 매번 안 물어봐요" />
           <Card style={styles.formCard}>
-            <Text style={styles.label}>회사 이름 (CEO 타이틀)</Text>
+            <Text style={styles.label}>본부장 이름</Text>
             <View style={styles.inlineRow}>
               <TextInput
                 style={[styles.input, styles.inlineInput]}
-                value={brandDraft}
-                onChangeText={setBrandDraft}
-                placeholder="ABI"
+                value={directorName}
+                onChangeText={setDirectorName}
+                placeholder="민수"
                 placeholderTextColor={colors.textFaint}
                 maxLength={20}
               />
               <PrimaryButton
                 label="변경"
                 small
-                onPress={() => void saveBrand()}
-                disabled={!brandDraft.trim() || brandDraft.trim() === brandTitle}
+                onPress={() => void saveCompany()}
+                disabled={!directorName.trim() || directorName.trim() === director?.name}
               />
             </View>
             <Text style={styles.hint}>
-              예: 모모CEO로 바꾸면 직원들이 "모모CEO님, 보고드립니다"로 답합니다. 상단 헤더의 이름을 눌러도 바꿀 수 있습니다.
+              영업 본부장 이름입니다. 바꾸면 홈과 대화에서 그 이름으로 불러요.
             </Text>
 
-            <Text style={styles.label}>회사명</Text>
+            <Text style={styles.label}>가게 이름</Text>
             <TextInput
               style={styles.input}
               value={companyName}
               onChangeText={setCompanyName}
-              placeholder="예: 단짠살림"
+              placeholder="예: 행복빵집"
               placeholderTextColor={colors.textFaint}
             />
 
@@ -347,7 +380,7 @@ export function SettingsScreen() {
               style={styles.input}
               value={ownerName}
               onChangeText={setOwnerName}
-              placeholder="예: 단짠살림 대표"
+              placeholder="예: 김사장"
               placeholderTextColor={colors.textFaint}
             />
 
@@ -360,7 +393,66 @@ export function SettingsScreen() {
               placeholderTextColor={colors.textFaint}
             />
 
-            <Text style={styles.label}>공통 규칙 (직원 시스템 프롬프트에 자동 주입)</Text>
+            <Text style={styles.label}>한 줄 소개</Text>
+            <TextInput
+              style={styles.input}
+              value={tagline}
+              onChangeText={setTagline}
+              placeholder="예: 매일 아침 굽는 무첨가 빵"
+              placeholderTextColor={colors.textFaint}
+            />
+
+            <Text style={styles.label}>강점 3가지 (한 줄에 하나)</Text>
+            <TextInput
+              style={[styles.input, styles.multiline]}
+              value={strengthsText}
+              onChangeText={setStrengthsText}
+              placeholder={'예: 매일 아침 직접 굽습니다\n주차와 포장이 쉽습니다\n예약하면 기다리지 않아요'}
+              placeholderTextColor={colors.textFaint}
+              multiline
+            />
+
+            <Text style={styles.label}>전화번호</Text>
+            <TextInput
+              style={styles.input}
+              value={phone}
+              onChangeText={setPhone}
+              placeholder="예: 010-0000-0000"
+              placeholderTextColor={colors.textFaint}
+              keyboardType="phone-pad"
+            />
+
+            <Text style={styles.label}>카카오톡</Text>
+            <TextInput
+              style={styles.input}
+              value={kakao}
+              onChangeText={setKakao}
+              placeholder="카톡 아이디 또는 오픈채팅 링크"
+              placeholderTextColor={colors.textFaint}
+            />
+
+            <Text style={styles.label}>네이버</Text>
+            <TextInput
+              style={styles.input}
+              value={naver}
+              onChangeText={setNaver}
+              placeholder="네이버 플레이스·블로그·스토어 링크"
+              placeholderTextColor={colors.textFaint}
+            />
+
+            <Text style={styles.label}>예약 링크</Text>
+            <TextInput
+              style={styles.input}
+              value={booking}
+              onChangeText={setBooking}
+              placeholder="예약 페이지 링크 (선택)"
+              placeholderTextColor={colors.textFaint}
+            />
+            <Text style={styles.hint}>
+              연락처는 이 기기 안에만 저장되고, AI에게 보내지 않습니다.
+            </Text>
+
+            <Text style={styles.label}>본부장에게 지킬 규칙</Text>
             <TextInput
               style={[styles.input, styles.multiline]}
               value={rules}
@@ -371,7 +463,7 @@ export function SettingsScreen() {
             />
 
             <PrimaryButton
-              label={saving ? '저장 중…' : '회사 정보 저장'}
+              label={saving ? '저장 중…' : '가게 정보 저장'}
               onPress={() => void saveCompany()}
               loading={saving}
               style={styles.saveButton}
@@ -388,7 +480,7 @@ export function SettingsScreen() {
             </View>
             <Text style={styles.hint}>
               {brain.provider === 'auto'
-                ? '무료 공용 AI 두뇌에 자동으로 연결됩니다. 직원 1:1 대화·전체 회의·1페이지 영업 사이트·사업 서류·PPT·상세페이지·카드뉴스·미니앱이 실제 LLM으로 만들어집니다. 연결이 지연되면 내장 엔진이 이어받습니다. 무료 공용 AI를 거치므로 주민번호·계좌번호 같은 민감한 정보는 넣지 마세요.'
+                ? '무료 공용 AI 두뇌에 자동으로 연결됩니다. 영업 사이트·SNS 글·고객 답장 문구를 실제 AI가 씁니다. 연결이 지연되면 내장 엔진이 이어받습니다. 연락처는 AI에게 보내지 않지만, 주민번호·계좌번호 같은 민감한 정보는 넣지 마세요.'
                 : brain.provider === 'local'
                   ? '네트워크 없이 내장 규칙으로 답합니다. 문서·미니앱 틀은 그대로 동작합니다.'
                   : `${BRAIN_PROVIDER_LABELS[brain.provider]} · 호출이 실패하면 내장 엔진으로 자동 전환합니다.`}
@@ -497,7 +589,7 @@ export function SettingsScreen() {
             ) : null}
           </Card>
 
-          <SectionHeader title="전 직원 절대 원칙" caption="잠금 · 사용자가 끌 수 없음" />
+          <SectionHeader title="본부장 절대 원칙" caption="잠금 · 사용자가 끌 수 없음" />
           <Card style={styles.policyCard}>
             <View style={styles.policyHeader}>
               <View style={styles.lockBadge}>
@@ -547,13 +639,13 @@ export function SettingsScreen() {
               <PrimaryButton label="백업 JSON 복사" variant="secondary" small onPress={() => void backup()} style={styles.halfButton} />
               <PrimaryButton label="대화만 지우기" variant="secondary" small onPress={clearConversations} style={styles.halfButton} />
             </View>
-            <PrimaryButton label="전체 초기화 (스타터 4명 재채용)" variant="secondary" small onPress={resetAll} style={styles.resetButton} />
+            <PrimaryButton label="전체 초기화 (본부장과 가게 정보까지 지워집니다)" variant="secondary" small onPress={resetAll} style={styles.resetButton} />
           </Card>
 
           <SectionHeader title="처음부터 다시" caption="신규 회원처럼 첫 설정 화면부터 테스트합니다" />
           <Card style={styles.formCard}>
             <Text style={styles.resetNote}>
-              호칭과 시작 방식을 다시 고르고 싶을 때 쓰세요. 직원·대화·할일·문서·미니앱·회사 정보가 모두
+              처음부터 다시 시작하고 싶을 때 쓰세요. 본부장·대화·결과물·가게 정보가 모두
               지워지고 초기 회원의 환영 화면으로 돌아갑니다.
             </Text>
             <PrimaryButton
@@ -568,7 +660,7 @@ export function SettingsScreen() {
           <View style={styles.appInfo}>
             <Text style={styles.appName}>{brandTitle}</Text>
             <Text style={styles.appMeta}>
-              {APP_NAME} v{APP_VERSION} · Pastel Studio · 1인 사업자 AI 직원 사령부 · 1페이지 영업 사이트
+              {APP_NAME} v{APP_VERSION} · Pastel Studio · 한 가게의 영업 본부장
             </Text>
             <Text style={styles.appMeta}>앱 ID com.ajak75.androidaiagent</Text>
           </View>
@@ -590,10 +682,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceMuted,
     marginBottom: spacing.md,
   },
-  noticeText: { flex: 1, fontSize: 11.5, lineHeight: 17, color: colors.text, letterSpacing: 0.1 },
+  noticeText: { flex: 1, fontSize: 14, lineHeight: 17, color: colors.text, letterSpacing: 0.1 },
   formCard: { gap: spacing.xs },
   label: {
-    fontSize: 10.5,
+    fontSize: 13,
     fontWeight: '600',
     letterSpacing: 0.6,
     color: colors.textMuted,
@@ -605,13 +697,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.surfaceMuted,
     paddingHorizontal: spacing.md,
-    fontSize: 13.5,
+    fontSize: 15,
     color: colors.text,
   },
   multiline: { height: 88, paddingTop: spacing.md, textAlignVertical: 'top' },
   inlineRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   inlineInput: { flex: 1 },
-  hint: { fontSize: 10.5, lineHeight: 16, letterSpacing: 0.1, color: colors.textFaint, marginTop: 4 },
+  hint: { fontSize: 13, lineHeight: 16, letterSpacing: 0.1, color: colors.textFaint, marginTop: 4 },
   saveButton: { marginTop: spacing.lg },
   brainStatus: {
     flexDirection: 'row',
@@ -626,7 +718,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.textFaint,
   },
   statusDotOn: { backgroundColor: colors.success },
-  brainStatusText: { fontSize: 14, fontWeight: '700', letterSpacing: -0.2, color: colors.text },
+  brainStatusText: { fontSize: 15.5, fontWeight: '700', letterSpacing: -0.2, color: colors.text },
   pingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.sm },
   pingMessage: { flex: 1, marginTop: 0 },
   advancedToggle: {
@@ -638,7 +730,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.divider,
   },
-  advancedLabel: { fontSize: 11, fontWeight: '600', letterSpacing: 0.4, color: colors.textMuted },
+  advancedLabel: { fontSize: 13.5, fontWeight: '600', letterSpacing: 0.4, color: colors.textMuted },
   providerRow: { flexDirection: 'row', gap: 6, marginTop: spacing.xs },
   providerButton: {
     flex: 1,
@@ -650,7 +742,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   providerButtonActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  providerLabel: { fontSize: 11, fontWeight: '600', letterSpacing: 0.2, color: colors.textMuted },
+  providerLabel: { fontSize: 13.5, fontWeight: '600', letterSpacing: 0.2, color: colors.textMuted },
   providerLabelActive: { color: colors.onAccent },
   keyStatusRow: {
     flexDirection: 'row',
@@ -658,8 +750,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: spacing.sm,
   },
-  keyStatus: { fontSize: 11.5, fontWeight: '700', color: colors.textMuted },
-  keyDelete: { fontSize: 11.5, fontWeight: '800', color: colors.danger },
+  keyStatus: { fontSize: 14, fontWeight: '700', color: colors.textMuted },
+  keyDelete: { fontSize: 14, fontWeight: '800', color: colors.danger },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -670,7 +762,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   switchText: { flex: 1, gap: 2 },
-  switchTitle: { fontSize: 13, fontWeight: '700', color: colors.text },
+  switchTitle: { fontSize: 14.5, fontWeight: '700', color: colors.text },
   policyCard: { gap: spacing.sm },
   policyHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   lockBadge: {
@@ -682,25 +774,25 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: radius.pill,
   },
-  lockText: { fontSize: 10, fontWeight: '800', color: colors.warning },
-  policySummary: { fontSize: 12, lineHeight: 18, fontWeight: '700', color: colors.text },
+  lockText: { fontSize: 13, fontWeight: '800', color: colors.warning },
+  policySummary: { fontSize: 14.5, lineHeight: 18, fontWeight: '700', color: colors.text },
   ruleRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
   ruleText: { flex: 1, gap: 1 },
-  ruleTitle: { fontSize: 12, fontWeight: '700', color: colors.text },
-  ruleDetail: { fontSize: 11, lineHeight: 16, color: colors.textMuted },
+  ruleTitle: { fontSize: 14.5, fontWeight: '700', color: colors.text },
+  ruleDetail: { fontSize: 13.5, lineHeight: 16, color: colors.textMuted },
   dataRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 3 },
-  dataLabel: { fontSize: 12, color: colors.textMuted, fontWeight: '600' },
-  dataValue: { fontSize: 12, color: colors.text, fontWeight: '700' },
+  dataLabel: { fontSize: 14.5, color: colors.textMuted, fontWeight: '600' },
+  dataValue: { fontSize: 14.5, color: colors.text, fontWeight: '700' },
   buttonRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   halfButton: { flex: 1 },
   resetButton: { marginTop: spacing.md },
   resetNote: {
-    fontSize: 11.5,
+    fontSize: 14,
     lineHeight: 18,
     letterSpacing: 0.1,
     color: colors.textMuted,
   },
   appInfo: { alignItems: 'center', gap: 3, marginTop: spacing.xxl, marginBottom: spacing.lg },
-  appName: { fontSize: 13, fontWeight: '600', letterSpacing: 0.2, color: colors.text },
-  appMeta: { fontSize: 10, letterSpacing: 0.2, color: colors.textFaint },
+  appName: { fontSize: 14.5, fontWeight: '600', letterSpacing: 0.2, color: colors.text },
+  appMeta: { fontSize: 13, letterSpacing: 0.2, color: colors.textFaint },
 });

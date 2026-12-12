@@ -45,16 +45,8 @@ export function CopyButton({ text }: { text: string }) {
 }
 
 export function SourceChips({ sources }: { sources: SearchSource[] }) {
-  if (sources.length === 0) {
-    return (
-      <View style={styles.sourceRow}>
-        <Ionicons name="cloud-offline-outline" size={11} color={colors.warning} />
-        <Text style={styles.sourceMutedLabel} numberOfLines={1}>
-          실시간 서치 근거 없음 · 추정 안 함
-        </Text>
-      </View>
-    );
-  }
+  // 출처가 없으면 아무것도 붙이지 않는다 (검색 안 한 답변에 경고 금지).
+  if (sources.length === 0) return null;
 
   return (
     <ScrollView
@@ -136,7 +128,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   copyLabel: {
-    fontSize: 10.5,
+    fontSize: 13,
     fontWeight: '600',
     letterSpacing: 0.2,
     color: colors.textFaint,
@@ -156,7 +148,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   sourceBadgeText: {
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: '600',
     letterSpacing: 0.2,
     color: colors.textMuted,
@@ -172,12 +164,12 @@ const styles = StyleSheet.create({
     maxWidth: 200,
   },
   sourceLabel: {
-    fontSize: 9.5,
+    fontSize: 13,
     letterSpacing: 0.1,
     color: colors.textMuted,
   },
   sourceMutedLabel: {
-    fontSize: 10,
+    fontSize: 13,
     letterSpacing: 0.2,
     color: colors.warning,
   },
@@ -202,7 +194,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceMuted,
   },
   actionLabel: {
-    fontSize: 11,
+    fontSize: 13.5,
     fontWeight: '600',
     letterSpacing: 0.2,
     color: colors.text,

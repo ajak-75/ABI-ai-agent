@@ -14,16 +14,16 @@ import { AppNavProvider, TAB_LABELS, useAppNav } from './src/ui/navigation';
 import type { RootTabParamList } from './src/ui/navigation';
 import { ChatRoomScreen } from './src/ui/screens/ChatRoomScreen';
 import { ComposerScreen } from './src/ui/screens/ComposerScreen';
-import { ConversationListScreen } from './src/ui/screens/ConversationListScreen';
 import { DocumentViewerScreen } from './src/ui/screens/DocumentViewerScreen';
 import { MiniAppRunnerScreen } from './src/ui/screens/MiniAppRunnerScreen';
 import { OnboardingScreen } from './src/ui/screens/OnboardingScreen';
 import { SalesSiteBuilderScreen } from './src/ui/screens/SalesSiteBuilderScreen';
 import { SalesSiteScreen } from './src/ui/screens/SalesSiteScreen';
 import { SettingsScreen } from './src/ui/screens/SettingsScreen';
-import { StaffScreen } from './src/ui/screens/StaffScreen';
+import { HomeScreen } from './src/ui/screens/HomeScreen';
+import { QuoteScreen } from './src/ui/screens/QuoteScreen';
+import { WriteScreen } from './src/ui/screens/WriteScreen';
 import { StudioScreen } from './src/ui/screens/StudioScreen';
-import { TaskScreen } from './src/ui/screens/TaskScreen';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {
   // Splash control is best effort.
@@ -45,11 +45,9 @@ const navigationTheme: Theme = {
 
 /** Line icons only — no filled candy glyphs. */
 const TAB_ICONS: Record<keyof RootTabParamList, keyof typeof Ionicons.glyphMap> = {
-  Staff: 'people-outline',
-  Chat: 'chatbubbles-outline',
-  Studio: 'albums-outline',
-  Tasks: 'checkbox-outline',
-  Settings: 'business-outline',
+  Home: 'home-outline',
+  Vault: 'albums-outline',
+  Shop: 'storefront-outline',
 };
 
 function TabShell() {
@@ -71,15 +69,13 @@ function TabShell() {
         tabBarItemStyle: styles.tabItem,
         tabBarHideOnKeyboard: false,
         tabBarIcon: ({ color }) => (
-          <Ionicons name={TAB_ICONS[route.name]} size={20} color={color} />
+          <Ionicons name={TAB_ICONS[route.name]} size={24} color={color} />
         ),
       })}
     >
-      <Tab.Screen name="Staff" component={StaffScreen} options={{ title: TAB_LABELS.Staff }} />
-      <Tab.Screen name="Chat" component={ConversationListScreen} options={{ title: TAB_LABELS.Chat }} />
-      <Tab.Screen name="Studio" component={StudioScreen} options={{ title: TAB_LABELS.Studio }} />
-      <Tab.Screen name="Tasks" component={TaskScreen} options={{ title: TAB_LABELS.Tasks }} />
-      <Tab.Screen name="Settings" component={SettingsScreen} options={{ title: TAB_LABELS.Settings }} />
+      <Tab.Screen name="Home" component={HomeScreen} options={{ title: TAB_LABELS.Home }} />
+      <Tab.Screen name="Vault" component={StudioScreen} options={{ title: TAB_LABELS.Vault }} />
+      <Tab.Screen name="Shop" component={SettingsScreen} options={{ title: TAB_LABELS.Shop }} />
     </Tab.Navigator>
   );
 }
@@ -95,7 +91,11 @@ function Overlay() {
 
   return (
     <View style={styles.overlay}>
-      {route.name === 'chat' ? <ChatRoomScreen staffId={route.staffId} /> : null}
+      {route.name === 'chat' ? (
+        <ChatRoomScreen staffId={route.staffId} initialText={route.initialText} />
+      ) : null}
+      {route.name === 'write' ? <WriteScreen mode={route.mode} initialText={route.initialText} /> : null}
+      {route.name === 'quote' ? <QuoteScreen initialText={route.initialText} /> : null}
       {route.name === 'composer' ? (
         <ComposerScreen mode={route.mode} kind={route.kind} templateId={route.templateId} />
       ) : null}
@@ -129,7 +129,7 @@ function Shell() {
     return (
       <View style={styles.center}>
         <ActivityIndicator color={colors.accent} />
-        <Text style={styles.loadingText}>AI 직원 사령부 준비 중…</Text>
+        <Text style={styles.loadingText}>영업 본부장 준비 중…</Text>
       </View>
     );
   }
@@ -184,9 +184,9 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
     gap: spacing.sm,
   },
-  loadingText: { fontSize: 12, letterSpacing: 0.2, color: colors.textMuted },
-  errorTitle: { fontSize: 16, fontWeight: '600', color: colors.text },
-  errorBody: { fontSize: 13, lineHeight: 19, color: colors.danger, textAlign: 'center' },
+  loadingText: { fontSize: 14.5, letterSpacing: 0.2, color: colors.textMuted },
+  errorTitle: { fontSize: 17, fontWeight: '600', color: colors.text },
+  errorBody: { fontSize: 14.5, lineHeight: 19, color: colors.danger, textAlign: 'center' },
   tabBar: {
     backgroundColor: colors.surface,
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   tabLabel: {
-    fontSize: 9.5,
+    fontSize: 13,
     fontWeight: '600',
     letterSpacing: 0.2,
   },

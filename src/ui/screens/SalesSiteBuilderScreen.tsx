@@ -27,9 +27,9 @@ import { useAppNav } from '../navigation';
 const TONES: SalesTone[] = ['store', 'teacher', 'b2b', 'pro'];
 
 const NAME_PLACEHOLDER: Record<SalesTone, string> = {
-  store: '예: 모모네 빵집',
-  teacher: '예: 다정 요가 클래스',
-  b2b: '예: 단짠살림 유통',
+  store: '예: 행복빵집',
+  teacher: '예: 행복 요가 클래스',
+  b2b: '예: 행복유통',
   pro: '예: 서정일 세차 컨설팅',
 };
 
@@ -52,17 +52,21 @@ function clean(value: string): string {
 
 export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
   const nav = useAppNav();
-  const { bumpVersion } = useApp();
+  const { bumpVersion, profile, director, updateProfile } = useApp();
 
   const [loading, setLoading] = useState(Boolean(siteId));
-  const [tone, setTone] = useState<SalesTone>('store');
-  const [name, setName] = useState('');
-  const [tagline, setTagline] = useState('');
-  const [strengths, setStrengths] = useState<string[]>(['', '', '']);
-  const [phone, setPhone] = useState('');
-  const [kakao, setKakao] = useState('');
-  const [naver, setNaver] = useState('');
-  const [booking, setBooking] = useState('');
+  const [tone, setTone] = useState<SalesTone>(profile.tone ?? 'store');
+  const [name, setName] = useState(siteId ? '' : profile.companyName ?? '');
+  const [tagline, setTagline] = useState(siteId ? '' : profile.tagline ?? '');
+  const [strengths, setStrengths] = useState<string[]>(
+    siteId
+      ? ['', '', '']
+      : [profile.strengths?.[0] ?? '', profile.strengths?.[1] ?? '', profile.strengths?.[2] ?? '']
+  );
+  const [phone, setPhone] = useState(siteId ? '' : profile.phone ?? '');
+  const [kakao, setKakao] = useState(siteId ? '' : profile.kakao ?? '');
+  const [naver, setNaver] = useState(siteId ? '' : profile.naver ?? '');
+  const [booking, setBooking] = useState(siteId ? '' : profile.booking ?? '');
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -126,6 +130,16 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
         tone,
       };
       const generated = await generateSalesSite(input);
+      await updateProfile({
+        companyName: input.businessName,
+        tagline: input.tagline,
+        strengths: input.strengths,
+        phone: input.phone,
+        kakao: input.kakao,
+        naver: input.naver,
+        booking: input.booking,
+        tone: input.tone,
+      });
       const store = await getStore();
       if (siteId) {
         const updated = await store.updateDocument(siteId, {
@@ -145,8 +159,8 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
         title: generated.title,
         text: generated.text,
         html: generated.html,
-        staffId: null,
-        staffName: null,
+        staffId: director?.id ?? null,
+        staffName: director?.name ?? null,
         meta: generated.meta,
       });
       if (generated.aiNote) await store.recordAudit('sales_site.ai_fallback', generated.aiNote);
@@ -350,14 +364,14 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
-  loadingText: { fontSize: 12, color: colors.textMuted },
+  loadingText: { fontSize: 14.5, color: colors.textMuted },
   content: {
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.lg,
     paddingBottom: spacing.xxl,
   },
   eyebrowLine: {
-    fontSize: 10.5,
+    fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.9,
     color: colors.textMuted,
@@ -372,11 +386,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   toneCardActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  toneLabel: { fontSize: 11.5, fontWeight: '600', letterSpacing: 0.05, color: colors.textMuted },
+  toneLabel: { fontSize: 14, fontWeight: '600', letterSpacing: 0.05, color: colors.textMuted },
   toneLabelActive: { color: colors.onAccent },
   toneHint: {
     marginTop: spacing.sm,
-    fontSize: 11,
+    fontSize: 13.5,
     lineHeight: 16,
     color: colors.textFaint,
   },
@@ -387,7 +401,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   stepLabel: {
-    fontSize: 10.5,
+    fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.5,
     color: colors.textMuted,
@@ -395,7 +409,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   stepHint: {
-    fontSize: 10.5,
+    fontSize: 13,
     lineHeight: 16,
     color: colors.textFaint,
     marginTop: -spacing.xs,
@@ -403,7 +417,7 @@ const styles = StyleSheet.create({
   },
   required: { color: colors.danger, fontWeight: '700' },
   fieldBlock: { gap: 5 },
-  fieldLabel: { fontSize: 10.5, color: colors.textFaint, letterSpacing: 0.1 },
+  fieldLabel: { fontSize: 13, color: colors.textFaint, letterSpacing: 0.1 },
   input: {
     minHeight: 46,
     ...noFocusRing,
@@ -411,13 +425,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceMuted,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    fontSize: 14,
+    fontSize: 15.5,
     color: colors.text,
   },
   strengthRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   strengthNumber: {
     width: 18,
-    fontSize: 9.5,
+    fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.8,
     color: colors.textFaint,
@@ -431,8 +445,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.surfaceMuted,
   },
-  aiNoteText: { flex: 1, fontSize: 11, lineHeight: 17, color: colors.textMuted },
-  error: { marginTop: spacing.md, fontSize: 11.5, lineHeight: 17, color: colors.danger },
+  aiNoteText: { flex: 1, fontSize: 13.5, lineHeight: 17, color: colors.textMuted },
+  error: { marginTop: spacing.md, fontSize: 14, lineHeight: 17, color: colors.danger },
   busyBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -442,7 +456,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.surfaceMuted,
   },
-  busyText: { fontSize: 11.5, fontWeight: '600', color: colors.text },
+  busyText: { fontSize: 14, fontWeight: '600', color: colors.text },
   primary: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -454,10 +468,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
   primaryDisabled: { opacity: 0.3 },
-  primaryText: { fontSize: 14, fontWeight: '700', letterSpacing: 0.1, color: colors.onAccent },
+  primaryText: { fontSize: 15.5, fontWeight: '700', letterSpacing: 0.1, color: colors.onAccent },
   footerNote: {
     marginTop: spacing.md,
-    fontSize: 10.5,
+    fontSize: 13,
     lineHeight: 16,
     color: colors.textFaint,
     textAlign: 'center',

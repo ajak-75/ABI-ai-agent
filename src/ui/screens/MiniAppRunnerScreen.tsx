@@ -123,7 +123,7 @@ export function MiniAppRunnerScreen({ appId }: { appId: string }) {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
-  error: { fontSize: 12.5, lineHeight: 19, color: colors.danger, textAlign: 'center' },
+  error: { fontSize: 15, lineHeight: 19, color: colors.danger, textAlign: 'center' },
   iconButton: { width: 30, height: 32, alignItems: 'center', justifyContent: 'center' },
   hintBar: {
     flexDirection: 'row',
@@ -138,6 +138,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     marginBottom: spacing.xs,
   },
-  hintText: { fontSize: 10, letterSpacing: 0.05, color: colors.textFaint },
+  hintText: { fontSize: 13, letterSpacing: 0.05, color: colors.textFaint },
   pressed: { opacity: 0.6 },
 });
