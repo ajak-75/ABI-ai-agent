@@ -101,14 +101,78 @@ const BASE_CSS = `
     h1 { font-size: 23px; }
     .meta-grid { grid-template-columns: 1fr; }
     .signatures { grid-template-columns: 1fr; }
+    /* 견적·발주·명세 표는 좁은 화면에서 카드형으로: 오른쪽이 잘리지 않는다.
+       품목 칸은 전체 폭 제목, 나머지 칸은 "라벨 · 값" 줄로 쌓인다.
+       No·규격처럼 hide-mobile 칸은 숨긴다. 인쇄(A4)는 아래 print 규칙이
+       원래 표로 되돌린다. */
+    .table-wrap { overflow-x: visible; }
+    table.items, table.items tbody, table.items tr, table.items td { display: block; width: 100%; }
+    table.items thead { display: none; }
+    table.items tbody tr {
+      border: 1px solid ${PASTEL.line};
+      border-radius: 12px;
+      padding: 6px 14px 10px;
+      margin-bottom: 10px;
+      background: #FBFAF7;
+    }
+    table.items tbody td {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 16px;
+      padding: 7px 0;
+      border-bottom: 1px solid ${PASTEL.line};
+      font-size: 13.5px;
+      text-align: right;
+      word-break: keep-all;
+    }
+    table.items tbody td:last-child { border-bottom: 0; }
+    table.items tbody td::before {
+      content: attr(data-label);
+      flex: none;
+      color: ${PASTEL.faint};
+      font-size: 11.5px;
+      letter-spacing: .4px;
+      text-align: left;
+    }
+    table.items tbody td.cell-title {
+      display: block;
+      text-align: left;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.45;
+      padding: 10px 0 8px;
+    }
+    table.items tbody td.cell-title::before { content: none; }
+    table.items tbody td.hide-mobile { display: none; }
+    .totals { justify-content: stretch; }
+    .totals table { min-width: 0; width: 100%; }
   }
   @page { size: A4; margin: 12mm; }
   @media print {
     body { background: #fff; }
     .sheet { max-width: none; box-shadow: none; padding: 0; min-height: 0; }
     section.block { break-inside: avoid; }
-    table.items { break-inside: auto; }
-    thead { display: table-header-group; }
+    /* 인쇄는 화면 폭과 무관하게 A4 표 그대로 (모바일 카드형 해제). */
+    .table-wrap { overflow-x: visible; }
+    table.items { display: table; break-inside: auto; }
+    table.items thead { display: table-header-group; }
+    table.items tbody { display: table-row-group; }
+    table.items tbody tr { display: table-row; border: 0; padding: 0; margin: 0; background: none; }
+    table.items tbody td {
+      display: table-cell;
+      width: auto;
+      padding: 10px;
+      border-bottom: 1px solid ${PASTEL.line};
+      font-size: 12.5px;
+      text-align: left;
+    }
+    table.items tbody td.num { text-align: right; }
+    table.items tbody td::before { content: none; }
+    table.items tbody td.cell-title { display: table-cell; font-size: 12.5px; font-weight: 400; padding: 10px; }
+    table.items tbody td.hide-mobile { display: table-cell; }
+    .totals { justify-content: flex-end; }
+    .totals table { min-width: 290px; width: auto; }
   }
 `;
 
@@ -126,6 +190,10 @@ export interface OfficeMeta {
     rows: string[][];
     numericColumns?: number[];
     caption?: string;
+    /** 모바일 카드형에서 전체 폭 제목으로 보여줄 칸 (예: 품목). */
+    titleColumn?: number;
+    /** 모바일 카드형에서 숨길 칸 (예: No·규격). 인쇄에서는 그대로 보인다. */
+    hideOnMobileColumns?: number[];
   } | null;
   totals?: Array<{ label: string; value: string; grand?: boolean }>;
   notes?: string[];
@@ -160,10 +228,19 @@ export function renderOfficeDocument(input: OfficeMeta): string {
         .map(
           (row) =>
             `<tr>${row
-              .map(
-                (cell, index) =>
-                  `<td${(input.table?.numericColumns ?? []).includes(index) ? ' class="num"' : ''}>${esc(cell)}</td>`
-              )
+              .map((cell, index) => {
+                const classes = [
+                  (input.table?.numericColumns ?? []).includes(index) ? 'num' : '',
+                  input.table?.titleColumn === index ? 'cell-title' : '',
+                  (input.table?.hideOnMobileColumns ?? []).includes(index)
+                    ? 'hide-mobile'
+                    : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ');
+                const label = input.table?.head[index] ?? '';
+                return `<td${classes ? ` class="${classes}"` : ''} data-label="${esc(label)}">${esc(cell)}</td>`;
+              })
               .join('')}</tr>`
         )
         .join('')}</tbody></table></div>`

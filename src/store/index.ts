@@ -1,11 +1,13 @@
 import { Platform } from 'react-native';
 
-import { STARTER_STAFF } from './seed';
+import { DIRECTOR_NAME, DIRECTOR_ROLE, SALES_DIRECTOR } from './seed';
 import type {
   BrainProvider,
   BrainSettings,
   CompanyProfile,
   DataStore,
+  SalesTone,
+  Staff,
   StaffSkill,
   StartMode,
 } from './types';
@@ -18,7 +20,14 @@ import {
 } from './types';
 
 export * from './types';
-export { STARTER_STAFF, STAFF_COLORS, STAFF_EMOJIS } from './seed';
+export {
+  STARTER_STAFF,
+  SALES_DIRECTOR,
+  DIRECTOR_NAME,
+  DIRECTOR_ROLE,
+  STAFF_COLORS,
+  STAFF_EMOJIS,
+} from './seed';
 export { newId, now, formatTimestamp, formatRelativeTime } from './id';
 
 let storePromise: Promise<DataStore> | null = null;
@@ -34,8 +43,10 @@ async function createStore(): Promise<DataStore> {
   }
 
   await store.init();
+  await migrateDirector(store);
   await seedIfNeeded(store);
   await ensureDefaults(store);
+  await importProfileFromSalesSiteInStore(store);
   return store;
 }
 
@@ -56,23 +67,111 @@ const ALL_SKILLS: StaffSkill[] = [
   'web_search',
 ];
 
-/** Hires the four starter employees. Callers decide *when* that is right. */
-async function seedStarterTeam(store: DataStore): Promise<void> {
-  for (const starter of STARTER_STAFF) {
-    await store.createStaff({
-      ...starter,
-      skills: (starter.skills ?? []).filter((skill): skill is StaffSkill =>
-        ALL_SKILLS.includes(skill)
-      ),
-    });
-  }
+/* ------------------------------------------------------------------ *
+ * 영업 본부장 시드 · 마이그레이션
+ *
+ * 신규 설치는 본부장 민수 한 명만 시드한다. 기존 DB에서는 행을 지우지
+ * 않고, 이름이 정확히 옛 기본값인 행 하나만 민수/영업 본부장으로
+ * 갱신한다. 사용자가 바꾼 이름은 건드리지 않는다.
+ * ------------------------------------------------------------------ */
+
+/**
+ * 옛 스타터 기본 이름. 마이그레이션 대조 전용이며 화면에 표시하지 않는다.
+ * 이 문자열이 store에 남아 있는 유일한 이유는 기존 DB의 기본값 행을
+ * 정확히 찾기 위해서다.
+ */
+const LEGACY_DIRECTOR_NAME = '단짠 소싱';
+
+/** 옛 기본 업무 문구. 그대로일 때만 본부장 업무로 넓힌다 (사용자 수정 보존). */
+const LEGACY_DIRECTOR_DUTIES =
+  '도매가·배송비·수수료를 넣어 순수익과 마진율을 계산하고 진행/보류/패스로 판정한다. 최저가 마진, 부피·무게, 반품률, AS 가능성까지 점검한다.';
+
+/** Hires the sales director — the only seed a new install gets. */
+async function seedDirector(store: DataStore): Promise<Staff> {
+  const director = await store.createStaff({
+    ...SALES_DIRECTOR,
+    skills: (SALES_DIRECTOR.skills ?? []).filter((skill): skill is StaffSkill =>
+      ALL_SKILLS.includes(skill)
+    ),
+  });
+  await store.setSetting(SETTING_KEYS.directorStaffId, director.id);
+  await store.setSetting(SETTING_KEYS.directorMigrated, '1');
   await store.setSetting(SETTING_KEYS.seeded, new Date().toISOString());
-  await store.recordAudit('staff.seeded', `스타터 직원 ${STARTER_STAFF.length}명 자동 채용`);
+  await store.recordAudit('staff.seeded', `영업 본부장 ${DIRECTOR_NAME} 출근`);
+  return director;
 }
 
 /**
- * Starter staff are hired after onboarding, not before it: the welcome screen
- * lets a new owner choose an empty desk. Until then the roster stays empty.
+ * Who is the director, without changing any row?
+ * 1) the remembered staff id, 2) a row whose role is 영업 본부장,
+ * 3) the earliest hired active employee (the renamed legacy starter is
+ *    normally the first row, so a user-renamed director is still found).
+ */
+async function resolveDirector(store: DataStore, staff?: Staff[]): Promise<Staff | null> {
+  const roster = staff ?? (await store.listStaff());
+  if (roster.length === 0) return null;
+
+  const rememberedId = await store.getSetting(SETTING_KEYS.directorStaffId);
+  const remembered = rememberedId ? roster.find((member) => member.id === rememberedId) : undefined;
+  if (remembered) return remembered;
+
+  const byHireDate = [...roster].sort((a, b) => a.createdAt - b.createdAt);
+  const byRole = byHireDate.find((member) => member.role === DIRECTOR_ROLE);
+  if (byRole) return byRole;
+
+  return byHireDate.find((member) => member.isActive) ?? byHireDate[0];
+}
+
+async function rememberDirector(store: DataStore, director: Staff | null): Promise<Staff | null> {
+  if (!director) return null;
+  const rememberedId = await store.getSetting(SETTING_KEYS.directorStaffId);
+  if (rememberedId !== director.id) {
+    await store.setSetting(SETTING_KEYS.directorStaffId, director.id);
+  }
+  return director;
+}
+
+/**
+ * One-time legacy rename + director id resolution. Runs on every boot but
+ * only ever touches the single row still carrying the exact legacy default
+ * name, and only before the migrated flag is set — so a name the owner
+ * chose (including renaming back later) is never overwritten. No row is
+ * deleted; every other employee and record is preserved as-is.
+ */
+async function migrateDirector(store: DataStore): Promise<Staff | null> {
+  const roster = await store.listStaff();
+  if (roster.length === 0) return null;
+
+  const migrated = await store.getSetting(SETTING_KEYS.directorMigrated);
+  if (migrated !== '1') {
+    const legacy = [...roster]
+      .sort((a, b) => a.createdAt - b.createdAt)
+      .find((member) => member.name === LEGACY_DIRECTOR_NAME);
+    if (legacy) {
+      const skills = [...legacy.skills];
+      for (const skill of SALES_DIRECTOR.skills ?? []) {
+        if (!skills.includes(skill)) skills.push(skill);
+      }
+      await store.updateStaff(legacy.id, {
+        name: DIRECTOR_NAME,
+        role: DIRECTOR_ROLE,
+        skills,
+        // 업무 문구는 옛 기본값 그대로일 때만 넓힌다. 말투·이모지·색상은 유지.
+        ...(legacy.duties === LEGACY_DIRECTOR_DUTIES ? { duties: SALES_DIRECTOR.duties } : {}),
+      });
+      await store.recordAudit('staff.director_migrated', `${DIRECTOR_NAME} · ${DIRECTOR_ROLE}`);
+    }
+    await store.setSetting(SETTING_KEYS.directorMigrated, '1');
+  }
+
+  return rememberDirector(store, await resolveDirector(store));
+}
+
+/**
+ * The director is hired after onboarding, not before it. Once onboarding is
+ * done the app always has a director: an existing install that chose the
+ * old empty desk (or deleted every employee) gets 민수 seeded on upgrade
+ * instead of an empty home. Existing employees are never touched here.
  */
 async function seedIfNeeded(store: DataStore): Promise<void> {
   const count = await store.countStaff();
@@ -81,10 +180,24 @@ async function seedIfNeeded(store: DataStore): Promise<void> {
   const onboardingDone = await store.getSetting(SETTING_KEYS.onboardingDone);
   if (onboardingDone !== '1') return;
 
-  const seededAt = await store.getSetting(SETTING_KEYS.seeded);
-  if (seededAt) return;
+  await seedDirector(store);
+}
 
-  await seedStarterTeam(store);
+/** The current sales director, or null before onboarding seeds one. */
+export async function loadDirector(): Promise<Staff | null> {
+  const store = await getStore();
+  return rememberDirector(store, await resolveDirector(store));
+}
+
+/**
+ * The sales director, seeding 민수 if the roster is empty. UI calls this
+ * when the home screen needs a director no matter how the install started.
+ */
+export async function ensureDirector(): Promise<Staff> {
+  const store = await getStore();
+  const existing = await migrateDirector(store);
+  if (existing) return existing;
+  return seedDirector(store);
 }
 
 async function ensureDefaults(store: DataStore): Promise<void> {
@@ -125,14 +238,67 @@ export function normalizeBrandTitle(raw: string): string {
   return trimmed.slice(0, 20);
 }
 
-export async function loadProfile(): Promise<CompanyProfile> {
-  const store = await getStore();
-  const [brandTitle, companyName, ownerName, industry, rules] = await Promise.all([
+/* ------------------------------------------------------------------ *
+ * 가게 정보 (CompanyProfile) — settings key-value에 키만 추가
+ * ------------------------------------------------------------------ */
+
+const SALES_TONES: SalesTone[] = ['store', 'teacher', 'b2b', 'pro'];
+
+function isSalesTone(value: string | null | undefined): value is SalesTone {
+  return SALES_TONES.includes(value as SalesTone);
+}
+
+/** Trims, drops blanks and duplicates; keeps the owner's order. */
+export function normalizeStrengths(input: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const strengths: string[] = [];
+  for (const item of input) {
+    const trimmed = typeof item === 'string' ? item.trim() : '';
+    if (!trimmed || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    strengths.push(trimmed);
+    if (strengths.length >= 10) break;
+  }
+  return strengths;
+}
+
+function parseStrengths(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? normalizeStrengths(parsed as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function loadProfileFromStore(store: DataStore): Promise<CompanyProfile> {
+  const [
+    brandTitle,
+    companyName,
+    ownerName,
+    industry,
+    rules,
+    tagline,
+    strengths,
+    phone,
+    kakao,
+    naver,
+    booking,
+    tone,
+  ] = await Promise.all([
     store.getSetting(SETTING_KEYS.brandTitle),
     store.getSetting(SETTING_KEYS.companyName),
     store.getSetting(SETTING_KEYS.ownerName),
     store.getSetting(SETTING_KEYS.industry),
     store.getSetting(SETTING_KEYS.rules),
+    store.getSetting(SETTING_KEYS.tagline),
+    store.getSetting(SETTING_KEYS.strengths),
+    store.getSetting(SETTING_KEYS.phone),
+    store.getSetting(SETTING_KEYS.kakao),
+    store.getSetting(SETTING_KEYS.naver),
+    store.getSetting(SETTING_KEYS.booking),
+    store.getSetting(SETTING_KEYS.tone),
   ]);
 
   return {
@@ -141,11 +307,25 @@ export async function loadProfile(): Promise<CompanyProfile> {
     ownerName: ownerName ?? '',
     industry: industry ?? '',
     rules: rules ?? '',
+    tagline: tagline ?? '',
+    strengths: parseStrengths(strengths),
+    phone: phone ?? '',
+    kakao: kakao ?? '',
+    naver: naver ?? '',
+    booking: booking ?? '',
+    tone: isSalesTone(tone) ? tone : DEFAULT_COMPANY_PROFILE.tone,
   };
 }
 
-export async function saveProfile(patch: Partial<CompanyProfile>): Promise<CompanyProfile> {
+export async function loadProfile(): Promise<CompanyProfile> {
   const store = await getStore();
+  return loadProfileFromStore(store);
+}
+
+async function saveProfileToStore(
+  store: DataStore,
+  patch: Partial<CompanyProfile>
+): Promise<CompanyProfile> {
   if (patch.brandTitle !== undefined) {
     await store.setSetting(SETTING_KEYS.brandTitle, normalizeBrandTitle(patch.brandTitle));
   }
@@ -161,7 +341,105 @@ export async function saveProfile(patch: Partial<CompanyProfile>): Promise<Compa
   if (patch.rules !== undefined) {
     await store.setSetting(SETTING_KEYS.rules, patch.rules.trim());
   }
-  return loadProfile();
+  if (patch.tagline !== undefined) {
+    await store.setSetting(SETTING_KEYS.tagline, patch.tagline.trim());
+  }
+  if (patch.strengths !== undefined) {
+    await store.setSetting(
+      SETTING_KEYS.strengths,
+      JSON.stringify(normalizeStrengths(patch.strengths))
+    );
+  }
+  if (patch.phone !== undefined) {
+    await store.setSetting(SETTING_KEYS.phone, patch.phone.trim());
+  }
+  if (patch.kakao !== undefined) {
+    await store.setSetting(SETTING_KEYS.kakao, patch.kakao.trim());
+  }
+  if (patch.naver !== undefined) {
+    await store.setSetting(SETTING_KEYS.naver, patch.naver.trim());
+  }
+  if (patch.booking !== undefined) {
+    await store.setSetting(SETTING_KEYS.booking, patch.booking.trim());
+  }
+  if (patch.tone !== undefined && isSalesTone(patch.tone)) {
+    await store.setSetting(SETTING_KEYS.tone, patch.tone);
+  }
+  return loadProfileFromStore(store);
+}
+
+export async function saveProfile(patch: Partial<CompanyProfile>): Promise<CompanyProfile> {
+  const store = await getStore();
+  return saveProfileToStore(store, patch);
+}
+
+/**
+ * 영업 사이트 meta → 가게 정보 자동 채우기 (빈 항목만, 1회).
+ *
+ * 가장 최근 영업 사이트의 4칸 입력(상호·소개·강점·연락처·톤)을 가게
+ * 정보의 빈 항목에만 복사한다. 이미 입력한 값은 덮지 않는다. 부팅 시
+ * createStore가 자동으로 한 번 수행하고, UI가 직접 불러도 된다.
+ * 영업 사이트가 아직 없으면 완료로 표시하지 않아, 사이트를 만든 뒤
+ * 다음 부팅/호출에서 채워진다. force를 주면 완료 표시를 무시하고
+ * 다시 빈 항목만 채운다.
+ */
+async function importProfileFromSalesSiteInStore(
+  store: DataStore,
+  force = false
+): Promise<CompanyProfile> {
+  if (!force) {
+    const imported = await store.getSetting(SETTING_KEYS.profileSalesMetaImported);
+    if (imported === '1') return loadProfileFromStore(store);
+  }
+
+  const sites = await store.listDocuments('sales_page');
+  if (sites.length === 0) return loadProfileFromStore(store);
+
+  const latest = [...sites].sort(
+    (a, b) => b.createdAt - a.createdAt || b.updatedAt - a.updatedAt
+  )[0];
+  const meta = latest.meta;
+  const profile = await loadProfileFromStore(store);
+  const patch: Partial<CompanyProfile> = {};
+
+  const fillText = (
+    key: 'companyName' | 'tagline' | 'phone' | 'kakao' | 'naver' | 'booking',
+    value: string | undefined
+  ) => {
+    if (!profile[key].trim() && value?.trim()) patch[key] = value.trim();
+  };
+  fillText('companyName', meta.businessName);
+  fillText('tagline', meta.tagline);
+  fillText('phone', meta.phone);
+  fillText('kakao', meta.kakao);
+  fillText('naver', meta.naver);
+  fillText('booking', meta.booking);
+
+  if (profile.strengths.length === 0 && meta.strengths) {
+    const strengths = normalizeStrengths(meta.strengths);
+    if (strengths.length > 0) patch.strengths = strengths;
+  }
+
+  // 톤은 기본값('store')과 사용자가 고른 값을 구분할 수 없어,
+  // 저장된 톤 키가 아예 없을 때만 사이트 톤을 가져온다.
+  const storedTone = await store.getSetting(SETTING_KEYS.tone);
+  if (storedTone === null && isSalesTone(meta.tone)) {
+    patch.tone = meta.tone;
+  }
+
+  if (Object.keys(patch).length > 0) {
+    await saveProfileToStore(store, patch);
+    await store.recordAudit('profile.sales_meta_imported', latest.id);
+  }
+  await store.setSetting(SETTING_KEYS.profileSalesMetaImported, '1');
+  return loadProfileFromStore(store);
+}
+
+export async function importProfileFromSalesSite(options?: {
+  force?: boolean;
+}): Promise<CompanyProfile> {
+  const store = await getStore();
+  return importProfileFromSalesSiteInStore(store, options?.force ?? false);
 }
 
 export async function loadBrain(): Promise<BrainSettings> {
@@ -192,47 +470,32 @@ export async function hasFinishedOnboarding(): Promise<boolean> {
 }
 
 /**
- * The welcome screen's "사령부 시작하기": saves the CEO title, sets the team
- * (empty desk or the four starter employees) and closes onboarding.
+ * The welcome screen's start: saves the title, makes sure the sales
+ * director is on duty (seeding 민수 on a fresh install, keeping every
+ * existing employee row otherwise) and closes onboarding.
+ * `mode` is accepted for call-site compatibility and ignored — there is
+ * no team choice any more. Shop name is saved separately via
+ * saveProfile({ companyName }).
  */
 export async function completeOnboarding(rawTitle: string, mode: StartMode): Promise<void> {
+  void mode;
   const store = await getStore();
   const brand = normalizeBrandTitle(rawTitle);
   await store.setSetting(SETTING_KEYS.brandTitle, brand);
 
-  if (mode === 'starter') {
-    if ((await store.countStaff()) === 0) {
-      await seedStarterTeam(store);
-    } else {
-      await store.setSetting(SETTING_KEYS.seeded, new Date().toISOString());
-    }
-  } else {
-    // Empty desk: clear untouched auto-hired starter rows only. An employee the
-    // owner already talked to is their work, not ours to delete.
-    const staff = await store.listStaff();
-    const threads = await store.listThreads();
-    const starterNames = new Set(STARTER_STAFF.map((starter) => starter.name));
-    for (const member of staff) {
-      if (!starterNames.has(member.name)) continue;
-      const thread = threads.find((item) => item.staffId === member.id);
-      const messages = thread ? await store.listMessages(thread.id) : [];
-      if (messages.length === 0) {
-        await store.deleteStaff(member.id);
-      }
-    }
-    await store.setSetting(SETTING_KEYS.seeded, 'empty');
-  }
+  const director = (await migrateDirector(store)) ?? (await seedDirector(store));
 
   await store.setSetting(SETTING_KEYS.onboardingDone, '1');
   await store.recordAudit(
     'onboarding.completed',
-    `${brand} · ${mode === 'starter' ? `추천 팀 ${STARTER_STAFF.length}명` : '빈 팀 0명'}`
+    `${brand} · 영업 본부장 ${director.name} 시작`
   );
 }
 
 /**
- * "초기 화면(신규 회원)으로 리셋": wipes every row, clears the onboarding flag
- * and returns to the welcome screen so the first-run flow can be walked again.
+ * "초기 화면(신규 회원)으로 리셋": wipes every row (가게 정보·본부장 id 등
+ * settings 키도 함께), clears the onboarding flag and returns to the
+ * welcome screen so the first-run flow can be walked again.
  */
 export async function resetToOnboarding(): Promise<void> {
   const store = await getStore();
@@ -242,11 +505,11 @@ export async function resetToOnboarding(): Promise<void> {
   await store.recordAudit('onboarding.reset', '초기 화면(신규 회원)으로 리셋');
 }
 
-/** Full reset: wipes every row, then re-seeds the four starter employees. */
+/** Full reset: wipes every row, then re-seeds the sales director only. */
 export async function factoryReset(): Promise<void> {
   const store = await getStore();
   await store.resetAll();
   await ensureDefaults(store);
-  await seedStarterTeam(store);
+  await seedDirector(store);
   await store.setSetting(SETTING_KEYS.onboardingDone, '1');
 }

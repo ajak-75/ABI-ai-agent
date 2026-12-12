@@ -17,6 +17,10 @@ import type { SalesCopy, SalesSiteInput } from './salesTemplate';
  *
  * Nothing the owner did not type is invented: no awards, history, prices or
  * numbers may appear in the copy.
+ *
+ * Privacy (설계 3번): 연락처(전화·카톡·네이버·예약)는 무료 AI 게이트웨이로
+ * 보내지 않는다. AI에는 가게 이름·소개·강점·업종 톤만 보내고, 연락처는
+ * 기기 안에서 템플릿(renderSalesSite)에만 끼워 넣는다.
  */
 
 export interface GeneratedSalesSite {
@@ -35,7 +39,7 @@ const AI_SYSTEM = [
   '아래 JSON 형식 하나로만 답한다. 설명·코드블록·머리말 없이 JSON만 출력한다.',
   '{"headline":"...","tagline":"...","intro":"...","strengths":[{"title":"...","body":"..."}],"closing":"..."}',
   '규칙:',
-  '1. 입력에 없는 실적·수치·수상·연혁·가격·영업시간·주소를 절대 만들지 않는다.',
+  '1. 입력에 없는 실적·수치·수상·연혁·가격·영업시간·주소·연락처·전화번호·링크를 절대 만들지 않는다.',
   '2. headline은 상호를 그대로 두거나 24자 이내로 다듬는다.',
   '3. tagline은 고객이 바로 이해하는 한 문장, 45자 이내.',
   '4. intro는 두 문장 이내 120자 이내. 입력한 강점을 자연스럽게 엮는다.',
@@ -47,9 +51,17 @@ const AI_SYSTEM = [
 const AI_SHAPE =
   '{"headline":"상호 또는 다듬은 이름","tagline":"한 문장 소개","intro":"두 문장 이내 소개","strengths":[{"title":"입력한 강점","body":"한 문장 설명"}],"closing":"마무리 한 문장"}';
 
+/** AI가 지어낸 전화번호·링크가 문구에 섞여도 페이지에 나가지 않게 걷어낸다. */
+function scrubContacts(value: string): string {
+  return value
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/\b0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}\b/g, ' ')
+    .replace(/\b(?:www\.)?[a-z0-9-]+\.(?:com|net|kr|io|me|co\.kr)(?:\/\S*)?/gi, ' ');
+}
+
 function oneLine(raw: unknown, limit: number): string {
   if (typeof raw !== 'string') return '';
-  const cleaned = cleanModelMarkdown(raw)
+  const cleaned = scrubContacts(cleanModelMarkdown(raw))
     .replace(/^["'“”‘’\s]+|["'“”‘’\s]+$/g, '')
     .replace(/\s+/g, ' ')
     .trim();
@@ -150,9 +162,8 @@ export async function generateSalesSite(rawInput: SalesSiteInput): Promise<Gener
             `핵심 강점: ${
               input.strengths.length > 0 ? input.strengths.join(' / ') : '(없음)'
             }`,
-            `연락처: 전화 ${input.phone || '(없음)'} · 카카오톡 ${
-              input.kakao || '(없음)'
-            } · 예약 ${input.booking || '(없음)'}`,
+            // 연락처(전화·카톡·네이버·예약)는 일부러 넣지 않는다.
+            // 문구 작성에 필요 없고, 무료 게이트웨이로 개인정보를 보내지 않는다.
             `출력 형식: ${AI_SHAPE}`,
           ].join('\n'),
           { maxTokens: 700, temperature: 0.5, json: true }

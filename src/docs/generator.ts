@@ -1,6 +1,12 @@
 import { askAutoFree, cleanModelMarkdown } from '../brain/llm';
 import { loadBrain } from '../store';
-import type { CompanyProfile, DocumentKind, DocumentMeta } from '../store/types';
+import type {
+  CompanyProfile,
+  CsReplySituation,
+  DocumentKind,
+  DocumentMeta,
+  SnsPostKind,
+} from '../store/types';
 import { DOCUMENT_KIND_LABELS } from '../store/types';
 import {
   renderCardNews,
@@ -28,6 +34,8 @@ export interface GenerateDocumentInput {
   amount?: number | null;
   quantity?: number | null;
   taxIncluded?: boolean;
+  /** 견적·발주·명세 표의 규격 칸. 없으면 '기본 사양'. */
+  spec?: string;
   contractType?: 'nda' | 'service';
   audience?: string;
   notes?: string;
@@ -62,6 +70,8 @@ const VENDOR_PREFIX: Record<DocumentKind, string> = {
   // The 1-page sales site is built by src/docs/salesSite.ts, not here; the
   // prefix keeps this map total.
   sales_page: 'SS',
+  sns_post: 'SN',
+  cs_reply: 'CS',
 };
 
 const MONEY_PATTERN = /([0-9][0-9,]{2,})\s*원/g;
@@ -107,6 +117,314 @@ export function extractAmount(text: string): number | null {
     }
   }
   return found;
+}
+
+/* ------------------------------------------------------------------ *
+ * 견적 지시문 파서 + 구조화 견적 (발견 10).
+ *
+ * "견적서, 주제 "실리콘 찜기", 판매가 12900원, 수량 10개로 만들어 봐" 같은
+ * 문장에서 품목명·수량·단가·거래처·부가세 포함 여부를 뽑는다. 지시문 전체가
+ * 품목명이 되던 문제를 막고, 구조화 폼(UI)이 칸을 채우는 데도 쓴다.
+ * 숫자는 여기서 확정하고 AI는 문구만 맡는다.
+ * ------------------------------------------------------------------ */
+
+export interface QuoteTotals {
+  quantity: number;
+  unitPrice: number | null;
+  /** 수량 × 단가 (부가세 분리 전). */
+  subtotal: number | null;
+  supplyAmount: number | null;
+  vatAmount: number | null;
+  /** 최종 합계. 부가세 포함이면 subtotal과 같다. */
+  totalAmount: number | null;
+  taxIncluded: boolean;
+}
+
+/** 견적 합계 계산 — 폼의 즉시 미리보기와 문서 생성이 같은 식을 쓴다. */
+export function quoteTotals(
+  quantity: number | null | undefined,
+  unitPrice: number | null | undefined,
+  taxIncluded: boolean
+): QuoteTotals {
+  const qty = Math.max(1, Math.round(quantity ?? 1));
+  const unit = unitPrice && unitPrice > 0 ? Math.round(unitPrice) : null;
+  if (unit === null) {
+    return {
+      quantity: qty,
+      unitPrice: null,
+      subtotal: null,
+      supplyAmount: null,
+      vatAmount: null,
+      totalAmount: null,
+      taxIncluded,
+    };
+  }
+  const subtotal = unit * qty;
+  if (taxIncluded) {
+    const supplyAmount = Math.round(subtotal / 1.1);
+    return {
+      quantity: qty,
+      unitPrice: unit,
+      subtotal,
+      supplyAmount,
+      vatAmount: subtotal - supplyAmount,
+      totalAmount: subtotal,
+      taxIncluded,
+    };
+  }
+  const vatAmount = Math.round(subtotal * 0.1);
+  return {
+    quantity: qty,
+    unitPrice: unit,
+    subtotal,
+    supplyAmount: subtotal,
+    vatAmount,
+    totalAmount: subtotal + vatAmount,
+    taxIncluded,
+  };
+}
+
+export interface ParsedQuoteInstruction {
+  /** 뽑아낸 품목명. 못 뽑으면 빈 문자열 (호출 쪽에서 칸을 비워 확인받는다). */
+  itemName: string;
+  quantity: number | null;
+  unitPrice: number | null;
+  client: string | null;
+  /** 문장에 부가세 포함/별도가 없으면 null. */
+  taxIncluded: boolean | null;
+  /** 수량·단가가 다 있을 때의 합계 (부가세 미언급이면 포함으로 계산). */
+  totals: QuoteTotals;
+}
+
+const KOREAN_NUMBERS: Record<string, number> = {
+  한: 1,
+  두: 2,
+  세: 3,
+  네: 4,
+  다섯: 5,
+  여섯: 6,
+  일곱: 7,
+  여덟: 8,
+  아홉: 9,
+  열: 10,
+};
+
+function parseWonAmount(raw: string): number | null {
+  const cleaned = raw.replace(/[,\s]/g, '');
+  // 12900 / 1만2900 / 1만5천 / 1.5만 / 5천
+  const man = cleaned.match(/^(\d+(?:\.\d+)?)만(?:(\d+)천)?(\d+)?$/);
+  if (man) {
+    const value =
+      Math.round(Number(man[1]) * 10000) +
+      Number(man[2] ?? 0) * 1000 +
+      Number(man[3] ?? 0);
+    return value > 0 ? value : null;
+  }
+  const cheon = cleaned.match(/^(\d+(?:\.\d+)?)천(\d+)?$/);
+  if (cheon) {
+    const value = Math.round(Number(cheon[1]) * 1000) + Number(cheon[2] ?? 0);
+    return value > 0 ? value : null;
+  }
+  const value = Number(cleaned);
+  return Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+}
+
+function extractUnitPrice(text: string): number | null {
+  const labeled = text.match(
+    /(?:판매가|단가|가격|개당|1\s*개당|ea당|금액)\s*[:：]?\s*([0-9][0-9,]*(?:\.[0-9]+)?\s*(?:만\s*(?:[0-9]+\s*천)?\s*[0-9,]*|천\s*[0-9,]*)|[0-9][0-9,]*)\s*원?/i
+  );
+  if (labeled?.[1]) {
+    const value = parseWonAmount(labeled[1]);
+    if (value !== null) return value;
+  }
+  const manWon = text.match(
+    /([0-9]+(?:\.[0-9]+)?\s*(?:만\s*(?:[0-9]+\s*천)?\s*[0-9,]*|천\s*[0-9,]*))\s*원/
+  );
+  if (manWon?.[1]) {
+    const value = parseWonAmount(manWon[1]);
+    if (value !== null) return value;
+  }
+  return extractAmount(text);
+}
+
+function extractQuantity(text: string): number | null {
+  const labeled = text.match(
+    /수량\s*[:：]?\s*([0-9][0-9,]*)\s*(?:개|세트|박스|장|병|팩|묶음|ea)?/i
+  );
+  if (labeled?.[1]) {
+    const value = Number(labeled[1].replace(/,/g, ''));
+    if (value > 0) return Math.round(value);
+  }
+  const counted = text.match(/([0-9][0-9,]*)\s*(?:개|세트|박스|장|병|팩|묶음|ea)(?![0-9])/i);
+  if (counted?.[1]) {
+    const value = Number(counted[1].replace(/,/g, ''));
+    if (value > 0) return Math.round(value);
+  }
+  const korean = text.match(
+    /(다섯|여섯|일곱|여덟|아홉|한|두|세|네|열)\s*(?:개|세트|박스|장|병|팩|묶음)/
+  );
+  if (korean?.[1]) return KOREAN_NUMBERS[korean[1]] ?? null;
+  return null;
+}
+
+function extractTaxIncluded(text: string): boolean | null {
+  if (/(?:부가세|vat|세금)\s*(?:미포함|별도)/i.test(text) || /세\s*별도/.test(text)) {
+    return false;
+  }
+  if (/(?:부가세|vat|세금)\s*포함/i.test(text) || /세\s*포함/.test(text)) return true;
+  return null;
+}
+
+function cleanQuoteSegment(raw: string): string {
+  return raw
+    .replace(/^["'“”‘’「『\s]+|["'“”‘’」』\s]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 40);
+}
+
+function extractClient(text: string): string | null {
+  const labeled = text.match(
+    /(?:거래처|수요자|납품처|받는\s*분|고객사|고객)\s*[:：]?\s*([^,，\n]+)/
+  );
+  if (labeled?.[1]) {
+    const value = cleanQuoteSegment(
+      labeled[1].replace(/(?:으로|로|에게|께|앞으로|귀중).*$/, '')
+    );
+    if (value && !/^(견적|품목|수량|판매가|단가)/.test(value)) return value;
+  }
+  const dear = text.match(/([^\s,，]{2,20}(?:\s[^\s,，]{1,20})?)\s*귀중/);
+  if (dear?.[1]) {
+    const value = cleanQuoteSegment(dear[1].replace(/^.*?(?:견적서|견적)\s*/, ''));
+    if (value) return value;
+  }
+  return null;
+}
+
+function extractItemName(text: string, client: string | null): string {
+  // 1) 따옴표 안이 가장 확실하다: 주제 "실리콘 찜기"
+  const quoted = text.match(/["“「『]([^"”」』]{1,40})["”」』]/) ??
+    text.match(/'([^']{1,40})'/);
+  if (quoted?.[1]) {
+    const value = cleanQuoteSegment(quoted[1]);
+    if (value) return value;
+  }
+  // 2) 품목/주제/상품명 라벨
+  const labeled = text.match(
+    /(?:품목명|품목|상품명|제품명|주제)\s*(?:은|는|이|가)?\s*[:：]?\s*([^,，\n]+)/
+  );
+  if (labeled?.[1]) {
+    const value = cleanQuoteSegment(
+      labeled[1]
+        .replace(/(?:판매가|단가|가격|수량|거래처|부가세).*$/, '')
+        .replace(/(?:으로|로)\s*(?:견적.*)?$/, '')
+    );
+    if (value && value !== '견적서' && value !== '견적') return value;
+  }
+  // 3) 지시문에서 견적 단어·금액·수량·요청 표현을 걷어낸 나머지
+  const withoutClient = client
+    ? text.replace(`${client} 귀중`, ' ').replace(client, ' ')
+    : text;
+  const cleaned = withoutClient
+    .replace(/\S+\s*귀중/g, ' ')
+    .replace(/(?:거래처|수요자|납품처|받는\s*분|고객사|고객)\s*[:：]?\s*[^,，\n]+/g, ' ')
+    .replace(/(?:판매가|단가|가격|개당|금액)\s*[:：]?\s*[0-9][0-9,.]*\s*(?:만\s*(?:[0-9]+\s*천)?\s*[0-9,]*|천\s*[0-9,]*)?\s*원?(?:씩|짜리)?/gi, ' ')
+    .replace(/[0-9][0-9,.]*\s*(?:만\s*(?:[0-9]+\s*천)?\s*[0-9,]*|천\s*[0-9,]*)\s*원/g, ' ')
+    .replace(/[0-9][0-9,]*\s*원(?:씩|짜리)?/g, ' ')
+    .replace(/수량\s*[:：]?\s*[0-9][0-9,]*\s*(?:개|세트|박스|장|병|팩|묶음|ea)?/gi, ' ')
+    .replace(/[0-9][0-9,]*\s*(?:개|세트|박스|장|병|팩|묶음|ea)/gi, ' ')
+    .replace(/(?:다섯|여섯|일곱|여덟|아홉|한|두|세|네|열)\s*(?:개|세트|박스|장|병|팩|묶음)/g, ' ')
+    .replace(/(?:부가세|vat|세금)\s*(?:포함|미포함|별도)/gi, ' ')
+    .replace(/견적서|견적\s*서|견적/g, ' ')
+    .replace(
+      /(?:하나|한\s*장|한\s*개|좀)?\s*(?:만들어\s*봐|만들어\s*줘|만들어|작성해\s*줘|작성해|써\s*줘|써줘|뽑아\s*줘|뽑아줘|생성해\s*줘|생성해|준비해\s*줘|내\s*줘|내줘|부탁해|부탁드려요|해\s*줘|해줘)/g,
+      ' '
+    )
+    .replace(/[,，:：·/|]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/(?:으로|로|를|을|은|는|이|가|좀)\s*$/g, '')
+    .trim();
+  if (cleaned.length < 2) return '';
+  return cleanQuoteSegment(cleaned);
+}
+
+/**
+ * 문장 지시문 → 견적 칸 값. 예:
+ * '견적서, 주제 "실리콘 찜기", 판매가 12900원, 수량 10개로 만들어 봐'
+ * → { itemName: '실리콘 찜기', quantity: 10, unitPrice: 12900, totals.totalAmount: 129000 }
+ */
+export function parseQuoteInstruction(text: string): ParsedQuoteInstruction {
+  const quantity = extractQuantity(text);
+  const unitPrice = extractUnitPrice(text);
+  const taxIncluded = extractTaxIncluded(text);
+  const client = extractClient(text);
+  return {
+    itemName: extractItemName(text, client),
+    quantity,
+    unitPrice,
+    client,
+    taxIncluded,
+    totals: quoteTotals(quantity, unitPrice, taxIncluded ?? true),
+  };
+}
+
+export interface QuoteInput {
+  itemName: string;
+  quantity?: number | null;
+  unitPrice?: number | null;
+  client?: string | null;
+  /** 기본값 true (기존 작성기 기본값과 같음). 합계 = 수량 × 단가. */
+  taxIncluded?: boolean;
+  spec?: string;
+  notes?: string;
+  staffId?: string | null;
+  staffName?: string | null;
+}
+
+/**
+ * 구조화 입력으로 견적서를 만든다 (UI 폼용). 제목은 "품목명 견적서"로 고정.
+ * 숫자는 로컬 계산, 문구만 기존 generateDocument 경로(AI 가능)를 탄다.
+ */
+export async function generateQuote(
+  input: QuoteInput,
+  profile: CompanyProfile
+): Promise<GeneratedDocument> {
+  const itemName =
+    input.itemName.replace(/\s+/g, ' ').trim().replace(/\s*견적서$/, '') || '품목';
+  return generateDocument(
+    {
+      kind: 'quote',
+      topic: itemName,
+      client: input.client?.trim() || undefined,
+      amount: input.unitPrice ?? null,
+      quantity: input.quantity ?? 1,
+      taxIncluded: input.taxIncluded ?? true,
+      spec: input.spec,
+      notes: input.notes,
+      staffId: input.staffId,
+      staffName: input.staffName,
+    },
+    profile
+  );
+}
+
+/** 문장 지시문 한 줄로 견적서까지 (대화에서 시킬 때). */
+export async function generateQuoteFromInstruction(
+  text: string,
+  profile: CompanyProfile
+): Promise<{ parsed: ParsedQuoteInstruction; document: GeneratedDocument }> {
+  const parsed = parseQuoteInstruction(text);
+  const document = await generateQuote(
+    {
+      itemName: parsed.itemName || '품목',
+      quantity: parsed.quantity,
+      unitPrice: parsed.unitPrice,
+      client: parsed.client,
+      taxIncluded: parsed.taxIncluded ?? true,
+    },
+    profile
+  );
+  return { parsed, document };
 }
 
 interface Money {
@@ -775,9 +1093,15 @@ async function aiDraft(
 function officeTable(
   input: GenerateDocumentInput,
   money: Money
-): { head: string[]; rows: string[][]; numericColumns: number[] } {
+): {
+  head: string[];
+  rows: string[][];
+  numericColumns: number[];
+  titleColumn: number;
+  hideOnMobileColumns: number[];
+} {
   const name = input.topic.trim();
-  const spec = input.client?.trim() ? '맞춤 사양' : '기본 사양';
+  const spec = input.spec?.trim() || '기본 사양';
   return {
     head: ['No', '품목', '규격', '수량', '단가', '공급가액', '세액'],
     rows: [
@@ -792,6 +1116,9 @@ function officeTable(
       ],
     ],
     numericColumns: [3, 4, 5, 6],
+    // 모바일 미리보기: 품목은 전체 폭 제목, No·규격은 숨긴다 (인쇄는 표 유지).
+    titleColumn: 1,
+    hideOnMobileColumns: [0, 2],
   };
 }
 
@@ -997,6 +1324,24 @@ export async function generateDocument(
   input: GenerateDocumentInput,
   profile: CompanyProfile
 ): Promise<GeneratedDocument> {
+  // 견적 주제 칸에 지시문 전체가 들어오면(대화 경로 등) 품목·수량·단가를
+  // 뽑아 칸 값으로 바꾼다. 이미 구조화 입력이면 건드리지 않는다.
+  if (
+    input.kind === 'quote' &&
+    /(?:견적|판매가|단가|수량|주제\s*[:：]|품목)/.test(input.topic)
+  ) {
+    const parsed = parseQuoteInstruction(input.topic);
+    if (parsed.itemName) {
+      input = {
+        ...input,
+        topic: parsed.itemName,
+        amount: input.amount ?? parsed.unitPrice,
+        quantity: input.quantity ?? parsed.quantity,
+        client: input.client ?? parsed.client ?? undefined,
+        taxIncluded: input.taxIncluded ?? parsed.taxIncluded ?? true,
+      };
+    }
+  }
   const cleanTopic = input.topic.trim() || DOCUMENT_KIND_LABELS[input.kind];
   const normalized: GenerateDocumentInput = { ...input, topic: cleanTopic };
   const money = moneyOf({
@@ -1064,5 +1409,193 @@ export async function generateDocument(
     generatedBy,
     model,
     aiNote,
+  };
+}
+
+/* ------------------------------------------------------------------ *
+ * SNS 글 · 고객 답장 (로컬 생성).
+ *
+ * 보관함 documents에 kind 'sns_post' / 'cs_reply'로 그대로 저장할 수 있는
+ * GeneratedDocument를 돌려준다 (meta에 snsKind/csSituation/inquiry 포함).
+ *
+ * 로컬 템플릿이라 연락처를 AI 게이트웨이로 보내지 않고, 모르는 가격·날짜는
+ * 지어내지 않고 [확인 후 안내] 자리표시로 남긴다.
+ * ------------------------------------------------------------------ */
+
+export type SalesTextKind = 'sns_post' | 'cs_reply';
+
+/** generateSnsPost/generateCsReply 결과 — GeneratedDocument와 같은 모양. */
+export type GeneratedSalesText = GeneratedDocument;
+
+/** store/types의 SnsPostKind와 같은 값 ('new_product' | 'event' | 'daily' | 'review'). */
+export type SnsPostCategory = SnsPostKind;
+
+export interface SnsPostInput {
+  /** 무엇을 알릴까요? 한 칸 입력. */
+  topic: string;
+  category?: SnsPostCategory;
+  businessName?: string;
+  tagline?: string;
+  strengths?: string[];
+  /** 글 끝에 붙일 연락처 한 줄 (기기 안에서만 붙인다). */
+  contact?: string;
+}
+
+/** store/types의 CsReplySituation + 자동 분류용 'other'. */
+export type CsReplyCategory = CsReplySituation | 'other';
+
+export interface CsReplyInput {
+  /** 고객 문의 원문. */
+  inquiry: string;
+  category?: CsReplyCategory;
+  businessName?: string;
+  /** 사장이 아는 사실(가격·날짜 등). 없으면 자리표시로 남긴다. */
+  knownInfo?: string;
+  contact?: string;
+}
+
+function salesTextHtml(
+  brand: string,
+  docLabel: string,
+  title: string,
+  paragraphs: string[]
+): string {
+  return renderOfficeDocument({
+    brand,
+    docLabel,
+    docNo: today(),
+    dateText: koreanDate(),
+    title,
+    meta: [['작성일', today()]],
+    blocks: [{ title: docLabel, paragraphs }],
+    footer: `${brand} · ABI 영업 본부장 · ${today()}`,
+  });
+}
+
+function hashtagOf(value: string): string {
+  const cleaned = value.replace(/[^0-9a-zA-Z가-힣]/g, '');
+  return cleaned.length >= 2 ? `#${cleaned.slice(0, 20)}` : '';
+}
+
+const SNS_OPENERS: Record<SnsPostCategory, (topic: string) => string> = {
+  new_product: (topic) => `새로 준비했어요. ${topic}`,
+  event: (topic) => `놓치면 아쉬운 소식이에요. ${topic}`,
+  daily: (topic) => `오늘의 가게 이야기예요. ${topic}`,
+  review: (topic) => `찾아주신 분들의 이야기로 전합니다. ${topic}`,
+};
+
+export function generateSnsPost(
+  input: SnsPostInput,
+  profile?: CompanyProfile
+): GeneratedSalesText {
+  const topic = input.topic.replace(/\s+/g, ' ').trim() || '오늘의 소식';
+  const businessName =
+    input.businessName?.trim() || profile?.companyName.trim() || profile?.brandTitle || '';
+  const category = input.category ?? 'daily';
+  const strengths = (input.strengths ?? []).map((item) => item.trim()).filter(Boolean).slice(0, 3);
+
+  const lines: string[] = [SNS_OPENERS[category](topic), ''];
+  if (input.tagline?.trim()) lines.push(input.tagline.trim(), '');
+  for (const strength of strengths) lines.push(`· ${strength}`);
+  if (strengths.length > 0) lines.push('');
+  lines.push(
+    businessName
+      ? `${businessName}에서 정성껏 준비하고 있어요. 궁금한 점은 편하게 문의해 주세요.`
+      : '궁금한 점은 편하게 문의해 주세요.'
+  );
+  if (input.contact?.trim()) lines.push('', `문의: ${input.contact.trim()}`);
+
+  const tags = [hashtagOf(businessName), hashtagOf(topic), '#동네가게', '#소상공인']
+    .filter((tag, index, all) => tag && all.indexOf(tag) === index)
+    .slice(0, 5);
+  lines.push('', tags.join(' '));
+
+  const text = lines.join('\n');
+  const title = topic.length > 30 ? `${topic.slice(0, 30)}…` : topic;
+  return {
+    kind: 'sns_post',
+    title,
+    text,
+    html: salesTextHtml(businessName || 'ABI', 'SNS 글', title, text.split('\n').filter(Boolean)),
+    meta: {
+      topic,
+      businessName: businessName || undefined,
+      tagline: input.tagline?.trim() || undefined,
+      strengths: strengths.length > 0 ? strengths : undefined,
+      snsKind: category,
+      generatedBy: 'local',
+    },
+    generatedBy: 'local',
+    model: null,
+    aiNote: null,
+  };
+}
+
+const CS_BODIES: Record<CsReplyCategory, string[]> = {
+  delivery: [
+    '배송 일정은 주문 내역을 확인한 뒤 정확히 안내드리겠습니다.',
+    '확인되는 대로 [확인 후 안내]에 맞춰 다시 연락드리겠습니다.',
+  ],
+  exchange_refund: [
+    '교환·환불 가능 여부와 절차를 확인해 안내드리겠습니다.',
+    '상품 상태와 주문 정보를 확인한 뒤 [확인 후 안내]로 다시 연락드리겠습니다.',
+  ],
+  price: ['문의하신 가격은 [확인 후 안내]입니다.', '정확한 금액을 확인해 바로 알려드리겠습니다.'],
+  booking: [
+    '예약 가능 여부를 확인해 안내드리겠습니다.',
+    '가능한 시간은 [확인 후 안내]이며, 확인되는 대로 다시 연락드리겠습니다.',
+  ],
+  other: ['문의하신 내용을 확인해 안내드리겠습니다.', '확인 후 [확인 후 안내]로 다시 연락드리겠습니다.'],
+};
+
+export function detectCsCategory(inquiry: string): CsReplyCategory {
+  if (/배송|택배|도착|언제\s*(?:와|오|받)/.test(inquiry)) return 'delivery';
+  if (/교환|환불|반품|취소/.test(inquiry)) return 'exchange_refund';
+  if (/가격|얼마|비용|견적/.test(inquiry)) return 'price';
+  if (/예약|자리|시간\s*(?:되|가능)/.test(inquiry)) return 'booking';
+  return 'other';
+}
+
+export function generateCsReply(
+  input: CsReplyInput,
+  profile?: CompanyProfile
+): GeneratedSalesText {
+  const inquiry = input.inquiry.replace(/\s+/g, ' ').trim();
+  const businessName =
+    input.businessName?.trim() || profile?.companyName.trim() || profile?.brandTitle || '';
+  const category = input.category ?? detectCsCategory(inquiry);
+
+  const lines: string[] = [
+    businessName
+      ? `안녕하세요, ${businessName}입니다. 문의해 주셔서 감사합니다.`
+      : '안녕하세요. 문의해 주셔서 감사합니다.',
+    '',
+  ];
+  if (input.knownInfo?.trim()) {
+    lines.push(input.knownInfo.trim(), '');
+  } else {
+    lines.push(...CS_BODIES[category], '');
+  }
+  lines.push('불편을 드리지 않도록 꼼꼼히 챙기겠습니다. 감사합니다.');
+  if (input.contact?.trim()) lines.push('', `문의: ${input.contact.trim()}`);
+
+  const text = lines.join('\n');
+  const snippet = inquiry.length > 24 ? `${inquiry.slice(0, 24)}…` : inquiry;
+  const title = snippet ? `고객 답장 · ${snippet}` : '고객 답장';
+  return {
+    kind: 'cs_reply',
+    title,
+    text,
+    html: salesTextHtml(businessName || 'ABI', '고객 답장', title, text.split('\n').filter(Boolean)),
+    meta: {
+      topic: inquiry || '고객 문의',
+      businessName: businessName || undefined,
+      csSituation: category === 'other' ? undefined : category,
+      inquiry: inquiry || undefined,
+      generatedBy: 'local',
+    },
+    generatedBy: 'local',
+    model: null,
+    aiNote: null,
   };
 }

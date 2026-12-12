@@ -1,11 +1,15 @@
 import type { DocumentKind } from '../store/types';
-import { extractAmount } from './generator';
+import { extractAmount, parseQuoteInstruction } from './generator';
 
 export interface DocumentIntent {
   kind: DocumentKind;
   contractType?: 'nda' | 'service';
   topic: string;
   amount: number | null;
+  /** 견적 지시문에서 뽑은 값 (발견 10). 견적이 아니면 비어 있다. */
+  quantity?: number | null;
+  client?: string | null;
+  taxIncluded?: boolean | null;
 }
 
 const PATTERNS: Array<{ kind: DocumentKind; label: string; pattern: RegExp; contractType?: 'nda' | 'service' }> = [
@@ -45,6 +49,19 @@ function cleanTopic(text: string, label: string): string {
 export function detectDocumentIntent(text: string): DocumentIntent | null {
   for (const item of PATTERNS) {
     if (!item.pattern.test(text)) continue;
+    if (item.kind === 'quote') {
+      // 지시문 전체가 품목명이 되지 않게 품목·수량·단가를 뽑는다.
+      const parsed = parseQuoteInstruction(text);
+      return {
+        kind: item.kind,
+        contractType: item.contractType,
+        topic: parsed.itemName || cleanTopic(text, item.label),
+        amount: parsed.unitPrice ?? extractAmount(text),
+        quantity: parsed.quantity,
+        client: parsed.client,
+        taxIncluded: parsed.taxIncluded,
+      };
+    }
     return {
       kind: item.kind,
       contractType: item.contractType,

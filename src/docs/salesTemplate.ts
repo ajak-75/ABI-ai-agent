@@ -455,3 +455,167 @@ export function salesPlainText(input: SalesSiteInput, copy: SalesCopy): string {
   if (copy.closing.trim()) lines.push('', copy.closing.trim());
   return lines.join('\n');
 }
+
+/* ------------------------------------------------------------------ *
+ * 대표 이미지 카드 (발견 9) — 카톡 공유 시 사진으로 함께 보낼 1200×630 카드.
+ *
+ * 상호·소개·강점·연락처를 기기 안에서만 그린다 (AI·서버 없음).
+ * - salesCardData: 카드에 들어갈 값 (순수 함수)
+ * - renderSalesCardHtml: 미리보기·인쇄·PDF 폴백용 HTML
+ * - salesCardCanvasScript: 캔버스에 그려 PNG data URL을 돌려주는 JS 문자열.
+ *   네이티브는 숨은 WebView에서 실행하고(salesCard.tsx), 웹은 그대로 실행한다.
+ *   Hermes에서 Function.toString을 믿을 수 없어 스크립트는 문자열로 둔다.
+ * ------------------------------------------------------------------ */
+
+export interface SalesCardData {
+  kicker: string;
+  title: string;
+  tagline: string;
+  strengths: string[];
+  contacts: Array<{ label: string; value: string }>;
+  accent: string;
+  accentInk: string;
+}
+
+export function salesCardData(input: SalesSiteInput, copy?: SalesCopy): SalesCardData {
+  const tone = TONES[input.tone];
+  const name = input.businessName.trim();
+  const strengths = (copy?.strengths ?? [])
+    .map((item) => item.title.trim())
+    .filter(Boolean)
+    .slice(0, 3);
+  return {
+    kicker: tone.kicker,
+    title: copy?.headline.trim() || name || '내 가게',
+    tagline: copy?.tagline.trim() || input.tagline.trim(),
+    strengths:
+      strengths.length > 0
+        ? strengths
+        : input.strengths.map((item) => item.trim()).filter(Boolean).slice(0, 3),
+    contacts: contactRows(input).map((row) => ({ label: row.label, value: row.value })),
+    accent: tone.accent,
+    accentInk: tone.accentInk,
+  };
+}
+
+export function renderSalesCardHtml(input: SalesSiteInput, copy?: SalesCopy): string {
+  const card = salesCardData(input, copy);
+  const strengthsHtml = card.strengths
+    .map(
+      (strength, index) =>
+        `<div class="item"><span class="n">0${index + 1}</span><span>${esc(strength)}</span></div>`
+    )
+    .join('');
+  const contactsHtml = card.contacts
+    .map(
+      (contact) =>
+        `<div class="crow"><span class="k">${esc(contact.label)}</span><span class="v">${esc(contact.value)}</span></div>`
+    )
+    .join('');
+  return `<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${esc(card.title)}</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: ${PAPER_FONT}; background: #F4F3F0; color: #111111; }
+  .card { width: 1200px; height: 630px; max-width: 100vw; background: #FFFFFF; padding: 56px 64px; display: flex; flex-direction: column; border-top: 14px solid ${card.accent}; }
+  .kicker { font-size: 15px; letter-spacing: 3px; font-weight: 700; color: ${card.accentInk}; text-transform: uppercase; }
+  h1 { font-size: 64px; line-height: 1.15; letter-spacing: -1.5px; margin: 18px 0 12px; word-break: keep-all; }
+  .tagline { font-size: 30px; line-height: 1.5; color: #3A3A40; margin: 0 0 28px; word-break: keep-all; }
+  .item { display: flex; gap: 16px; font-size: 27px; font-weight: 600; padding: 9px 0; border-top: 1px solid #F2F1EE; word-break: keep-all; }
+  .item .n { color: ${card.accentInk}; font-size: 18px; font-weight: 700; padding-top: 8px; }
+  .contact { margin-top: auto; display: flex; flex-wrap: wrap; gap: 10px 36px; border-top: 1px solid #EFEFEB; padding-top: 22px; }
+  .crow { display: flex; gap: 12px; font-size: 24px; }
+  .crow .k { color: #9A9AA0; font-size: 19px; padding-top: 4px; }
+  .crow .v { font-weight: 700; word-break: break-all; }
+  @page { size: 1200px 630px; margin: 0; }
+  @media print { body { background: #FFFFFF; } .card { max-width: none; } }
+</style></head>
+<body><div class="card">
+  <div class="kicker">${esc(card.kicker)}</div>
+  <h1>${esc(card.title)}</h1>
+  ${card.tagline ? `<p class="tagline">${esc(card.tagline)}</p>` : ''}
+  ${strengthsHtml}
+  ${contactsHtml ? `<div class="contact">${contactsHtml}</div>` : ''}
+</div></body></html>`;
+}
+
+/**
+ * 캔버스(1200×630)에 카드를 그려 PNG data URL 문자열을 반환하는 JS 식.
+ * 실행 환경(WebView·브라우저)에 document가 있어야 한다.
+ */
+export function salesCardCanvasScript(data: SalesCardData): string {
+  const json = JSON.stringify(data).replace(/</g, '\\u003c');
+  return `(function () {
+  var data = ${json};
+  var W = 1200, H = 630, PAD = 64;
+  var canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  var ctx = canvas.getContext('2d');
+  var font = function (weight, size) {
+    return weight + ' ' + size + 'px -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif';
+  };
+  var wrap = function (text, maxWidth, maxLines) {
+    var lines = [], line = '';
+    var words = String(text || '').split(/\\s+/).filter(Boolean);
+    for (var i = 0; i < words.length; i++) {
+      var trial = line ? line + ' ' + words[i] : words[i];
+      if (ctx.measureText(trial).width <= maxWidth || !line) { line = trial; }
+      else { lines.push(line); line = words[i]; if (lines.length === maxLines) break; }
+    }
+    if (line && lines.length < maxLines) lines.push(line);
+    if (lines.length === maxLines) {
+      var last = lines[maxLines - 1];
+      while (last.length > 1 && ctx.measureText(last + '…').width > maxWidth) last = last.slice(0, -1);
+      lines[maxLines - 1] = last;
+    }
+    return lines;
+  };
+  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = data.accent; ctx.fillRect(0, 0, W, 14);
+  var y = 86;
+  ctx.fillStyle = data.accentInk; ctx.font = font('700', 17);
+  ctx.fillText(data.kicker, PAD, y); y += 30;
+  ctx.fillStyle = '#111111'; ctx.font = font('700', 66);
+  var titleLines = wrap(data.title, W - PAD * 2, 2);
+  for (var t = 0; t < titleLines.length; t++) { y += 74; ctx.fillText(titleLines[t], PAD, y); }
+  if (data.tagline) {
+    ctx.fillStyle = '#3A3A40'; ctx.font = font('400', 31);
+    var tagLines = wrap(data.tagline, W - PAD * 2, 2);
+    for (var g = 0; g < tagLines.length; g++) { y += 46; ctx.fillText(tagLines[g], PAD, y); }
+  }
+  y += 26;
+  ctx.font = font('600', 28);
+  for (var s = 0; s < data.strengths.length && s < 3; s++) {
+    y += 30;
+    ctx.strokeStyle = '#F2F1EE'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(PAD, y - 34); ctx.lineTo(W - PAD, y - 34); ctx.stroke();
+    ctx.fillStyle = data.accentInk; ctx.font = font('700', 19);
+    ctx.fillText('0' + (s + 1), PAD, y);
+    ctx.fillStyle = '#111111'; ctx.font = font('600', 28);
+    var sLines = wrap(data.strengths[s], W - PAD * 2 - 56, 1);
+    ctx.fillText(sLines[0] || '', PAD + 56, y);
+    y += 22;
+  }
+  if (data.contacts.length > 0) {
+    var cy = H - 56;
+    ctx.strokeStyle = '#EFEFEB';
+    ctx.beginPath(); ctx.moveTo(PAD, cy - 44); ctx.lineTo(W - PAD, cy - 44); ctx.stroke();
+    var x = PAD;
+    for (var c = 0; c < data.contacts.length && c < 4; c++) {
+      ctx.fillStyle = '#9A9AA0'; ctx.font = font('400', 20);
+      var label = data.contacts[c].label;
+      ctx.fillText(label, x, cy);
+      x += ctx.measureText(label).width + 12;
+      ctx.fillStyle = '#111111'; ctx.font = font('700', 25);
+      var value = data.contacts[c].value;
+      if (x + ctx.measureText(value).width > W - PAD) break;
+      ctx.fillText(value, x, cy);
+      x += ctx.measureText(value).width + 40;
+    }
+  }
+  return canvas.toDataURL('image/png');
+})()`;
+}

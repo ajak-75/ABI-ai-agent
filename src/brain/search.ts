@@ -1,16 +1,15 @@
 import type { SearchOutcome, SearchSource } from '../store/types';
 
 /**
- * Search-first pipeline.
+ * 웹 검색 — 외부 사실이 필요할 때만 부른다 (게이트는 intent.ts).
  *
- * Every employee searches before answering. We use two public endpoints that
- * work without a key and allow cross-origin calls:
+ * 계산·글쓰기·견적처럼 검색이 필요 없는 일에는 이 모듈을 아예 호출하지
+ * 않으므로 서치 경고 문구도 붙지 않는다. 검색이 필요한데 확인하지 못하면
+ * outcome이 `blocked`/`empty`가 되고, 답변은 추정 없이 그 사실만 짧게 밝힌다.
+ *
+ * 키 없이 CORS가 허용되는 공개 엔드포인트 두 곳을 쓴다:
  *   · Korean Wikipedia search API (origin=*)
  *   · DuckDuckGo Instant Answer API
- *
- * If both are unreachable (offline, blocked network, CORS), the outcome is
- * `blocked` and the reply must say "실시간 검색 확인 불가 — 추정하지 않음".
- * Nothing is invented to fill the gap.
  */
 
 const TIMEOUT_MS = 7000;
@@ -24,7 +23,12 @@ const NOISE_PATTERNS = [
 
 /** Extracts a compact search query from a conversational Korean instruction. */
 export function buildSearchQuery(text: string): string {
-  let cleaned = text.replace(/[?!.,"'“”‘’()[\]{}~:;·•\n\r]/g, ' ');
+  // 연락처·링크는 검색어로 보내지 않는다.
+  const withoutPrivate = text
+    .replace(/01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}/g, ' ')
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, ' ')
+    .replace(/https?:\/\/\S+/gi, ' ');
+  let cleaned = withoutPrivate.replace(/[?!.,"'“”‘’()[\]{}~:;·•\n\r]/g, ' ');
   for (const pattern of NOISE_PATTERNS) {
     cleaned = cleaned.replace(pattern, ' ');
   }
@@ -178,7 +182,7 @@ export async function searchWeb(rawQuery: string): Promise<SearchOutcome> {
           query,
           status: 'ok',
           sources,
-          note: `실시간 검색 ${sources.length}건 확인 (${sources.map((item) => item.source).join(', ')})`,
+          note: `검색 ${sources.length}건 확인 (${sources.map((item) => item.source).join(', ')})`,
           checkedAt: Date.now(),
         }
       : reachable
@@ -186,14 +190,14 @@ export async function searchWeb(rawQuery: string): Promise<SearchOutcome> {
             query,
             status: 'empty',
             sources: [],
-            note: '검색은 연결됐지만 이 주제의 공개 자료를 찾지 못했습니다. 추정하지 않습니다.',
+            note: '검색했지만 이 주제의 공개 자료를 찾지 못했습니다.',
             checkedAt: Date.now(),
           }
         : {
             query,
             status: 'blocked',
             sources: [],
-            note: '실시간 검색 확인 불가 — 추정하지 않음 (오프라인/차단/응답 없음)',
+            note: '검색으로 확인하지 못했습니다 (오프라인/차단/응답 없음).',
             checkedAt: Date.now(),
           };
 
@@ -207,8 +211,8 @@ export function clearSearchCache(): void {
 }
 
 export function searchStatusLabel(outcome: SearchOutcome | null): string {
-  if (!outcome) return '검색 안 함';
-  if (outcome.status === 'ok') return `서치 근거 ${outcome.sources.length}건`;
-  if (outcome.status === 'empty') return '검색 결과 없음 · 추정 안 함';
-  return '검색 확인 불가 · 추정 안 함';
+  if (!outcome || outcome.note === '검색 안 함') return '검색 안 함';
+  if (outcome.status === 'ok') return `검색 근거 ${outcome.sources.length}건`;
+  if (outcome.status === 'empty') return '검색 결과 없음';
+  return '검색으로 확인하지 못함';
 }
