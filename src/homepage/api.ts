@@ -102,7 +102,7 @@ async function requestJson<T>(
           : '';
       if (response.status === 404 || response.status === 501) {
         throw new HomepageError(
-          '링크 서버 준비가 아직 안 끝났어요. 준비가 끝나면 이 버튼 하나로 바로 보낼 수 있어요.',
+          '홈페이지 주소 준비가 아직 안 끝났어요. 준비가 끝나면 이 버튼 하나로 바로 보낼 수 있어요.',
           response.status
         );
       }
@@ -113,7 +113,7 @@ async function requestJson<T>(
         );
       }
       throw new HomepageError(
-        serverMessage || '링크를 만들지 못했어요. 잠시 후 다시 눌러주세요.',
+        serverMessage || '홈페이지 주소를 만들지 못했어요. 잠시 후 다시 눌러주세요.',
         response.status
       );
     }

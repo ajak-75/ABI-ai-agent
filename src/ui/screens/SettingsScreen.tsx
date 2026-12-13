@@ -403,7 +403,7 @@ export function SettingsScreen() {
               multiline
             />
 
-            <Text style={styles.label}>전화번호</Text>
+            <Text style={styles.label}>가게 전화번호</Text>
             <TextInput
               style={styles.input}
               value={phone}
@@ -521,7 +521,7 @@ export function SettingsScreen() {
             <View style={styles.dataRow}>
               <Text style={styles.dataLabel}>저장 위치</Text>
               <Text style={[styles.dataValue, styles.dataValueSmall]}>
-                가게 자료는 이 폰 안에, 홈페이지와 예약은 링크 서버에
+                가게 자료는 이 폰 안에, 홈페이지와 예약은 서버에
               </Text>
             </View>
           </Card>

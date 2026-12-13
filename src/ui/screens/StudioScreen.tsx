@@ -136,7 +136,7 @@ export function StudioScreen() {
             <View style={styles.empty}>
               <Text style={styles.emptyTitle}>아직 만든 것이 없어요</Text>
               <Text style={styles.emptyBody}>
-                홈에서 홈페이지 링크, SNS 글, 고객 답장, 견적서를 맡기세요.
+                홈에서 홈페이지 주소, SNS 글, 고객 답장, 견적서를 맡기세요.
               </Text>
             </View>
           ) : (

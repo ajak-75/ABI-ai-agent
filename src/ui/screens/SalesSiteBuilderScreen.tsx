@@ -314,7 +314,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
       setError(
         caught instanceof Error
           ? caught.message
-          : '홈페이지는 만들었지만 링크를 준비하지 못했어요.'
+          : '홈페이지는 만들었지만 홈페이지 주소를 준비하지 못했어요.'
       );
     }
   };
@@ -326,7 +326,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
       await publishHomepageOnly(saved);
     } catch (caught) {
       setBusyStage(null);
-      setError(caught instanceof Error ? caught.message : '링크를 준비하지 못했어요.');
+      setError(caught instanceof Error ? caught.message : '홈페이지 주소를 준비하지 못했어요.');
     }
   };
 
@@ -348,7 +348,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
       setCopied(true);
     } catch {
       setCopied(false);
-      setCopyError('복사가 안 됐어요. 위 링크를 길게 눌러 복사해주세요.');
+      setCopyError('복사가 안 됐어요. 위 홈페이지 주소를 길게 눌러 복사해주세요.');
     }
   };
 
@@ -356,7 +356,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
         <BackHeader
-          title="링크 만들었습니다"
+          title="홈페이지 완성했습니다"
           subtitle={director ? `${directorName} 본부장` : '영업 본부장'}
           onBack={nav.back}
         />
@@ -366,7 +366,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
               <Ionicons name="checkmark" size={30} color={colors.onAccent} />
             </View>
             <Text style={styles.resultTitle}>
-              {directorName || '본부장'} 본부장입니다.{'\n'}링크 만들었습니다
+              {directorName || '본부장'} 본부장입니다.{'\n'}홈페이지 완성했습니다
             </Text>
             <Text style={styles.resultBody}>
               카카오톡에 보내면 사진과 소개가 붙은 카드로 보입니다.
@@ -379,7 +379,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="링크 복사하기"
+            accessibilityLabel="홈페이지 주소 복사하기"
             onPress={() => void copyLink()}
             style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
           >
@@ -389,7 +389,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
               color={colors.onAccent}
             />
             <Text style={styles.copyButtonText}>
-              {copied ? '복사했어요' : '링크 복사하기'}
+              {copied ? '복사했어요' : '홈페이지 주소 복사하기'}
             </Text>
           </Pressable>
           {copied ? (
@@ -401,12 +401,12 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="고객님 카톡으로 홈페이지 주소 보내기"
+            accessibilityLabel="홈페이지 링크 카카오톡 보내기"
             onPress={() => void shareAgain()}
             style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
           >
             <Ionicons name="chatbubble-ellipses" size={22} color={colors.text} />
-            <Text style={styles.secondaryText}>고객님 카톡으로 홈페이지 주소 보내기</Text>
+            <Text style={styles.secondaryText}>홈페이지 링크 카카오톡 보내기</Text>
           </Pressable>
 
           <Pressable
@@ -672,10 +672,10 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
               />
             ))}
 
-            <Text style={styles.label}>전화번호</Text>
+            <Text style={styles.label}>가게 전화번호</Text>
             <TextInput
               style={[styles.input, noFocusRing]}
-              accessibilityLabel="전화번호"
+              accessibilityLabel="가게 전화번호"
               value={phone}
               onChangeText={setPhone}
               placeholder="010-0000-0000"
@@ -690,11 +690,11 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
                 {saved ? (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="링크 다시 만들기"
+                    accessibilityLabel="홈페이지 완성하기"
                     onPress={() => void retryPublish()}
                     style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
                   >
-                    <Text style={styles.retryText}>링크 다시 만들기</Text>
+                    <Text style={styles.retryText}>홈페이지 완성하기</Text>
                   </Pressable>
                 ) : null}
               </View>

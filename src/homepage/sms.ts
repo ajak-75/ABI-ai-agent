@@ -121,7 +121,7 @@ export async function sendHomepageSms(args: {
       return {
         ok: true,
         withPhoto: true,
-        message: '사진이랑 링크를 채워뒀어요. 보내기만 누르세요.',
+        message: '사진이랑 홈페이지 주소를 채워뒀어요. 보내기만 누르세요.',
       };
     } catch {
       // 사진 첨부가 막히면 아래 링크만으로 다시 연다.
@@ -133,7 +133,7 @@ export async function sendHomepageSms(args: {
     return {
       ok: true,
       withPhoto: false,
-      message: '링크를 채워뒀어요. 보내기만 누르세요.',
+      message: '홈페이지 주소를 채워뒀어요. 보내기만 누르세요.',
     };
   } catch {
     try {
@@ -141,13 +141,13 @@ export async function sendHomepageSms(args: {
       return {
         ok: true,
         withPhoto: false,
-        message: '링크를 채워뒀어요. 보내기만 누르세요.',
+        message: '홈페이지 주소를 채워뒀어요. 보내기만 누르세요.',
       };
     } catch {
       return {
         ok: false,
         withPhoto: false,
-        message: '문자 화면을 열지 못했어요. 링크 복사하기로 보내주세요.',
+        message: '문자 화면을 열지 못했어요. 홈페이지 주소 복사하기로 보내주세요.',
       };
     }
   }

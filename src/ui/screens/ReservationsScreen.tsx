@@ -56,7 +56,7 @@ export function ReservationsScreen({ siteId }: { siteId: string }) {
       if (!publishedSlug) {
         setSlug(null);
         setReservations([]);
-        setError('아직 홈페이지 링크가 없어요. 링크를 만들면 예약이 여기에 모여요.');
+        setError('아직 홈페이지 주소가 없어요. 홈페이지를 완성하면 예약이 여기에 모여요.');
         return;
       }
       setSlug(publishedSlug);
@@ -99,11 +99,11 @@ export function ReservationsScreen({ siteId }: { siteId: string }) {
     }
   };
 
-  /** 손님 번호로 사진이랑 홈페이지 링크를 문자로 보낸다. 보내기만 누르면 된다. */
+  /** 손님 번호로 사진이랑 홈페이지 주소를 문자로 보낸다. 보내기만 누르면 된다. */
   const sendSms = async (reservation: HomepageReservation) => {
     if (sendingId) return;
     if (!site?.meta.publishedUrl) {
-      setError('먼저 홈페이지를 만들고 링크를 만들어주세요.');
+      setError('홈페이지가 완성되면 보낼 수 있어요.');
       return;
     }
     setSendingId(reservation.id);
@@ -187,7 +187,7 @@ export function ReservationsScreen({ siteId }: { siteId: string }) {
                 <Ionicons name="calendar-outline" size={38} color={colors.textFaint} />
                 <Text style={styles.emptyTitle}>아직 예약이 없습니다</Text>
                 <Text style={styles.muted}>
-                  홈페이지 링크를 보내면 예약이 여기에 모입니다.
+                  홈페이지 주소를 보내면 예약이 여기에 모입니다.
                 </Text>
               </View>
             ) : null}
@@ -222,7 +222,7 @@ export function ReservationsScreen({ siteId }: { siteId: string }) {
 
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`${reservation.customerName}님에게 사진이랑 링크 문자 보내기`}
+                  accessibilityLabel={`${reservation.customerName}님에게 홈페이지 링크 문자 보내기`}
                   disabled={sendingId === reservation.id}
                   onPress={() => void sendSms(reservation)}
                   style={({ pressed }) => [styles.smsButton, pressed && styles.pressed]}
@@ -232,8 +232,9 @@ export function ReservationsScreen({ siteId }: { siteId: string }) {
                   ) : (
                     <Ionicons name="chatbubble-ellipses-outline" size={22} color={colors.text} />
                   )}
-                  <Text style={styles.smsButtonText}>사진이랑 링크 문자 보내기</Text>
+                  <Text style={styles.smsButtonText}>홈페이지 링크 문자 보내기</Text>
                 </Pressable>
+                <Text style={styles.smsCaption}>사진도 같이 가요</Text>
 
                 {reservation.status === 'new' ? (
                   <View style={styles.actions}>
@@ -316,6 +317,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   smsButtonText: { fontSize: 17, fontWeight: '700', color: colors.text },
+  smsCaption: { fontSize: 14, color: colors.textMuted, textAlign: 'center', marginTop: 4 },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
   confirm: {
     flex: 1,

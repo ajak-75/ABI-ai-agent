@@ -57,11 +57,11 @@ test('번호 정리와 예비 문자 주소', () => {
 });
 
 test('예약 화면과 카톡 보내기 화면에 문자 버튼이 있다', () => {
-  assert.ok(read('src/ui/screens/ReservationsScreen.tsx').includes('사진이랑 링크 문자 보내기'));
-  assert.ok(read('src/ui/screens/SalesSiteScreen.tsx').includes('사진이랑 링크 문자 보내기'));
+  assert.ok(read('src/ui/screens/ReservationsScreen.tsx').includes('홈페이지 링크 문자 보내기'));
+  assert.ok(read('src/ui/screens/SalesSiteScreen.tsx').includes('홈페이지 링크 문자 보내기'));
   // 홈페이지가 없으면 먼저 만들라고 안내한다.
-  assert.ok(read('src/ui/screens/ReservationsScreen.tsx').includes('먼저 홈페이지를 만들고 링크를 만들어주세요'));
-  assert.ok(read('src/ui/screens/SalesSiteScreen.tsx').includes('먼저 홈페이지를 만들고 링크를 만들어주세요'));
+  assert.ok(read('src/ui/screens/ReservationsScreen.tsx').includes('홈페이지가 완성되면 보낼 수 있어요'));
+  assert.ok(read('src/ui/screens/SalesSiteScreen.tsx').includes('홈페이지가 완성되면 보낼 수 있어요'));
 });
 
 test('사진 첨부 실패 시 링크만으로 여는 예비 길이 있다', () => {
@@ -80,11 +80,11 @@ test('expo-sms가 package.json과 잠금 파일에 함께 있다', () => {
   assert.strictEqual(lock.version, pkg.version);
 });
 
-test('버전이 5.7.1 / versionCode 20이다', () => {
+test('버전이 5.7.2 / versionCode 21이다', () => {
   const app = JSON.parse(read('app.json'));
-  assert.strictEqual(app.expo.version, '5.7.1');
-  assert.strictEqual(app.expo.android.versionCode, 20);
-  assert.strictEqual(JSON.parse(read('package.json')).version, '5.7.1');
+  assert.strictEqual(app.expo.version, '5.7.2');
+  assert.strictEqual(app.expo.android.versionCode, 21);
+  assert.strictEqual(JSON.parse(read('package.json')).version, '5.7.2');
 });
 
 console.log(`v5.7 sms tests: ${passed} passed`);

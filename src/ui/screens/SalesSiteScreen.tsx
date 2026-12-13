@@ -36,7 +36,9 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [sendingSms, setSendingSms] = useState(false);
+  const [publishFailed, setPublishFailed] = useState(false);
   const cardRef = useRef<SalesCardCaptureHandle>(null);
+  const autoCompleteTried = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -90,11 +92,16 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
     });
   };
 
-  const makeLinkAndShare = async () => {
+  /**
+   * 홈페이지 완성 — 인터넷 게시와 주소 발급까지 한 번에 끝낸다.
+   * 주소 만들기를 따로 두지 않는다. 공유창은 자동으로 열지 않는다.
+   */
+  const completeHomepage = async () => {
     const prepared = inputAndCopy();
     if (!site || !prepared || busy) return;
     setBusy(true);
     setNotice(null);
+    setPublishFailed(false);
     try {
       const photoDataUrl = await homepagePhotoDataUrl(site.meta.photoUri);
       let ogImageDataUrl: string | null = null;
@@ -128,23 +135,21 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
       if (updated) setSite(updated);
       bumpVersion();
       setBusy(false);
-      await shareHomepageLink({
-        businessName: prepared.input.businessName,
-        tagline: prepared.copy.tagline || prepared.input.tagline,
-        directorName,
-        url: published.url,
-      });
+      // 카톡으로 보내는 일은 여기서 자동으로 열지 않는다.
+      // 주소가 생긴 뒤 보내기 버튼을 따로 눌러 보낸다.
+      setNotice('홈페이지가 완성됐어요. 보내실 때 아래 버튼을 눌러주세요.');
     } catch (caught) {
       setBusy(false);
-      setNotice(caught instanceof Error ? caught.message : '링크를 만들지 못했어요.');
+      setPublishFailed(true);
+      setNotice(caught instanceof Error ? caught.message : '홈페이지를 완성하지 못했어요.');
     }
   };
 
-  /** 사진이랑 링크를 문자로 보낸다. 번호는 문자 화면에서 고른다. */
+  /** 사진이랑 홈페이지 주소를 문자로 보낸다. 번호는 문자 화면에서 고른다. */
   const sendSms = async () => {
     if (!site || sendingSms) return;
     if (!site.meta.publishedUrl) {
-      setNotice('먼저 홈페이지를 만들고 링크를 만들어주세요. 위 버튼을 누르면 링크가 만들어져요.');
+      setNotice('홈페이지가 완성되면 보낼 수 있어요.');
       return;
     }
     setSendingSms(true);
@@ -174,7 +179,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
     if (!site?.meta.publishedUrl) return;
     await Clipboard.setStringAsync(site.meta.publishedUrl);
     setCopied(true);
-    setNotice('링크를 복사했어요. 붙여넣어 쓰세요.');
+    setNotice('홈페이지 주소를 복사했어요. 붙여넣어 쓰세요.');
   };
 
   const shareFile = async () => {
@@ -206,6 +211,17 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
     setCopied(false);
   }, [publishedUrl]);
 
+  // 주소 없이 남은 옛 홈페이지는 이 화면에서 자동으로 완성한다.
+  // 사장님이 주소 만들기를 따로 누를 일이 없게 한다.
+  useEffect(() => {
+    if (!site || site.meta.publishedUrl || autoCompleteTried.current) return;
+    autoCompleteTried.current = true;
+    const timer = setTimeout(() => void completeHomepage(), 50);
+    return () => clearTimeout(timer);
+    // completeHomepage는 site가 바뀔 때만 의미가 있다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [site?.id]);
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
       <BackHeader
@@ -213,8 +229,8 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
         subtitle={
           site
             ? publishedUrl
-              ? `링크 있음 · ${formatRelativeTime(site.updatedAt)}`
-              : '아직 링크가 없습니다'
+              ? `홈페이지 주소 있음 · ${formatRelativeTime(site.updatedAt)}`
+              : '아직 홈페이지 주소가 없어요'
             : undefined
         }
         onBack={nav.back}
@@ -244,68 +260,100 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
         <>
           <View style={styles.resultCard}>
             <Text style={styles.resultTitle}>
-              {publishedUrl ? '링크 만들었습니다' : '링크만 만들면 됩니다'}
+              {publishedUrl
+                ? '홈페이지 완성했습니다'
+                : publishFailed
+                  ? '홈페이지 완성이 안 됐어요'
+                  : '홈페이지 완성하고 있어요'}
             </Text>
             {publishedUrl ? (
               <Text selectable style={styles.resultUrl}>
                 {publishedUrl}
               </Text>
+            ) : publishFailed ? (
+              <Text style={styles.resultBody}>
+                한 번만 더 눌러주시면 주소까지 완성하겠습니다.
+              </Text>
             ) : (
               <Text style={styles.resultBody}>
-                누르시면 예약 칸까지 붙은 링크를 만들고 공유창을 열겠습니다.
+                주소까지 한 번에 준비하겠습니다. 잠시만 기다려주세요.
               </Text>
             )}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={publishedUrl ? '고객님 카톡으로 홈페이지 주소 보내기' : '링크 만들고 보내기'}
-              disabled={busy}
-              onPress={() => void (publishedUrl ? shareLink() : makeLinkAndShare())}
-              style={({ pressed }) => [
-                styles.primary,
-                pressed && styles.pressed,
-                busy && styles.primaryBusy,
-              ]}
-            >
-              {busy ? (
-                <ActivityIndicator color={colors.onAccent} />
-              ) : (
-                <Ionicons name="chatbubble-ellipses" size={22} color={colors.onAccent} />
-              )}
-              <Text style={styles.primaryText}>
-                {busy ? '링크 만들고 있습니다…' : publishedUrl ? '고객님 카톡으로 홈페이지 주소 보내기' : '링크 만들고 보내기'}
-              </Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="사진이랑 링크 문자 보내기"
-              disabled={sendingSms}
-              onPress={() => void sendSms()}
-              style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
-            >
-              {sendingSms ? (
-                <ActivityIndicator color={colors.text} />
-              ) : (
-                <Ionicons name="chatbubble-ellipses-outline" size={24} color={colors.text} />
-              )}
-              <Text style={styles.copyLabel}>사진이랑 링크 문자 보내기</Text>
-            </Pressable>
 
             {publishedUrl ? (
+              <>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="홈페이지 링크 카카오톡 보내기"
+                  disabled={busy}
+                  onPress={() => void shareLink()}
+                  style={({ pressed }) => [
+                    styles.primary,
+                    pressed && styles.pressed,
+                    busy && styles.primaryBusy,
+                  ]}
+                >
+                  <Ionicons name="chatbubble-ellipses" size={22} color={colors.onAccent} />
+                  <Text style={styles.primaryText}>홈페이지 링크 카카오톡 보내기</Text>
+                </Pressable>
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="홈페이지 링크 문자 보내기"
+                  disabled={sendingSms}
+                  onPress={() => void sendSms()}
+                  style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
+                >
+                  {sendingSms ? (
+                    <ActivityIndicator color={colors.text} />
+                  ) : (
+                    <Ionicons name="chatbubble-ellipses-outline" size={24} color={colors.text} />
+                  )}
+                  <Text style={styles.copyLabel}>홈페이지 링크 문자 보내기</Text>
+                </Pressable>
+                <Text style={styles.smsCaption}>사진도 같이 가요</Text>
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="홈페이지 주소 복사하기"
+                  onPress={() => void copyLink()}
+                  style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
+                >
+                  <Ionicons
+                    name={copied ? 'checkmark-circle' : 'copy-outline'}
+                    size={24}
+                    color={colors.text}
+                  />
+                  <Text style={styles.copyLabel}>{copied ? '복사했어요' : '홈페이지 주소 복사하기'}</Text>
+                </Pressable>
+              </>
+            ) : publishFailed ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="링크 복사하기"
-                onPress={() => void copyLink()}
-                style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
+                accessibilityLabel="홈페이지 완성하기"
+                disabled={busy}
+                onPress={() => void completeHomepage()}
+                style={({ pressed }) => [
+                  styles.primary,
+                  pressed && styles.pressed,
+                  busy && styles.primaryBusy,
+                ]}
               >
-                <Ionicons
-                  name={copied ? 'checkmark-circle' : 'copy-outline'}
-                  size={24}
-                  color={colors.text}
-                />
-                <Text style={styles.copyLabel}>{copied ? '복사했어요' : '링크 복사하기'}</Text>
+                {busy ? (
+                  <ActivityIndicator color={colors.onAccent} />
+                ) : (
+                  <Ionicons name="globe-outline" size={22} color={colors.onAccent} />
+                )}
+                <Text style={styles.primaryText}>
+                  {busy ? '홈페이지 완성하고 있어요…' : '홈페이지 완성하기'}
+                </Text>
               </Pressable>
-            ) : null}
+            ) : (
+              <View style={styles.completingRow}>
+                <ActivityIndicator color={colors.accent} />
+                <Text style={styles.resultBody}>홈페이지 완성하고 있어요…</Text>
+              </View>
+            )}
 
             <View style={styles.textActions}>
               {publishedUrl ? (
@@ -386,6 +434,8 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
   },
   textAction: { fontSize: 15, fontWeight: '700', color: colors.textMuted },
+  completingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
+  smsCaption: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
   notice: { fontSize: 15, lineHeight: 21, color: colors.textMuted, textAlign: 'center' },
   pressed: { opacity: 0.65 },
 });

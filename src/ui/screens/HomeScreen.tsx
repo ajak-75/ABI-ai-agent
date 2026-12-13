@@ -179,11 +179,11 @@ export function HomeScreen() {
           )}
           {bigButton(
             'send-outline',
-            '고객님 카톡으로 홈페이지 주소 보내기',
+            '홈페이지 링크 카카오톡 보내기',
             homepage?.meta.publishedUrl
               ? '누르면 카톡으로 바로 보낼 수 있어요'
               : homepage
-                ? '먼저 링크를 만들고 보낼 수 있어요'
+                ? '누르면 홈페이지가 완성되고 보낼 수 있어요'
                 : '먼저 홈페이지를 만들어주세요',
             sendHomepageToKakao
           )}

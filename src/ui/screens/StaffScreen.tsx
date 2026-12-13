@@ -65,7 +65,7 @@ export function StaffScreen() {
       >
         {/* v4.1 — the app's headline job, one tap from the home tab. */}
         <Pressable
-          accessibilityLabel="홈페이지 만들고 링크 보내기"
+          accessibilityLabel="홈페이지 만들고 주소 보내기"
           onPress={() => nav.push({ name: 'salesBuilder' })}
           style={({ pressed }) => [styles.salesEntry, pressed && styles.pressed]}
         >
@@ -74,7 +74,7 @@ export function StaffScreen() {
           </View>
           <View style={styles.salesText}>
             <Text style={styles.salesEyebrow}>1PAGE SALES SITE</Text>
-            <Text style={styles.salesTitle}>홈페이지 링크 보내기</Text>
+            <Text style={styles.salesTitle}>홈페이지 주소 보내기</Text>
             <Text style={styles.salesCaption}>상호·소개·강점 3·연락처, 4칸이면 완성</Text>
           </View>
           <Ionicons name="chevron-forward" size={15} color={colors.textFaint} />
