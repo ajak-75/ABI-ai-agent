@@ -125,7 +125,7 @@ export function HomeScreen() {
     <Screen title="오늘 일, 맡겨주세요">
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={{ alignItems: 'center', paddingVertical: spacing.sm }}>
-          <DirectorCharacter size={132} accessibilityLabel={`${directorName || '영업'} 본부장 캐릭터`} />
+          <DirectorCharacter size={44} accessibilityLabel={`${directorName || '영업'} 본부장 캐릭터`} />
         </View>
         {!shopName ? (
           <Pressable
@@ -245,7 +245,6 @@ export function HomeScreen() {
           </Pressable>
         </View>
 
-        <Text style={styles.legacyHint}>아비는 무뚝뚝해도 사랑으로 다 챙기는 아빠 같은 본부장입니다.</Text>
       </ScrollView>
     </Screen>
   );
@@ -342,6 +341,5 @@ const styles = StyleSheet.create({
   },
   sendDisabled: { opacity: 0.35 },
   sendLabel: { fontSize: 17, fontWeight: '700', color: colors.onAccent },
-  legacyHint: { fontSize: 14, color: colors.textFaint, textAlign: 'center' },
   pressed: { opacity: 0.65 },
 });

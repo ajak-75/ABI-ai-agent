@@ -72,8 +72,10 @@ npx tsc src/homepage/hero.ts src/homepage/model.ts src/account/model.ts src/docs
 node scripts/v56_test.js
 echo "== 13/13 v5.6.1 손님 홈페이지에 본부장 없음 =="
 node scripts/v561_test.js
-echo "== 14/14 v5.7 사진+링크 문자 보내기 =="
+echo "== 14/15 v5.7 사진+링크 문자 보내기 =="
 node scripts/v57_test.js
+echo "== 15/15 v5.7.1 홈 화면 다듬기 =="
+node scripts/v571_test.js
 
 echo
 echo "ALL TESTS PASSED"

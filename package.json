@@ -1,6 +1,6 @@
 {
   "name": "abiceo",
-  "version": "5.7.0",
+  "version": "5.7.1",
   "private": true,
   "main": "index.ts",
   "description": "ABI — 무뚝뚝해도 사랑으로 다 챙기는 아빠 같은 영업 본부장. 한장 홈페이지 링크와 예약, SNS 글, 고객 답장, 견적서를 맡긴다.",

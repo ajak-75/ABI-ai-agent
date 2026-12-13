@@ -80,11 +80,11 @@ test('expo-sms가 package.json과 잠금 파일에 함께 있다', () => {
   assert.strictEqual(lock.version, pkg.version);
 });
 
-test('버전이 5.7.0 / versionCode 19이다', () => {
+test('버전이 5.7.1 / versionCode 20이다', () => {
   const app = JSON.parse(read('app.json'));
-  assert.strictEqual(app.expo.version, '5.7.0');
-  assert.strictEqual(app.expo.android.versionCode, 19);
-  assert.strictEqual(JSON.parse(read('package.json')).version, '5.7.0');
+  assert.strictEqual(app.expo.version, '5.7.1');
+  assert.strictEqual(app.expo.android.versionCode, 20);
+  assert.strictEqual(JSON.parse(read('package.json')).version, '5.7.1');
 });
 
 console.log(`v5.7 sms tests: ${passed} passed`);
