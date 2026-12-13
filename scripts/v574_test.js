@@ -32,21 +32,21 @@ test('결과 화면에 손님 미리보기 창이 없다', () => {
 });
 
 test('사장님 행동 버튼은 결과 화면에 그대로 있다', () => {
-  assert.ok(site.includes('홈페이지 링크 카카오톡으로 보내기'));
-  assert.ok(site.includes('홈페이지 링크 문자로 보내기'));
-  assert.ok(site.includes('홈페이지 주소 복사하기'));
+  assert.ok(site.includes('카카오톡으로 보내기'));
+  assert.ok(site.includes('문자로 보내기'));
+  assert.ok(site.includes('accessibilityLabel="복사하기"'));
 });
 
 test('완성 중 상태 문구는 사장님 카드 안에만 있다', () => {
   assert.ok(site.includes('홈페이지 완성하고 있어요'));
 });
 
-test('버전이 5.7.5 / versionCode 24이다', () => {
+test('버전이 5.7.6 / versionCode 25이다', () => {
   const app = JSON.parse(read('app.json'));
-  assert.strictEqual(app.expo.version, '5.7.5');
-  assert.strictEqual(app.expo.android.versionCode, 24);
-  assert.strictEqual(JSON.parse(read('package.json')).version, '5.7.5');
-  assert.strictEqual(JSON.parse(read('package-lock.json')).version, '5.7.5');
+  assert.strictEqual(app.expo.version, '5.7.6');
+  assert.strictEqual(app.expo.android.versionCode, 25);
+  assert.strictEqual(JSON.parse(read('package.json')).version, '5.7.6');
+  assert.strictEqual(JSON.parse(read('package-lock.json')).version, '5.7.6');
 });
 
 console.log(`v5.7.4 owner-only screen tests: ${passed} passed`);

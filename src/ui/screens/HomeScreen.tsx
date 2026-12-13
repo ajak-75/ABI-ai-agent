@@ -3,7 +3,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { copyHomepageLinkForKakao, listHomepageReservations } from '../../homepage/api';
+import { listHomepageReservations } from '../../homepage/api';
 import { formatRelativeTime, getStore } from '../../store';
 import type { VaultDocument } from '../../store/types';
 import { DOCUMENT_KIND_SHORT } from '../../store/types';
@@ -24,7 +24,6 @@ export function HomeScreen() {
   const [recent, setRecent] = useState<VaultDocument[]>([]);
   const [homepage, setHomepage] = useState<VaultDocument | null>(null);
   const [newReservations, setNewReservations] = useState<number | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [input, setInput] = useState('');
 
   const load = useCallback(async () => {
@@ -57,16 +56,10 @@ export function HomeScreen() {
   const shopName = profile.companyName.trim();
   const directorName = director?.name ?? '';
 
-  // 카톡은 복사 기능이다. 인사말+홈페이지 링크를 복사하고 안내를 보여준다.
-  const sendHomepageToKakao = () => {
-    if (homepage?.meta.publishedUrl) {
-      void copyHomepageLinkForKakao({
-        businessName: homepage.meta.businessName ?? homepage.title,
-        tagline: homepage.meta.tagline,
-        directorName,
-        url: homepage.meta.publishedUrl,
-      }).then(setNotice);
-    } else if (homepage) {
+  // 두 번째 버튼에 홈페이지 주소를 붙여놓는다. 누르면 보내기 화면 하나로
+  // 가서 복사·문자·카톡을 한곳에서 바로 한다.
+  const openSendScreen = () => {
+    if (homepage) {
       nav.push({ name: 'salesSite', siteId: homepage.id });
     } else {
       nav.push({ name: 'salesBuilder' });
@@ -80,7 +73,7 @@ export function HomeScreen() {
     if (/예약/.test(text) && homepage) {
       nav.push({ name: 'reservations', siteId: homepage.id });
     } else if (/카톡|카카오톡|링크\s*보내|주소\s*보내/.test(text)) {
-      sendHomepageToKakao();
+      openSendScreen();
     } else if (/영업\s*사이트|홈페이지|페이지\s*만들/.test(text)) {
       nav.push({ name: 'salesBuilder', siteId: homepage?.id });
     } else if (/sns|인스타|게시글|홍보\s*글/i.test(text)) {
@@ -180,16 +173,11 @@ export function HomeScreen() {
             () => nav.push({ name: 'salesBuilder', siteId: homepage?.id })
           )}
           {bigButton(
-            'copy-outline',
-            '홈페이지 링크 카카오톡으로 보내기',
-            homepage?.meta.publishedUrl
-              ? '누르면 복사돼요. 카톡에 붙여넣어주세요'
-              : homepage
-                ? '누르면 홈페이지가 완성되고 보낼 수 있어요'
-                : '먼저 홈페이지를 만들어주세요',
-            sendHomepageToKakao
+            'paper-plane-outline',
+            '홈페이지 링크 보내기',
+            homepage?.meta.publishedUrl ?? '먼저 홈페이지를 만들어주세요',
+            openSendScreen
           )}
-          {notice ? <Text style={styles.notice}>{notice}</Text> : null}
           {bigButton('create-outline', '인스타·스레드 글 써주세요', '인스타그램·스레드에 올릴 글을 써드려요', () =>
             nav.push({ name: 'write', mode: 'sns' })
           )}
@@ -286,7 +274,6 @@ const styles = StyleSheet.create({
   },
   badgeText: { fontSize: 15, fontWeight: '700', color: colors.onAccent },
   buttons: { gap: spacing.md },
-  notice: { fontSize: 15, lineHeight: 21, color: colors.textMuted, textAlign: 'center' },
   bigButton: {
     minHeight: 76,
     flexDirection: 'row',

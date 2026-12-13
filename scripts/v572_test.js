@@ -53,9 +53,9 @@ test('링크라는 말은 확정된 보내기 문구에만 남았다', () => {
     assert.ok(!screen.includes('고객님 카톡으로'));
   }
   assert.ok(site.includes('아직 홈페이지 주소가 없어요'));
-  assert.ok(site.includes('홈페이지 링크 문자로 보내기'));
-  assert.ok(site.includes('홈페이지 링크 카카오톡으로 보내기'));
-  assert.ok(home.includes('홈페이지 링크 카카오톡으로 보내기'));
+  assert.ok(site.includes('문자로 보내기'));
+  assert.ok(site.includes('카카오톡으로 보내기'));
+  assert.ok(home.includes('홈페이지 링크 보내기'));
 });
 
 test('주소 만들기 단계가 따로 없다', () => {
@@ -87,19 +87,19 @@ test('홈페이지 완성은 공유창을 자동으로 열지 않는다', () => 
 
 test('완성 뒤에는 주소와 카톡·문자 보내기 버튼만 남는다', () => {
   assert.ok(site.includes('홈페이지 완성했습니다'));
-  assert.ok(site.includes('accessibilityLabel="홈페이지 링크 카카오톡으로 보내기"'));
-  assert.ok(site.includes('accessibilityLabel="홈페이지 링크 문자로 보내기"'));
-  assert.ok(site.includes('사진도 같이 가요'));
+  assert.ok(site.includes('accessibilityLabel="카카오톡으로 보내기"'));
+  assert.ok(site.includes('accessibilityLabel="문자로 보내기"'));
+  assert.ok(site.includes('사진·인사말·링크가 같이 가요'));
   assert.ok(read('src/ui/screens/ReservationsScreen.tsx').includes('사진까지 문자 보내기'));
-  assert.ok(home.includes('누르면 홈페이지가 완성되고 보낼 수 있어요'));
+  assert.ok(home.includes('먼저 홈페이지를 만들어주세요'));
 });
 
-test('버전이 5.7.5 / versionCode 24이다', () => {
+test('버전이 5.7.6 / versionCode 25이다', () => {
   const app = JSON.parse(read('app.json'));
-  assert.strictEqual(app.expo.version, '5.7.5');
-  assert.strictEqual(app.expo.android.versionCode, 24);
-  assert.strictEqual(JSON.parse(read('package.json')).version, '5.7.5');
-  assert.strictEqual(JSON.parse(read('package-lock.json')).version, '5.7.5');
+  assert.strictEqual(app.expo.version, '5.7.6');
+  assert.strictEqual(app.expo.android.versionCode, 25);
+  assert.strictEqual(JSON.parse(read('package.json')).version, '5.7.6');
+  assert.strictEqual(JSON.parse(read('package-lock.json')).version, '5.7.6');
 });
 
 console.log(`v5.7.2 homepage-complete tests: ${passed} passed`);

@@ -180,7 +180,7 @@ test('링크 결과에 큰 복사 버튼과 복사했어요가 있고 앱 글씨
   );
   assert.ok(screen.includes("from 'expo-clipboard'"));
   assert.ok(screen.includes('Clipboard.setStringAsync(result.url)'));
-  assert.ok(screen.includes('홈페이지 주소 복사하기'));
+  assert.ok(screen.includes('accessibilityLabel="복사하기"'));
   assert.ok(screen.includes('복사했어요'));
   assert.ok(screen.includes('copyButton'), '큰 복사 버튼');
   const sizes = [...screen.matchAll(/fontSize: (\d+)/g)].map((m) => Number(m[1]));

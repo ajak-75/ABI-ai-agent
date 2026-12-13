@@ -82,8 +82,10 @@ echo "== 17/18 v5.7.3 문자 바로 보내기·카톡 복사 =="
 node scripts/v573_test.js
 echo "== 18/19 v5.7.4 사장님 화면·손님 미리보기 분리 =="
 node scripts/v574_test.js
-echo "== 19/19 v5.7.5 보내기 버튼 문구·카톡 복사·캐릭터 크기 =="
+echo "== 19/20 v5.7.5 보내기 버튼 문구·카톡 복사·캐릭터 크기 =="
 node scripts/v575_test.js
+echo "== 20/20 v5.7.6 보내기 흐름 한곳으로 =="
+node scripts/v576_test.js
 
 echo
 echo "ALL TESTS PASSED"

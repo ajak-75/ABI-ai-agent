@@ -62,12 +62,14 @@ test('카톡 버튼은 공유창이 아니라 복사 기능이다', () => {
   assert.ok(api.includes('copyHomepageLinkForKakao'));
   assert.ok(api.includes('Clipboard.setStringAsync(homepageShareMessage(args))'));
   assert.ok(!api.includes('Share.share'));
-  for (const screen of [home, site, builder]) {
+  for (const screen of [site, builder]) {
     assert.ok(screen.includes('copyHomepageLinkForKakao'));
-    assert.ok(screen.includes('홈페이지 링크 카카오톡으로 보내기'));
+    assert.ok(screen.includes('카카오톡으로 보내기'));
     assert.ok(!screen.includes('shareHomepageLink'));
   }
-  assert.ok(home.includes('누르면 복사돼요. 카톡에 붙여넣어주세요'));
+  // 홈 두 번째 버튼은 주소를 붙여놓고 보내기 화면 하나로 간다.
+  assert.ok(home.includes('홈페이지 링크 보내기'));
+  assert.ok(!home.includes('shareHomepageLink'));
 });
 
 test('문자 바로 보내기 본문은 인사말과 링크 글자 문자다', () => {
@@ -126,12 +128,12 @@ test('네이티브 모듈이 SEND_SMS 권한과 SmsManager 발송을 선언한�
   assert.ok(app.expo.android.permissions.includes('android.permission.SEND_SMS'));
 });
 
-test('버전이 5.7.5 / versionCode 24이다', () => {
+test('버전이 5.7.6 / versionCode 25이다', () => {
   const app = JSON.parse(read('app.json'));
-  assert.strictEqual(app.expo.version, '5.7.5');
-  assert.strictEqual(app.expo.android.versionCode, 24);
-  assert.strictEqual(JSON.parse(read('package.json')).version, '5.7.5');
-  assert.strictEqual(JSON.parse(read('package-lock.json')).version, '5.7.5');
+  assert.strictEqual(app.expo.version, '5.7.6');
+  assert.strictEqual(app.expo.android.versionCode, 25);
+  assert.strictEqual(JSON.parse(read('package.json')).version, '5.7.6');
+  assert.strictEqual(JSON.parse(read('package-lock.json')).version, '5.7.6');
 });
 
 console.log(`v5.7.3 direct-sms/kakao-copy tests: ${passed} passed`);

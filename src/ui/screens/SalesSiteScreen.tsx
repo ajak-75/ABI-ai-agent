@@ -270,9 +270,24 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
                   : '홈페이지 완성하고 있어요'}
             </Text>
             {publishedUrl ? (
-              <Text selectable style={styles.resultUrl}>
-                {publishedUrl}
-              </Text>
+              <View style={styles.linkRow}>
+                <Text selectable numberOfLines={1} ellipsizeMode="tail" style={styles.resultUrl}>
+                  {publishedUrl}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="복사하기"
+                  onPress={() => void copyLink()}
+                  style={({ pressed }) => [styles.linkCopyButton, pressed && styles.pressed]}
+                >
+                  <Ionicons
+                    name={copied ? 'checkmark-circle' : 'copy-outline'}
+                    size={24}
+                    color={colors.onAccent}
+                  />
+                  <Text style={styles.linkCopyLabel}>{copied ? '복사했어요' : '복사'}</Text>
+                </Pressable>
+              </View>
             ) : publishFailed ? (
               <Text style={styles.resultBody}>
                 한 번만 더 눌러주시면 주소까지 완성하겠습니다.
@@ -287,23 +302,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
               <>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="홈페이지 링크 카카오톡으로 보내기"
-                  disabled={busy}
-                  onPress={() => void copyForKakao()}
-                  style={({ pressed }) => [
-                    styles.primary,
-                    pressed && styles.pressed,
-                    busy && styles.primaryBusy,
-                  ]}
-                >
-                  <Ionicons name="copy-outline" size={22} color={colors.onAccent} />
-                  <Text style={styles.primaryText}>홈페이지 링크 카카오톡으로 보내기</Text>
-                </Pressable>
-                <Text style={styles.smsCaption}>누르면 복사돼요. 카톡에 붙여넣어주세요</Text>
-
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="홈페이지 링크 문자로 보내기"
+                  accessibilityLabel="문자로 보내기"
                   disabled={sendingSms}
                   onPress={() => void sendSms()}
                   style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
@@ -313,25 +312,25 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
                   ) : (
                     <Ionicons name="chatbubble-ellipses-outline" size={24} color={colors.text} />
                   )}
-                  <Text style={styles.copyLabel}>홈페이지 링크 문자로 보내기</Text>
+                  <Text style={styles.copyLabel}>문자로 보내기</Text>
                 </Pressable>
-                <Text style={styles.smsCaption}>사진도 같이 가요</Text>
+                <Text style={styles.smsCaption}>사진·인사말·링크가 같이 가요</Text>
 
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="홈페이지 주소 복사하기"
-                  onPress={() => void copyLink()}
+                  accessibilityLabel="카카오톡으로 보내기"
+                  disabled={busy}
+                  onPress={() => void copyForKakao()}
                   style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
                 >
-                  <Ionicons
-                    name={copied ? 'checkmark-circle' : 'copy-outline'}
-                    size={24}
-                    color={colors.text}
-                  />
-                  <Text style={styles.copyLabel}>{copied ? '복사했어요' : '홈페이지 주소 복사하기'}</Text>
+                  <Ionicons name="copy-outline" size={24} color={colors.text} />
+                  <Text style={styles.copyLabel}>카카오톡으로 보내기</Text>
                 </Pressable>
+                <Text style={styles.smsCaption}>누르면 복사돼요. 카톡에 붙여넣으면 사진 카드로 떠요</Text>
               </>
-            ) : publishFailed ? (
+            ) : null}
+
+            {!publishedUrl && publishFailed ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="홈페이지 완성하기"
@@ -352,12 +351,12 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
                   {busy ? '홈페이지 완성하고 있어요…' : '홈페이지 완성하기'}
                 </Text>
               </Pressable>
-            ) : (
+            ) : !publishedUrl ? (
               <View style={styles.completingRow}>
                 <ActivityIndicator color={colors.accent} />
                 <Text style={styles.resultBody}>홈페이지 완성하고 있어요…</Text>
               </View>
-            )}
+            ) : null}
 
             <View style={styles.textActions}>
               {publishedUrl ? (
@@ -401,7 +400,20 @@ const styles = StyleSheet.create({
   },
   resultTitle: { fontSize: 20, fontWeight: '700', color: colors.text },
   resultBody: { fontSize: 17, lineHeight: 24, color: colors.textMuted },
-  resultUrl: { fontSize: 17, lineHeight: 24, color: colors.textMuted },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  resultUrl: { flex: 1, fontSize: 17, lineHeight: 24, fontWeight: '600', color: colors.text },
+  linkCopyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    minHeight: 62,
+    minWidth: 104,
+    borderRadius: radius.md,
+    backgroundColor: colors.accent,
+    paddingHorizontal: spacing.lg,
+  },
+  linkCopyLabel: { fontSize: 18, fontWeight: '700', color: colors.onAccent },
   primary: {
     flexDirection: 'row',
     alignItems: 'center',

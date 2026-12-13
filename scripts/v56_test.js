@@ -98,13 +98,13 @@ test('홈은 네 가지 기능이 정해진 순서로 있다', () => {
   const home = read('src/ui/screens/HomeScreen.tsx');
   const order = [
     "'홈페이지 만들기'",
-    "'홈페이지 링크 카카오톡으로 보내기'",
+    "'홈페이지 링크 보내기'",
     "'인스타·스레드 글 써주세요'",
     "'고객 답장 써주세요'",
   ].map((label) => home.indexOf(label));
   assert.ok(order.every((index) => index >= 0), '네 버튼이 모두 있다');
   assert.deepStrictEqual([...order].sort((a, b) => a - b), order, '순서가 맞다');
-  assert.ok(home.includes('copyHomepageLinkForKakao'), '카톡 버튼은 복사 기능이다');
+  assert.ok(home.includes('homepage?.meta.publishedUrl'), '두 번째 버튼에 주소를 붙여놓는다');
 });
 
 test('홈페이지 만들기는 카톡 공유창을 자동으로 열지 않는다', () => {
@@ -116,7 +116,7 @@ test('홈페이지 만들기는 카톡 공유창을 자동으로 열지 않는�
     builder.indexOf('const build =')
   );
   assert.ok(!publishBody.includes('copyHomepageLinkForKakao'), '만들기 뒤 자동 복사 없음');
-  assert.ok(builder.includes('홈페이지 링크 카카오톡으로 보내기'));
+  assert.ok(builder.includes('카카오톡으로 보내기'));
 });
 
 test('홈페이지가 더 고급스러운 결로 그려지고 앱·서버 CSS가 같다', () => {

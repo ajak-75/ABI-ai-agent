@@ -22,6 +22,7 @@ import { SalesCardCapture } from '../../docs/salesCard';
 import type { SalesCardCaptureHandle } from '../../docs/salesCard';
 import { generateSalesSite } from '../../docs/salesSite';
 import { copyHomepageLinkForKakao, publishHomepage } from '../../homepage/api';
+import { sendHomepageSms } from '../../homepage/sms';
 import { syncAccountBackup } from '../../account/api';
 import { AccountLinkCard } from '../components/AccountLinkCard';
 import { homepageThemeFor } from '../../homepage/hero';
@@ -348,6 +349,34 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
     }
   };
 
+  const [sendingSms, setSendingSms] = useState(false);
+  const [smsNotice, setSmsNotice] = useState<string | null>(null);
+
+  /** 사진이랑 홈페이지 주소를 문자로 보낸다. 번호는 문자 화면에서 고른다. */
+  const sendSms = async () => {
+    if (!result || sendingSms) return;
+    setSendingSms(true);
+    setSmsNotice(null);
+    try {
+      let cardDataUrl: string | null = null;
+      if (heroMode !== 'photo' && !existingMeta?.photoUrl && saved && cardRef.current) {
+        cardDataUrl = await cardRef.current
+          .capture(saved.input, saved.copy)
+          .catch(() => null);
+      }
+      const smsResult = await sendHomepageSms({
+        businessName: clean(name) || profile.companyName,
+        url: result.url,
+        photoUri: heroMode === 'photo' ? photoUri || undefined : undefined,
+        photoUrl: existingMeta?.photoUrl,
+        cardDataUrl,
+      });
+      setSmsNotice(smsResult.message);
+    } finally {
+      setSendingSms(false);
+    }
+  };
+
   const copyLink = async () => {
     if (!result) return;
     try {
@@ -380,26 +409,25 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
               카카오톡에 보내면 사진과 소개가 붙은 카드로 보입니다.
               예약이 들어오면 홈에서 바로 확인하시면 됩니다.
             </Text>
-            <Text selectable style={styles.resultUrl}>
-              {result.url}
-            </Text>
+            <View style={styles.linkRow}>
+              <Text selectable numberOfLines={1} ellipsizeMode="tail" style={styles.resultUrl}>
+                {result.url}
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="복사하기"
+                onPress={() => void copyLink()}
+                style={({ pressed }) => [styles.linkCopyButton, pressed && styles.pressed]}
+              >
+                <Ionicons
+                  name={copied ? 'checkmark-circle' : 'copy-outline'}
+                  size={24}
+                  color={colors.onAccent}
+                />
+                <Text style={styles.linkCopyLabel}>{copied ? '복사했어요' : '복사'}</Text>
+              </Pressable>
+            </View>
           </View>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="홈페이지 주소 복사하기"
-            onPress={() => void copyLink()}
-            style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
-          >
-            <Ionicons
-              name={copied ? 'checkmark-circle' : 'copy-outline'}
-              size={26}
-              color={colors.onAccent}
-            />
-            <Text style={styles.copyButtonText}>
-              {copied ? '복사했어요' : '홈페이지 주소 복사하기'}
-            </Text>
-          </Pressable>
           {copied ? (
             <Text style={styles.copiedNote}>
               복사했어요. 카톡에 붙여넣어주세요.
@@ -409,26 +437,39 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="홈페이지 링크 카카오톡으로 보내기"
+            accessibilityLabel="문자로 보내기"
+            disabled={sendingSms}
+            onPress={() => void sendSms()}
+            style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
+          >
+            {sendingSms ? (
+              <ActivityIndicator color={colors.text} />
+            ) : (
+              <Ionicons name="chatbubble-ellipses-outline" size={22} color={colors.text} />
+            )}
+            <Text style={styles.secondaryText}>문자로 보내기</Text>
+          </Pressable>
+          <Text style={styles.copiedNote}>사진·인사말·링크가 같이 가요</Text>
+          {smsNotice ? <Text style={styles.copiedNote}>{smsNotice}</Text> : null}
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="카카오톡으로 보내기"
             onPress={() => void copyForKakao()}
             style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
           >
             <Ionicons name="copy-outline" size={22} color={colors.text} />
-            <Text style={styles.secondaryText}>홈페이지 링크 카카오톡으로 보내기</Text>
+            <Text style={styles.secondaryText}>카카오톡으로 보내기</Text>
           </Pressable>
-          <Text style={styles.copiedNote}>누르면 복사돼요. 카톡에 붙여넣어주세요</Text>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="예약 확인하기"
-            onPress={() => nav.push({ name: 'reservations', siteId: result.docId })}
-            style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
-          >
-            <Ionicons name="calendar-outline" size={22} color={colors.text} />
-            <Text style={styles.secondaryText}>예약 확인하기</Text>
-          </Pressable>
+          <Text style={styles.copiedNote}>누르면 복사돼요. 카톡에 붙여넣으면 사진 카드로 떠요</Text>
 
           <View style={styles.textActions}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => nav.push({ name: 'reservations', siteId: result.docId })}
+            >
+              <Text style={styles.textAction}>예약 확인하기</Text>
+            </Pressable>
             <Pressable
               accessibilityRole="button"
               onPress={() => nav.replace({ name: 'salesSite', siteId: result.docId })}
@@ -441,6 +482,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
           </View>
 
           <AccountLinkCard mode="prompt" />
+          <SalesCardCapture ref={cardRef} />
         </ScrollView>
       </SafeAreaView>
     );
@@ -906,7 +948,25 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   resultBody: { fontSize: 17, lineHeight: 26, color: colors.textMuted, textAlign: 'center' },
-  resultUrl: { fontSize: 16, lineHeight: 23, color: colors.text, textAlign: 'center' },
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'stretch',
+    gap: spacing.md,
+  },
+  resultUrl: { flex: 1, fontSize: 17, lineHeight: 24, fontWeight: '600', color: colors.text },
+  linkCopyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    minHeight: 62,
+    minWidth: 104,
+    borderRadius: radius.md,
+    backgroundColor: colors.accent,
+    paddingHorizontal: spacing.lg,
+  },
+  linkCopyLabel: { fontSize: 18, fontWeight: '700', color: colors.onAccent },
   textActions: {
     flexDirection: 'row',
     justifyContent: 'center',
