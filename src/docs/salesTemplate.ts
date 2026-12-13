@@ -1,18 +1,21 @@
 /**
- * 1페이지 영업 사이트 렌더러 (v4.1).
+ * 1페이지 매장 홈페이지 렌더러 (v5.9.2 · Editorial).
  *
- * Pure module: no AI, no store, no React — it takes the owner's four answers
- * plus the copy and returns one standalone HTML document that a customer can
- * open on a phone, print, or receive as a file. Keeping it pure lets the
- * offline test suite render and inspect the page without a device.
+ * Pure module: no AI, no store, no React — it takes the owner's answers plus the
+ * copy and returns one standalone HTML document that a customer can open on a
+ * phone, print, or receive as a file. Keeping it pure lets the offline test
+ * suite render and inspect the page without a device.
  *
- * Design: white paper, one charcoal ink, hairlines and whitespace. The only
- * colour is one pastel accent chosen by the industry tone, used for a dot, a
- * rule and the item numbers.
+ * Design: a quiet editorial page — warm ivory paper (#FAF9F6), one deep ink
+ * (#141414), warm hairlines, and a champagne/bronze accent. Serif headlines
+ * (Noto Serif KR · Cormorant Garamond) with a sans body (Pretendard · Noto Sans
+ * KR). No gradients, no neon, no rounded card grid, no badge soup: the photo (or
+ * a hairline monogram when there is none) carries the top, and the sections are
+ * separated by rules and whitespace like a printed lookbook.
  */
 
 import type { SalesTone } from '../store/types';
-import { PAPER_FONT, PASTEL, esc } from './templates';
+import { PAPER_FONT, esc } from './templates';
 
 export interface SalesSiteInput {
   businessName: string;
@@ -46,7 +49,9 @@ export interface SalesCopy {
 }
 
 interface ToneStyle {
+  /** 샴페인·브론즈 계열의 포인트 색 — 장식이 아니라 한 줄과 숫자에만. */
   accent: string;
+  /** 포인트 색 위에 얹는 에스프레소 잉크. */
   accentInk: string;
   /** Small line above the headline — the industry, not a claim. */
   kicker: string;
@@ -58,34 +63,43 @@ interface ToneStyle {
 
 const TONES: Record<SalesTone, ToneStyle> = {
   store: {
-    accent: PASTEL.peach,
-    accentInk: PASTEL.peachInk,
+    accent: '#B08D57',
+    accentInk: '#4A3826',
     kicker: '매장 · 음식점',
     strengthsLabel: '이 가게를 고르는 이유',
     cta: '전화 주문 · 문의',
   },
   teacher: {
-    accent: PASTEL.sky,
-    accentInk: PASTEL.skyInk,
+    accent: '#9C8F63',
+    accentInk: '#413A24',
     kicker: '강사 · 클래스',
     strengthsLabel: '수업에서 얻어 가는 것',
     cta: '수업 문의하기',
   },
   b2b: {
-    accent: PASTEL.mint,
-    accentInk: PASTEL.mintInk,
+    accent: '#8C7B5B',
+    accentInk: '#3B3223',
     kicker: '영업 · B2B',
     strengthsLabel: '우리가 하는 일',
     cta: '상담 · 제안 요청',
   },
   pro: {
-    accent: PASTEL.lavender,
-    accentInk: PASTEL.lavenderInk,
+    accent: '#A07E4E',
+    accentInk: '#3F3020',
     kicker: '전문직 · 서비스',
     strengthsLabel: '업무 분야',
     cta: '상담 예약하기',
   },
 };
+
+/** Paper and ink — 홈페이지·카드가 같은 값을 쓴다. */
+export const EDITORIAL = {
+  paper: '#FAF9F6',
+  ink: '#141414',
+  muted: '#5A544C',
+  line: '#E4DED2',
+  faint: '#8C857A',
+} as const;
 
 export const SALES_TONE_STORY: Record<SalesTone, string> = {
   store: '메뉴·서비스 중심',
@@ -228,13 +242,13 @@ function contactRows(input: SalesSiteInput): ContactRow[] {
 }
 
 function itemHtml(strength: SalesStrength, index: number): string {
-  return `<div class="item">
-        <div class="n">0${index + 1}</div>
-        <div>
+  return `<li class="item">
+        <span class="n">0${index + 1}</span>
+        <div class="item-body">
           <h3>${esc(strength.title)}</h3>
-          ${strength.body ? `<p>${esc(strength.body)}</p>` : ''}
+          ${strength.body && strength.body.trim() ? `<p>${esc(strength.body.trim())}</p>` : ''}
         </div>
-      </div>`;
+      </li>`;
 }
 
 function contactHtml(row: ContactRow): string {
@@ -254,8 +268,15 @@ function contactHtml(row: ContactRow): string {
   return `<div class="crow">${inner}</div>`;
 }
 
-export function renderSalesSite(input: SalesSiteInput, copy: SalesCopy): string {
-  const tone = TONES[input.tone];
+/** 대표 사진은 900KB HTML 한도 안에서만 넣는다 — 넘으면 타이포 히어로로 완성. */
+const MAX_INLINE_PHOTO = 620_000;
+
+export function renderSalesSite(
+  input: SalesSiteInput,
+  copy: SalesCopy,
+  photo?: string | null
+): string {
+  const tone = TONES[input.tone] ?? TONES.store;
   const name = input.businessName.trim();
   const headline = copy.headline.trim() || name;
   const tagline = copy.tagline.trim();
@@ -263,27 +284,29 @@ export function renderSalesSite(input: SalesSiteInput, copy: SalesCopy): string 
   const secondary = secondaryAction(input);
   const rows = contactRows(input);
   const strengths = copy.strengths.filter((item) => item.title.trim()).slice(0, 3);
+  const photoUrl =
+    photo && /^data:image\//.test(photo) && photo.length <= MAX_INLINE_PHOTO ? photo : null;
 
   const introSection = copy.intro.trim()
-    ? `<section>
-      <div class="label">소개</div>
+    ? `<section class="about">
+      <p class="label">소개</p>
       <p class="intro">${esc(copy.intro.trim())}</p>
     </section>`
     : '';
 
   const strengthsSection =
     strengths.length > 0
-      ? `<section>
-      <div class="label">${esc(tone.strengthsLabel)}</div>
-      <div class="strong">${strengths.map(itemHtml).join('')}</div>
+      ? `<section class="signature">
+      <p class="label">${esc(tone.strengthsLabel)}</p>
+      <ol class="items">${strengths.map(itemHtml).join('')}</ol>
     </section>`
       : '';
 
   const contactSection =
     rows.length > 0
-      ? `<section>
-      <div class="label">연락처</div>
-      <div class="contact">${rows.map(contactHtml).join('')}</div>
+      ? `<section class="contact">
+      <p class="label">연락처</p>
+      <div class="rows">${rows.map(contactHtml).join('')}</div>
     </section>`
       : '';
 
@@ -307,73 +330,170 @@ export function renderSalesSite(input: SalesSiteInput, copy: SalesCopy): string 
       )}</a></div>`
     : '';
 
+  const photoBlock = photoUrl
+    ? `<figure class="hero-photo"><img src="${esc(photoUrl)}" alt="${esc(headline)}" /></figure>`
+    : '';
+
+  const monogram = photoUrl
+    ? ''
+    : `<div class="monogram" aria-hidden="true">${esc((headline || name).slice(0, 1))}</div>`;
+
   const title = tagline ? `${name} — ${tagline}` : name;
+  const year = new Date().getFullYear();
 
   return `<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="theme-color" content="#FFFFFF" />
+<meta name="theme-color" content="${EDITORIAL.paper}" />
 <meta property="og:type" content="website" />
 <meta property="og:title" content="${esc(title)}" />
 <meta property="og:description" content="${esc(tagline || copy.intro.trim() || name)}" />
 <title>${esc(title)}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Noto+Serif+KR:wght@300;400;500;600&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet" />
 <style>
   * { box-sizing: border-box; -webkit-text-size-adjust: 100%; }
   html, body { margin: 0; padding: 0; }
   body {
     font-family: ${PAPER_FONT};
-    background: #F4F3F0;
-    color: #111111;
-    font-size: 15px;
-    line-height: 1.7;
+    background: ${EDITORIAL.paper};
+    color: ${EDITORIAL.ink};
+    font-size: 15.5px;
+    line-height: 1.75;
     -webkit-font-smoothing: antialiased;
   }
-  .page { background: #FFFFFF; max-width: 760px; margin: 0 auto; min-height: 100vh; }
-  .hero { padding: 62px 26px 46px; }
-  .kicker { display: flex; align-items: center; gap: 10px; font-size: 9.5px; letter-spacing: 2.2px; font-weight: 700; text-transform: uppercase; color: ${tone.accentInk}; }
-  .kicker:before { content: ''; width: 22px; height: 1px; background: ${tone.accent}; display: block; }
-  h1 { font-size: clamp(32px, 7.6vw, 52px); line-height: 1.14; letter-spacing: -1.6px; font-weight: 600; margin: 22px 0 16px; word-break: keep-all; }
-  .tagline { font-size: clamp(15px, 3.4vw, 17.5px); line-height: 1.68; color: #3A3A40; margin: 0; max-width: 26em; word-break: keep-all; }
-  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 32px; }
-  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 26px; border-radius: 10px; background: #111111; color: #FFFFFF; font-size: 14.5px; font-weight: 600; letter-spacing: 0.2px; text-decoration: none; }
-  .btn.ghost { background: #FFFFFF; color: #111111; border: 1px solid #DCDCD6; }
-  section { padding: 42px 26px; border-top: 1px solid #EFEFEB; }
-  .label { display: flex; align-items: center; gap: 10px; font-size: 9.5px; letter-spacing: 2.2px; font-weight: 700; text-transform: uppercase; color: #9A9AA0; margin-bottom: 24px; }
-  .label:before { content: ''; width: 16px; height: 1px; background: ${tone.accent}; display: block; }
-  .intro { font-size: 15.5px; line-height: 1.85; color: #2C2C32; margin: 0; max-width: 30em; word-break: keep-all; }
-  .strong { display: grid; }
-  .item { display: grid; grid-template-columns: 38px 1fr; gap: 12px; padding: 20px 0; border-top: 1px solid #F2F1EE; }
+  .page { max-width: 720px; margin: 0 auto; background: ${EDITORIAL.paper}; min-height: 100vh; }
+  .serif { font-family: 'Noto Serif KR', 'Cormorant Garamond', 'Apple SD Gothic Neo', serif; }
+
+  /* ── Hero ───────────────────────────────────────────── */
+  .hero { padding: 44px 26px 46px; }
+  .hero.photo { padding: 0 26px 44px; }
+  .hero-photo { margin: 0 -26px 30px; }
+  .hero-photo img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+  .monogram {
+    width: 88px; height: 88px; margin: 0 0 34px;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid ${EDITORIAL.line};
+    font-family: 'Cormorant Garamond', 'Noto Serif KR', serif;
+    font-size: 38px; line-height: 1; font-weight: 500;
+    color: ${tone.accentInk}; letter-spacing: 0;
+  }
+  .kicker {
+    display: flex; align-items: center; gap: 12px; margin: 0;
+    font-size: 10px; letter-spacing: 0.32em; font-weight: 600;
+    color: ${tone.accentInk};
+  }
+  .kicker:before { content: ''; width: 26px; height: 1px; background: ${tone.accent}; display: block; }
+  h1 {
+    font-family: 'Noto Serif KR', 'Cormorant Garamond', serif;
+    font-size: clamp(34px, 8.8vw, 56px);
+    line-height: 1.18; letter-spacing: -0.035em; font-weight: 500;
+    margin: 20px 0 14px; word-break: keep-all;
+  }
+  .tagline {
+    font-family: 'Noto Serif KR', 'Cormorant Garamond', serif;
+    font-size: clamp(15.5px, 3.6vw, 17.5px); line-height: 1.75;
+    color: ${EDITORIAL.muted}; margin: 0; max-width: 26em; word-break: keep-all; font-weight: 400;
+  }
+  .rule { height: 1px; background: ${EDITORIAL.line}; margin: 34px 0 0; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 52px; padding: 0 26px; border-radius: 2px;
+    background: ${EDITORIAL.ink}; color: #FFFFFF;
+    font-size: 14.5px; font-weight: 600; letter-spacing: 0.02em; text-decoration: none;
+  }
+  .btn.ghost { background: transparent; color: ${EDITORIAL.ink}; border: 1px solid ${EDITORIAL.ink}; }
+
+  /* ── Sections ───────────────────────────────────────── */
+  section { padding: 40px 26px 42px; border-top: 1px solid ${EDITORIAL.line}; }
+  .label {
+    display: flex; align-items: center; gap: 12px; margin: 0 0 22px;
+    font-size: 10px; letter-spacing: 0.32em; font-weight: 600;
+    color: ${tone.accentInk};
+  }
+  .label:before { content: ''; width: 18px; height: 1px; background: ${tone.accent}; display: block; }
+  .intro {
+    font-family: 'Noto Serif KR', 'Cormorant Garamond', serif;
+    font-size: 16.5px; line-height: 1.95; color: #2A2622;
+    margin: 0; max-width: 30em; word-break: keep-all;
+  }
+  .items { list-style: none; margin: 0; padding: 0; }
+  .item {
+    display: grid; grid-template-columns: 44px 1fr; gap: 8px;
+    padding: 22px 0; border-top: 1px solid ${EDITORIAL.line};
+  }
   .item:first-child { border-top: 0; padding-top: 0; }
   .item:last-child { padding-bottom: 0; }
-  .item .n { font-size: 10px; letter-spacing: 1.2px; font-weight: 700; color: #A1A1AA; padding-top: 6px; }
-  .item h3 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.35px; line-height: 1.45; word-break: keep-all; }
-  .item p { margin: 6px 0 0; font-size: 13.5px; line-height: 1.75; color: #71717A; word-break: keep-all; }
-  .contact { display: grid; }
-  .crow { display: flex; align-items: center; gap: 14px; padding: 16px 0; border-top: 1px solid #F2F1EE; text-decoration: none; color: inherit; }
-  .crow:first-child { border-top: 0; }
-  .crow .k { flex: none; width: 74px; font-size: 11px; letter-spacing: 1.1px; color: #9A9AA0; }
-  .crow .v { flex: 1; font-size: 14.5px; font-weight: 600; text-align: right; word-break: break-all; }
-  .crow .arrow { flex: none; color: #C4C4CB; font-size: 12px; }
-  .copy { flex: none; border: 1px solid #DCDCD6; background: #FFFFFF; color: #111111; font-family: inherit; font-size: 11px; font-weight: 600; padding: 6px 10px; border-radius: 8px; }
-  .copy:active { background: #F7F7F5; }
-  .closing-block { padding-bottom: 54px; }
-  .closing { margin: 0; font-size: 15px; line-height: 1.8; color: #2C2C32; word-break: keep-all; }
-  .foot { padding: 26px 26px 40px; border-top: 1px solid #EFEFEB; display: flex; justify-content: space-between; gap: 12px; font-size: 9.5px; letter-spacing: 0.4px; color: #A1A1AA; }
+  .item .n {
+    font-family: 'Cormorant Garamond', serif; font-size: 15px; line-height: 1.5;
+    letter-spacing: 0.08em; color: ${tone.accentInk}; padding-top: 3px;
+  }
+  .item-body h3 {
+    margin: 0; font-family: 'Noto Serif KR', 'Cormorant Garamond', serif;
+    font-size: 19px; line-height: 1.55; font-weight: 500; letter-spacing: -0.015em;
+    word-break: keep-all; color: ${EDITORIAL.ink};
+  }
+  .item-body p { margin: 8px 0 0; font-size: 14.5px; line-height: 1.85; color: ${EDITORIAL.muted}; word-break: keep-all; }
+
+  .rows { display: grid; }
+  .crow {
+    display: flex; align-items: center; gap: 14px; padding: 17px 0;
+    border-top: 1px solid ${EDITORIAL.line}; text-decoration: none; color: inherit;
+  }
+  .crow:first-child { border-top: 0; padding-top: 0; }
+  .crow .k { flex: none; width: 76px; font-size: 11px; letter-spacing: 0.2em; color: ${EDITORIAL.faint}; }
+  .crow .v {
+    flex: 1; text-align: right; font-family: 'Noto Serif KR', serif;
+    font-size: 16px; font-weight: 500; letter-spacing: -0.01em; word-break: break-all;
+  }
+  .crow .arrow { flex: none; color: ${tone.accent}; font-size: 13px; }
+  .copy {
+    flex: none; border: 1px solid ${EDITORIAL.line}; background: transparent;
+    color: ${EDITORIAL.ink}; font-family: inherit; font-size: 11px; font-weight: 600;
+    letter-spacing: 0.08em; padding: 7px 12px; border-radius: 2px;
+  }
+  .copy:active { background: #F2EEE6; }
+  .closing-block { padding-top: 38px; padding-bottom: 54px; }
+  .closing {
+    margin: 0; font-family: 'Noto Serif KR', 'Cormorant Garamond', serif;
+    font-size: 17px; line-height: 1.9; color: #2A2622; word-break: keep-all;
+  }
+  .foot {
+    padding: 26px 26px 46px; border-top: 1px solid ${EDITORIAL.line};
+    display: flex; justify-content: space-between; gap: 12px;
+    font-size: 10.5px; letter-spacing: 0.18em; color: ${EDITORIAL.faint};
+  }
   .bar { display: none; }
+
+  @media (min-width: 700px) {
+    .hero-photo img { aspect-ratio: 16 / 9; }
+  }
   @media (max-width: 640px) {
-    .hero { padding: 46px 22px 36px; }
-    section { padding: 34px 22px; }
+    .hero { padding: 34px 22px 38px; }
+    .hero.photo { padding: 0 22px 36px; }
+    .hero-photo { margin: 0 -22px 26px; }
+    section { padding: 32px 22px 34px; }
     .foot { padding: 22px 22px 96px; }
-    .actions .btn { flex: 1 1 auto; }
+    .actions { flex-direction: column; align-items: stretch; }
+    .actions .btn { width: 100%; }
     .bar {
       display: flex; position: fixed; left: 0; right: 0; bottom: 0;
       align-items: center; justify-content: space-between; gap: 14px;
-      padding: 10px 18px calc(10px + env(safe-area-inset-bottom));
-      background: rgba(255, 255, 255, 0.97); border-top: 1px solid #EFEFEB;
-      backdrop-filter: blur(8px);
+      padding: 11px 18px calc(11px + env(safe-area-inset-bottom));
+      background: rgba(250, 249, 246, 0.96); border-top: 1px solid ${EDITORIAL.line};
+      backdrop-filter: blur(10px);
     }
-    .bar .who { font-size: 12px; font-weight: 700; letter-spacing: 0.2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .bar .call { flex: none; display: inline-flex; align-items: center; min-height: 42px; padding: 0 20px; border-radius: 9px; background: #111111; color: #FFFFFF; font-size: 13.5px; font-weight: 600; text-decoration: none; }
+    .bar .who {
+      font-family: 'Noto Serif KR', serif; font-size: 13.5px; font-weight: 500;
+      letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .bar .call {
+      flex: none; display: inline-flex; align-items: center; min-height: 44px;
+      padding: 0 20px; border-radius: 2px; background: ${EDITORIAL.ink};
+      color: #FFFFFF; font-size: 13.5px; font-weight: 600; text-decoration: none;
+    }
   }
   @media print {
     body { background: #FFFFFF; }
@@ -382,12 +502,16 @@ export function renderSalesSite(input: SalesSiteInput, copy: SalesCopy): string 
     section { break-inside: avoid; }
   }
 </style></head>
-<body><div class="page">
-  <div class="hero">
-    <div class="kicker">${esc(tone.kicker)}</div>
-    <h1>${esc(headline)}</h1>
-    ${tagline ? `<p class="tagline">${esc(tagline)}</p>` : ''}
-    ${actions}
+<body><main class="page">
+  <div class="hero${photoUrl ? ' photo' : ''}">
+    ${photoBlock}
+    <div class="hero-body">
+      ${monogram}
+      <p class="kicker">${esc(tone.kicker)}</p>
+      <h1>${esc(headline)}</h1>
+      ${tagline ? `<p class="tagline">${esc(tagline)}</p>` : ''}
+      ${actions ? `<div class="rule"></div>${actions}` : ''}
+    </div>
   </div>
 
   ${introSection}
@@ -395,9 +519,9 @@ export function renderSalesSite(input: SalesSiteInput, copy: SalesCopy): string 
   ${contactSection}
   ${closing}
 
-  <div class="foot"><span>© ${new Date().getFullYear()} ${esc(name)}</span><span>1PAGE SALES SITE</span></div>
+  <div class="foot"><span>${esc(name)}</span><span>© ${year}</span></div>
   ${bar}
-</div>
+</main>
 <script>
   (function () {
     function copyText(text) {

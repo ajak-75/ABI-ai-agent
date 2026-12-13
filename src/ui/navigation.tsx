@@ -50,7 +50,10 @@ export type AppRoute =
   | { key: string; name: 'miniapp'; appId: string }
   /** v4.1 · 1페이지 영업 사이트: 4칸 입력 → 미리보기 → 파일 공유. */
   | { key: string; name: 'salesBuilder'; siteId?: string }
-  | { key: string; name: 'salesSite'; siteId: string };
+  | { key: string; name: 'salesSite'; siteId: string }
+  /** v5.9.2 — 첫 화면의 네 번째·세 번째 기능. */
+  | { key: string; name: 'sns'; siteId?: string }
+  | { key: string; name: 'reply'; siteId?: string };
 
 export type RouteInput =
   | { name: 'chat'; staffId: string | null }
@@ -58,7 +61,9 @@ export type RouteInput =
   | { name: 'viewer'; documentId: string }
   | { name: 'miniapp'; appId: string }
   | { name: 'salesBuilder'; siteId?: string }
-  | { name: 'salesSite'; siteId: string };
+  | { name: 'salesSite'; siteId: string }
+  | { name: 'sns'; siteId?: string }
+  | { name: 'reply'; siteId?: string };
 
 interface NavValue {
   stack: AppRoute[];

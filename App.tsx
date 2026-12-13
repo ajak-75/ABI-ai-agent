@@ -8,18 +8,21 @@ import { colors, spacing, typeScale } from './src/theme';
 import { AppProvider, useApp } from './src/ui/AppContext';
 import { AppNavProvider, useAppNav } from './src/ui/navigation';
 import { PromoCardHost } from './src/ui/components/PromoCardHost';
+import { CustomerReplyScreen } from './src/ui/screens/CustomerReplyScreen';
+import { SalesHomeScreen } from './src/ui/screens/SalesHomeScreen';
 import { SalesSiteBuilderScreen } from './src/ui/screens/SalesSiteBuilderScreen';
 import { SalesSiteScreen } from './src/ui/screens/SalesSiteScreen';
+import { SnsWriterScreen } from './src/ui/screens/SnsWriterScreen';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {
   // Splash control is best effort.
 });
 
 /**
- * 앱의 첫 화면 — 아비 영업본부장.
+ * 앱의 첫 화면 — 네 개의 큰 버튼.
  *
- * 발송 키트가 위에 열려 있을 때도 이 화면은 살아 있어야 뒤로 왔을 때 적어 둔
- * 내용이 그대로 있다. 대신 뒤에 가려진 동안에는 터치·읽기 대상에서 뺀다.
+ * 다른 화면이 위에 열려 있을 때도 살아 있어야 뒤로 왔을 때 그대로다. 대신
+ * 뒤에 가려진 동안에는 터치·읽기 대상에서 뺀다.
  */
 function HomeScreen() {
   const { stack } = useAppNav();
@@ -31,7 +34,7 @@ function HomeScreen() {
       accessibilityElementsHidden={covered}
       importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
     >
-      <SalesSiteBuilderScreen embedded />
+      <SalesHomeScreen />
     </View>
   );
 }
@@ -52,6 +55,12 @@ function Overlay() {
       ) : null}
       {route.name === 'salesSite' ? (
         <SalesSiteScreen key={route.key} siteId={route.siteId} />
+      ) : null}
+      {route.name === 'sns' ? (
+        <SnsWriterScreen key={route.key} siteId={route.siteId} />
+      ) : null}
+      {route.name === 'reply' ? (
+        <CustomerReplyScreen key={route.key} siteId={route.siteId} />
       ) : null}
     </View>
   );

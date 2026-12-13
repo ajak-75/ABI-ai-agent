@@ -147,13 +147,14 @@ check('hosting: one https origin, display form drops the scheme', () => {
   assert.ok(!isHostedUrl(undefined));
 });
 
-check('tone: each industry keeps its own pastel accent', () => {
+check('tone: each industry keeps its own bronze accent', () => {
   const store = salesToneStyle('store');
   const teacher = salesToneStyle('teacher');
-  assert.strictEqual(store.accent, '#FADCD9');
-  assert.strictEqual(teacher.accent, '#D6E8FA');
+  assert.strictEqual(store.accent, '#B08D57');
+  assert.strictEqual(teacher.accent, '#9C8F63');
   assert.notStrictEqual(store.accent, teacher.accent);
   assert.ok(store.kicker.length > 0);
+  [store, teacher].forEach((style) => assert.ok(/^#[0-9A-F]{6}$/i.test(style.accent)));
 });
 
 const failed = results.filter(([, ok]) => !ok);

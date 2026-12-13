@@ -97,22 +97,48 @@ check('booking link becomes the main call to action', () => {
   assert.ok(withoutBooking.includes('전화 주문 · 문의'), 'falls back to the tone CTA');
 });
 
-check('white luxury shell: paper white, one hairline system', () => {
+check('editorial shell: ivory paper, warm hairlines, no AI gradient', () => {
   const html = renderSalesSite(baseInput, localSalesCopy(baseInput));
-  assert.ok(html.includes('background: #FFFFFF'));
-  assert.ok(html.includes('#EFEFEB'), 'hairline rules');
+  assert.ok(html.includes('background: #FAF9F6'), 'warm ivory paper');
+  assert.ok(html.includes('color: #141414'), 'deep ink');
+  assert.ok(html.includes('#E4DED2'), 'warm hairline rules');
+  assert.ok(html.includes('Noto Serif KR'), 'serif headline typeface');
   assert.ok(!/linear-gradient/i.test(html), 'no glossy gradient');
+  assert.ok(!/#7C3AED|#A78BFA|#22D3EE/i.test(html), 'no violet/neon AI palette');
 });
 
-check('industry tone changes the accent colour only', () => {
+check('no-photo hero is a hairline monogram, not an empty box', () => {
+  const html = renderSalesSite(baseInput, localSalesCopy(baseInput));
+  assert.ok(html.includes('class="monogram"'), 'monogram block');
+  assert.ok(html.includes('>모<'), 'first letter of the shop name');
+  assert.ok(!html.includes('class="hero-photo"'), 'no empty photo frame');
+});
+
+check('owner photo becomes a full-bleed editorial hero', () => {
+  const photo = `data:image/jpeg;base64,${'A'.repeat(2000)}`;
+  const html = renderSalesSite(baseInput, localSalesCopy(baseInput), photo);
+  assert.ok(html.includes('class="hero-photo"'), 'photo figure');
+  assert.ok(html.includes(photo), 'photo embedded');
+  assert.ok(!html.includes('class="monogram"'), 'monogram yields to the photo');
+});
+
+check('oversized photo falls back to the typographic hero', () => {
+  const huge = `data:image/jpeg;base64,${'A'.repeat(700000)}`;
+  const html = renderSalesSite(baseInput, localSalesCopy(baseInput), huge);
+  assert.ok(!html.includes('class="hero-photo"'), 'too big to inline');
+  assert.ok(html.includes('class="monogram"'), 'typographic hero instead');
+});
+
+check('industry tone is a quiet bronze variation, never candy colour', () => {
   const store = renderSalesSite(baseInput, localSalesCopy(baseInput));
   const b2b = renderSalesSite(
     { ...baseInput, tone: 'b2b' },
     localSalesCopy({ ...baseInput, tone: 'b2b' })
   );
-  assert.ok(store.includes('#FADCD9'), 'store = peach');
-  assert.ok(b2b.includes('#D5EFE3'), 'b2b = mint');
-  assert.ok(!b2b.includes('#FADCD9'), 'no leftover peach in b2b');
+  assert.ok(store.includes('#B08D57'), 'store = champagne bronze');
+  assert.ok(b2b.includes('#8C7B5B'), 'b2b = deep taupe bronze');
+  assert.ok(!b2b.includes('#B08D57'), 'no leftover store bronze in b2b');
+  assert.ok(!/#FADCD9|#D6E8FA|#D5EFE3/i.test(store + b2b), 'pastel candy retired');
 });
 
 check('owner input is escaped, never executed', () => {

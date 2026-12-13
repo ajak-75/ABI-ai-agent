@@ -25,7 +25,6 @@ import { colors, radius, spacing, typeScale } from '../../theme';
 import { useApp } from '../AppContext';
 import { noFocusRing } from '../inputStyles';
 import { BackHeader } from '../components/BackHeader';
-import { DirectorCharacter } from '../components/DirectorCharacter';
 import { DirectorLoading } from '../components/DirectorLoading';
 import { useAppNav } from '../navigation';
 
@@ -64,13 +63,7 @@ function clean(value: string): string {
  *
  * 글씨는 50대 대표님이 안경 없이 읽는 크기다(제목 29, 섹션 19, 본문 17.5, 설명 15.5).
  */
-export function SalesSiteBuilderScreen({
-  siteId,
-  embedded = false,
-}: {
-  siteId?: string;
-  embedded?: boolean;
-}) {
+export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
   const nav = useAppNav();
   const { bumpVersion, version } = useApp();
 
@@ -190,7 +183,7 @@ export function SalesSiteBuilderScreen({
         booking: clean(booking),
         tone,
       };
-      const generated = await generateSalesSite(input);
+      const generated = await generateSalesSite(input, { photo });
       const meta = {
         ...generated.meta,
         salesCopy: generated.copy,
@@ -227,7 +220,8 @@ export function SalesSiteBuilderScreen({
       });
       if (generated.aiNote) await store.recordAudit('sales_site.ai_fallback', generated.aiNote);
       bumpVersion();
-      nav.push({ name: 'salesSite', siteId: saved.id });
+      // 만든 화면으로 바꿔 끼운다 — 뒤로 가면 바로 첫 화면(네 버튼)이다.
+      nav.replace({ name: 'salesSite', siteId: saved.id });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : '영업 사이트를 만들지 못했습니다.');
     } finally {
@@ -276,26 +270,6 @@ export function SalesSiteBuilderScreen({
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {embedded ? (
-          <View style={styles.intro}>
-            <View style={styles.heroRow}>
-              <DirectorCharacter
-                size={96}
-                testID="director-character"
-                accessibilityLabel="아비 영업본부장 캐릭터"
-              />
-              <View style={styles.heroText}>
-                <Text style={styles.brandLine}>ABI · 영업본부장</Text>
-                <Text style={styles.display}>아비 영업본부장</Text>
-              </View>
-            </View>
-            <Text style={styles.lede}>
-              가게 이야기만 적어 주세요. 홈페이지와 손님께 보낼 링크·인사말·홍보 카드를
-              한 번에 만들어 드립니다.
-            </Text>
-          </View>
-        ) : null}
-
         <Text style={styles.toneTitle}>업종 톤</Text>
         <View style={styles.toneGrid}>
           {TONES.map((item) => {
@@ -474,20 +448,12 @@ export function SalesSiteBuilderScreen({
     </KeyboardAvoidingView>
   );
 
-  if (embedded) {
-    return (
-      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-        {body}
-      </SafeAreaView>
-    );
-  }
-
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
       <BackHeader
         eyebrow="영업본부장"
-        title={siteId ? '홈페이지 고치기' : '내 가게 홈페이지'}
-        subtitle={siteId ? '고치면 같은 링크에 바로 반영됩니다' : '5칸만 채우면 바로 완성됩니다'}
+        title={siteId ? '홈페이지 고치기' : '매장 홈페이지 만들기'}
+        subtitle={siteId ? '고치면 같은 링크에 바로 반영됩니다' : '가게 이야기만 적으면 됩니다'}
         onBack={nav.back}
       />
       {body}
@@ -504,17 +470,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.lg,
     paddingBottom: spacing.xxl,
-  },
-  intro: { marginBottom: spacing.xl },
-  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  heroText: { flex: 1, gap: 2 },
-  brandLine: {
-    ...typeScale.wordmark,
-    color: colors.textMuted,
-  },
-  display: {
-    ...typeScale.hero,
-    color: colors.text,
   },
   lede: {
     ...typeScale.helper,

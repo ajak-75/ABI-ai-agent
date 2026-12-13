@@ -76,9 +76,13 @@ function mergeCopy(base: SalesCopy, raw: Record<string, unknown>): SalesCopy {
   const aiStrengths = Array.isArray(raw.strengths) ? raw.strengths : [];
   const strengths = base.strengths.map((item, index) => {
     const candidate = aiStrengths[index];
+    // 사장님이 이미 완전한 문장으로 적었으면 설명을 덧붙이지 않는다 — 같은 말을
+    // 두 번 쓰면 AI가 쓴 티가 나고, 짧은 낱말 하나일 때만 한 줄 설명이 도움이 된다.
+    const alreadySentence =
+      /(습니다|입니다|해요|돼요|됩니다|드립니다|합니다)[.!]?$/.test(item.title) || item.title.length >= 18;
     const body =
-      candidate && typeof candidate === 'object'
-        ? oneLine((candidate as Record<string, unknown>).body, 70)
+      !alreadySentence && candidate && typeof candidate === 'object'
+        ? oneLine((candidate as Record<string, unknown>).body, 60)
         : '';
     return { title: item.title, body };
   });
@@ -129,7 +133,10 @@ export function salesMetaOf(
   };
 }
 
-export async function generateSalesSite(rawInput: SalesSiteInput): Promise<GeneratedSalesSite> {
+export async function generateSalesSite(
+  rawInput: SalesSiteInput,
+  options: { photo?: string | null } = {}
+): Promise<GeneratedSalesSite> {
   const input = normalizeSalesInput(rawInput);
   const base = localSalesCopy(input);
   let copy = base;
@@ -172,7 +179,7 @@ export async function generateSalesSite(rawInput: SalesSiteInput): Promise<Gener
   }
 
   const title = input.businessName || '내 가게 영업 사이트';
-  const html = renderSalesSite(input, copy);
+  const html = renderSalesSite(input, copy, options.photo ?? null);
   return {
     title,
     html,

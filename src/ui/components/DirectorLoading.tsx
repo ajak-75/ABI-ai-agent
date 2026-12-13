@@ -119,8 +119,8 @@ const styles = StyleSheet.create({
   frame: {
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceMuted,
+    borderColor: '#E5E5E0',
+    backgroundColor: '#FFFFFF',
   },
   image: {
     width: '100%',
