@@ -25,10 +25,10 @@ export function BackHeader({ title, subtitle, onBack, right, eyebrow }: BackHead
         accessibilityLabel="뒤로"
         accessibilityRole="button"
         onPress={onBack}
-        hitSlop={8}
+        hitSlop={10}
         style={({ pressed }) => [styles.back, pressed && styles.pressed]}
       >
-        <Ionicons name="arrow-back" size={18} color={colors.text} />
+        <Ionicons name="arrow-back" size={24} color={colors.text} />
         <Text style={styles.backLabel}>뒤로</Text>
       </Pressable>
 
@@ -62,7 +62,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.divider,
-    minHeight: 56,
+    minHeight: 64,
   },
   back: {
     flexDirection: 'row',
@@ -70,37 +70,37 @@ const styles = StyleSheet.create({
     gap: 3,
     paddingHorizontal: 6,
     paddingVertical: 8,
-    minWidth: 62,
+    minWidth: 0,
   },
   backLabel: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: 17,
+    fontWeight: '700',
     letterSpacing: 0.2,
     color: colors.text,
   },
   titleBlock: { flex: 1, alignItems: 'center', gap: 1 },
   eyebrow: {
-    fontSize: 9,
+    fontSize: 11.5,
     fontWeight: '700',
     letterSpacing: 1.2,
-    color: colors.textFaint,
+    color: colors.textMuted,
     textTransform: 'uppercase',
   },
   title: {
-    fontSize: 15.5,
-    fontWeight: '600',
-    letterSpacing: -0.3,
+    fontSize: 18.5,
+    fontWeight: '700',
+    letterSpacing: -0.4,
     color: colors.text,
     maxWidth: '100%',
   },
   subtitle: {
-    fontSize: 10.5,
+    fontSize: 14,
     letterSpacing: 0.1,
     color: colors.textMuted,
     maxWidth: '100%',
   },
   right: {
-    minWidth: 62,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-end',

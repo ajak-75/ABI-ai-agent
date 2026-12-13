@@ -14,16 +14,16 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { printHtml, saveImage, shareHtmlFile, shareImage, shareText } from '../../docs/export';
+import { saveImage, shareImage, shareText } from '../../docs/export';
 import { generateGreeting, composeShareText, localGreeting } from '../../docs/greeting';
-import { prettyUrl, publishSalesSite } from '../../docs/hosting';
+import { publishSalesSite } from '../../docs/hosting';
 import type { PromoCardData } from '../../docs/promoCard';
 import { salesToneStyle } from '../../docs/salesTemplate';
 import type { SalesCopy, SalesSiteInput } from '../../docs/salesTemplate';
 import { getStore, formatRelativeTime } from '../../store';
 import type { DocumentMeta, VaultDocument } from '../../store/types';
 import { SALES_TONE_LABELS } from '../../store/types';
-import { colors, radius, spacing } from '../../theme';
+import { colors, radius, spacing, typeScale } from '../../theme';
 import { confirmAction } from '../confirm';
 import { useApp } from '../AppContext';
 import { BackHeader } from '../components/BackHeader';
@@ -62,14 +62,22 @@ function copyFromMeta(meta: DocumentMeta, title: string): SalesCopy {
   };
 }
 
+/** 긴 주소를 두 줄로 나눈다 — https:// 부분과 /주소 부분. */
+function splitUrl(url: string): { origin: string; path: string } {
+  const match = /^(https?:\/\/[^/]+)(\/.*)?$/.exec(url);
+  if (!match) return { origin: url, path: '' };
+  return { origin: match[1], path: match[2] ?? '' };
+}
+
 /**
- * 발송 키트 (v4.2).
+ * 발송 키트 (v5.9).
  *
- * 손님에게 보낼 순서 그대로 한 화면에 담았다.
- *   01 실제 홈페이지 링크 — 복사 / 열어보기
- *   02 손님용 인사말 — 수정 가능 / 인사말+링크 복사 / 카톡·문자 공유
- *   03 홍보 카드 이미지 — 공유 / 저장
- *   04 홈페이지 미리보기 + 보조 수단(HTML 파일·코드·PDF)
+ * 손님에게 보낼 순서 그대로, 딱 네 가지다.
+ *   01 홈페이지 링크 — 크게 보이고 [링크 복사] · [열어보기]
+ *   02 손님께 보낼 인사말 — 고칠 수 있고 [인사말+링크 복사] · [카톡·문자 보내기]
+ *   03 홍보 카드 이미지 — 1080×1350 카드 · [이미지 공유] · [사진첩 저장]
+ *   04 만든 홈페이지 미리보기 — 실제 만들어진 홈페이지
+ * 개발자용 보조 수단(HTML 파일·코드·PDF)은 걷어냈다.
  */
 export function SalesSiteScreen({ siteId }: { siteId: string }) {
   const nav = useAppNav();
@@ -82,6 +90,8 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
   const [card, setCard] = useState<string | null>(null);
   const [cardBusy, setCardBusy] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** 인사말이 길면 입력창도 같이 자란다 — 잘린 줄이 보이지 않게. */
+  const [greetingHeight, setGreetingHeight] = useState(200);
 
   const publishing = useRef(false);
   const cardJob = useRef(0);
@@ -95,7 +105,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
         const found = await store.getDocument(siteId);
         if (cancelled) return;
         if (!found || found.kind !== 'sales_page') {
-          setError('영업 사이트를 찾지 못했습니다. 보관함에서 지워졌을 수 있습니다.');
+          setError('홈페이지를 찾지 못했습니다. 지워졌을 수 있습니다.');
           return;
         }
         setSite(found);
@@ -109,7 +119,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
         else setLink({ status: 'live', url: found.meta.siteUrl });
       } catch (caught) {
         if (!cancelled) {
-          setError(caught instanceof Error ? caught.message : '영업 사이트를 불러오지 못했습니다.');
+          setError(caught instanceof Error ? caught.message : '홈페이지를 불러오지 못했습니다.');
         }
       }
     })();
@@ -157,7 +167,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
         kicker: tone.kicker,
         strengths: copy.strengths.map((item) => item.title).filter(Boolean).slice(0, 3),
         phone: input.phone,
-        link: url ? prettyUrl(url) : '',
+        link: url ? url.replace(/^https?:\/\//, '') : '',
         accent: tone.accent,
         accentInk: tone.accentInk,
         photo: meta.photo ?? null,
@@ -265,19 +275,6 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
     await patchMeta({ greeting });
   };
 
-  const toggleFavorite = async () => {
-    const doc = savedRef.current;
-    if (!doc) return;
-    const store = await getStore();
-    const next = await store.updateDocument(doc.id, { favorite: !doc.favorite });
-    if (next) {
-      savedRef.current = next;
-      setSite(next);
-    }
-    bumpVersion();
-    setNotice(next?.favorite ? '즐겨찾기에 저장했습니다.' : '즐겨찾기를 해제했습니다.');
-  };
-
   const url = link.status === 'live' ? link.url : savedRef.current?.meta.siteUrl ?? null;
 
   const copyLink = async () => {
@@ -330,42 +327,16 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
     setBusy(false);
   };
 
-  const shareFile = async () => {
-    const doc = savedRef.current;
-    if (!doc || busy) return;
-    setBusy(true);
-    const result = await shareHtmlFile(doc.html, doc.title, doc.title);
-    setNotice(result.message);
-    setBusy(false);
-  };
-
-  const copyCode = async () => {
-    const doc = savedRef.current;
-    if (!doc) return;
-    await Clipboard.setStringAsync(doc.html);
-    setNotice('HTML 코드를 복사했습니다.');
-  };
-
-  const print = async () => {
-    const doc = savedRef.current;
-    if (!doc || busy) return;
-    setBusy(true);
-    const result = await printHtml(doc.html, doc.title);
-    setNotice(result.message);
-    setBusy(false);
-  };
-
   const edit = () => {
     if (!site) return;
-    // 수정 화면이 끝나면 새 결과 화면 하나만 남도록 replace — 뒤로 가면
-    // 목록/첫 탭으로 돌아가고, 고치기 전 화면이 겹쳐 보이지 않는다.
+    // 수정 화면이 끝나면 새 결과 화면 하나만 남도록 replace.
     nav.replace({ name: 'salesBuilder', siteId: site.id });
   };
 
   const remove = () => {
     if (!site) return;
     confirmAction(
-      { title: '이 영업 사이트를 지울까요?', message: site.title, confirmLabel: '지우기' },
+      { title: '이 홈페이지를 지울까요?', message: site.title, confirmLabel: '지우기' },
       () => {
         void (async () => {
           const store = await getStore();
@@ -384,12 +355,13 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
   };
 
   const toneLabel = site?.meta.tone ? SALES_TONE_LABELS[site.meta.tone] : null;
+  const split = url ? splitUrl(url) : null;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
       <BackHeader
-        eyebrow="ABI 영업본부장"
-        title={site?.title ?? '영업 사이트'}
+        eyebrow="영업본부장"
+        title={site?.title ?? '내 가게 홈페이지'}
         subtitle={
           site
             ? `${toneLabel ? `${toneLabel} · ` : ''}${
@@ -398,40 +370,11 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
             : undefined
         }
         onBack={nav.back}
-        right={
-          <>
-            <Pressable
-              accessibilityLabel="영업 사이트 수정"
-              onPress={edit}
-              style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-            >
-              <Ionicons name="pencil-outline" size={16} color={colors.textMuted} />
-            </Pressable>
-            <Pressable
-              accessibilityLabel="즐겨찾기"
-              onPress={() => void toggleFavorite()}
-              style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-            >
-              <Ionicons
-                name={site?.favorite ? 'star' : 'star-outline'}
-                size={16}
-                color={site?.favorite ? colors.warning : colors.textMuted}
-              />
-            </Pressable>
-            <Pressable
-              accessibilityLabel="영업 사이트 삭제"
-              onPress={remove}
-              style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-            >
-              <Ionicons name="trash-outline" size={15} color={colors.textMuted} />
-            </Pressable>
-          </>
-        }
       />
 
       {!site ? (
         <View style={styles.center}>
-          <Text style={styles.error}>{error ?? '영업 사이트를 불러오는 중…'}</Text>
+          <Text style={styles.error}>{error ?? '홈페이지를 불러오는 중…'}</Text>
         </View>
       ) : (
         <ScrollView
@@ -447,20 +390,22 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
 
           {/* 01 — 실제 링크 */}
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>01 · 홈페이지 링크</Text>
+            <Text style={styles.sectionLabel}>01 홈페이지 링크</Text>
             {link.status === 'live' ? (
-              <>
-                <Text testID="sales-site-url" style={styles.urlText} selectable>
-                  {prettyUrl(link.url)}
+              <View testID="sales-site-url" accessibilityLabel={link.url} style={styles.urlBox}>
+                <Text style={styles.urlOrigin} selectable>
+                  {split?.origin}
                 </Text>
-                <Text style={styles.helper}>
-                  이 주소를 문자·카톡에 붙이면 손님 폰에서 바로 열립니다.
-                </Text>
-              </>
+                {split?.path ? (
+                  <Text style={styles.urlPath} selectable>
+                    {split.path}
+                  </Text>
+                ) : null}
+              </View>
             ) : link.status === 'publishing' ? (
               <View style={styles.statusRow}>
                 <ActivityIndicator size="small" color={colors.textMuted} />
-                <Text style={styles.statusText}>실제 링크를 발급하고 있어요…</Text>
+                <Text style={styles.statusText}>홈페이지 링크를 만들고 있어요…</Text>
               </View>
             ) : (
               <>
@@ -468,86 +413,87 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
                 <Pressable
                   accessibilityLabel="링크 발급(다시 시도)"
                   onPress={retryPublish}
-                  style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
+                  style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
                 >
-                  <Ionicons name="refresh" size={14} color={colors.onAccent} />
-                  <Text style={styles.retryLabel}>링크 발급(다시 시도)</Text>
+                  <Ionicons name="refresh" size={20} color={colors.onAccent} />
+                  <Text style={styles.primaryLabel}>링크 만들기 (다시 시도)</Text>
                 </Pressable>
-                <Text style={styles.helper}>
-                  홈페이지 내용과 인사말은 기기에 저장돼 있습니다. 연결되면 다시 발급됩니다.
-                </Text>
               </>
             )}
+            <Text style={styles.helper}>이 주소를 문자·카톡에 붙이면 손님 폰에서 바로 열립니다.</Text>
 
-            <View style={styles.buttonRow}>
-              <Pressable
-                accessibilityLabel="링크 복사"
-                onPress={() => void copyLink()}
-                disabled={!url}
-                style={({ pressed }) => [
-                  styles.secondaryButton,
-                  pressed && styles.pressed,
-                  !url && styles.disabled,
-                ]}
-              >
-                <Ionicons name="copy-outline" size={14} color={colors.text} />
-                <Text style={styles.secondaryLabel}>링크 복사</Text>
-              </Pressable>
-              <Pressable
-                accessibilityLabel="링크 열어보기"
-                onPress={() => void openLink()}
-                disabled={!url}
-                style={({ pressed }) => [
-                  styles.secondaryButton,
-                  pressed && styles.pressed,
-                  !url && styles.disabled,
-                ]}
-              >
-                <Ionicons name="open-outline" size={14} color={colors.text} />
-                <Text style={styles.secondaryLabel}>열어보기</Text>
-              </Pressable>
-            </View>
+            <Pressable
+              testID="sales-copy-link"
+              accessibilityLabel="링크 복사"
+              onPress={() => void copyLink()}
+              disabled={!url}
+              style={({ pressed }) => [
+                styles.primaryButton,
+                pressed && styles.pressed,
+                !url && styles.disabled,
+              ]}
+            >
+              <Ionicons name="copy-outline" size={20} color={colors.onAccent} />
+              <Text style={styles.primaryLabel}>링크 복사</Text>
+            </Pressable>
+            <Pressable
+              accessibilityLabel="열어보기"
+              onPress={() => void openLink()}
+              disabled={!url}
+              style={({ pressed }) => [
+                styles.secondaryButton,
+                pressed && styles.pressed,
+                !url && styles.disabled,
+              ]}
+            >
+              <Ionicons name="open-outline" size={20} color={colors.text} />
+              <Text style={styles.secondaryLabel}>열어보기</Text>
+            </Pressable>
           </View>
 
           {/* 02 — 손님용 인사말 */}
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>02 · 손님께 보낼 인사말</Text>
+            <Text style={styles.sectionLabel}>02 손님께 보낼 인사말</Text>
             <TextInput
               accessibilityLabel="손님용 인사말"
-              style={styles.greetingInput}
+              style={[styles.greetingInput, { height: greetingHeight }]}
               value={greeting}
               onChangeText={setGreeting}
+              onContentSizeChange={(event) => {
+                const next = Math.min(380, Math.max(200, event.nativeEvent.contentSize.height + 22));
+                setGreetingHeight((current) => (Math.abs(current - next) > 2 ? next : current));
+              }}
               onBlur={() => void saveGreeting()}
               multiline
+              scrollEnabled={false}
               textAlignVertical="top"
               maxLength={500}
             />
             <Text style={styles.helper}>
-              그대로 보내도 되고, 말투는 고쳐도 됩니다. 복사하면 아래 링크가 함께 붙습니다.
+              그대로 보내도 되고, 말투는 고쳐도 됩니다. 복사하면 아래에 링크가 함께 붙습니다.
             </Text>
-            <View style={styles.buttonRow}>
-              <Pressable
-                accessibilityLabel="인사말+링크 복사"
-                onPress={() => void copyGreeting()}
-                style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
-              >
-                <Ionicons name="copy" size={14} color={colors.onAccent} />
-                <Text style={styles.primaryLabel}>인사말+링크 복사</Text>
-              </Pressable>
-              <Pressable
-                accessibilityLabel="카톡·문자 공유"
-                onPress={() => void shareMessage()}
-                style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
-              >
-                <Ionicons name="paper-plane-outline" size={14} color={colors.text} />
-                <Text style={styles.secondaryLabel}>카톡·문자</Text>
-              </Pressable>
-            </View>
+            <Pressable
+              testID="sales-copy-greeting"
+              accessibilityLabel="인사말+링크 복사"
+              onPress={() => void copyGreeting()}
+              style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+            >
+              <Ionicons name="copy" size={20} color={colors.onAccent} />
+              <Text style={styles.primaryLabel}>인사말+링크 복사</Text>
+            </Pressable>
+            <Pressable
+              accessibilityLabel="카톡·문자 보내기"
+              onPress={() => void shareMessage()}
+              style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+            >
+              <Ionicons name="paper-plane-outline" size={20} color={colors.text} />
+              <Text style={styles.secondaryLabel}>카톡·문자 보내기</Text>
+            </Pressable>
           </View>
 
           {/* 03 — 홍보 카드 */}
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>03 · 홍보 카드 이미지</Text>
+            <Text style={styles.sectionLabel}>03 홍보 카드 이미지</Text>
             {card ? (
               <Image
                 testID="sales-card-image"
@@ -568,71 +514,58 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
               </View>
             )}
             <Text style={styles.helper}>
-              손님 문자·카톡에 사진처럼 보낼 수 있는 카드입니다. 링크 미리보기 이미지로도 쓰입니다.
+              손님 문자·카톡에 사진처럼 보낼 수 있는 카드입니다. 링크 미리보기 그림으로도 쓰입니다.
             </Text>
-            <View style={styles.buttonRow}>
-              <Pressable
-                accessibilityLabel="이미지 공유"
-                onPress={() => void shareCard()}
-                disabled={!card || busy}
-                style={({ pressed }) => [
-                  styles.primaryButton,
-                  pressed && styles.pressed,
-                  (!card || busy) && styles.disabled,
-                ]}
-              >
-                <Ionicons name="share-outline" size={14} color={colors.onAccent} />
-                <Text style={styles.primaryLabel}>이미지 공유</Text>
-              </Pressable>
-              <Pressable
-                accessibilityLabel="이미지 저장"
-                onPress={() => void storeCard()}
-                disabled={!card || busy}
-                style={({ pressed }) => [
-                  styles.secondaryButton,
-                  pressed && styles.pressed,
-                  (!card || busy) && styles.disabled,
-                ]}
-              >
-                <Ionicons name="download-outline" size={14} color={colors.text} />
-                <Text style={styles.secondaryLabel}>이미지 저장</Text>
-              </Pressable>
-            </View>
+            <Pressable
+              accessibilityLabel="이미지 공유"
+              onPress={() => void shareCard()}
+              disabled={!card || busy}
+              style={({ pressed }) => [
+                styles.primaryButton,
+                pressed && styles.pressed,
+                (!card || busy) && styles.disabled,
+              ]}
+            >
+              <Ionicons name="share-outline" size={20} color={colors.onAccent} />
+              <Text style={styles.primaryLabel}>이미지 공유</Text>
+            </Pressable>
+            <Pressable
+              accessibilityLabel="사진첩 저장"
+              onPress={() => void storeCard()}
+              disabled={!card || busy}
+              style={({ pressed }) => [
+                styles.secondaryButton,
+                pressed && styles.pressed,
+                (!card || busy) && styles.disabled,
+              ]}
+            >
+              <Ionicons name="download-outline" size={20} color={colors.text} />
+              <Text style={styles.secondaryLabel}>사진첩 저장</Text>
+            </Pressable>
           </View>
 
-          {/* 04 — 미리보기 + 보조 */}
+          {/* 04 — 미리보기 */}
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>04 · 홈페이지 미리보기</Text>
+            <Text style={styles.sectionLabel}>04 만든 홈페이지 미리보기</Text>
             <View style={styles.frameWrap}>
               <HtmlFrame html={site.html} testID="sales-site-frame" openLinksExternally />
             </View>
-            <View style={styles.actionRow}>
-              <Pressable
-                accessibilityLabel="HTML 파일 공유"
-                onPress={() => void shareFile()}
-                style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
-              >
-                <Ionicons name="share-outline" size={13} color={colors.textMuted} />
-                <Text style={styles.actionLabel}>HTML 파일</Text>
-              </Pressable>
-              <Pressable
-                accessibilityLabel="HTML 코드 복사"
-                onPress={() => void copyCode()}
-                style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
-              >
-                <Ionicons name="copy-outline" size={13} color={colors.textMuted} />
-                <Text style={styles.actionLabel}>코드 복사</Text>
-              </Pressable>
-              <Pressable
-                accessibilityLabel="PDF 인쇄"
-                onPress={() => void print()}
-                style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
-              >
-                <Ionicons name="print-outline" size={13} color={colors.textMuted} />
-                <Text style={styles.actionLabel}>PDF·인쇄</Text>
-              </Pressable>
-              {busy ? <ActivityIndicator size="small" color={colors.textMuted} /> : null}
-            </View>
+            <Text style={styles.helper}>손님 폰에서 보이는 그대로입니다.</Text>
+            <Pressable
+              accessibilityLabel="홈페이지 내용 고치기"
+              onPress={edit}
+              style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+            >
+              <Ionicons name="pencil-outline" size={20} color={colors.text} />
+              <Text style={styles.secondaryLabel}>내용 고치기</Text>
+            </Pressable>
+            <Pressable
+              accessibilityLabel="홈페이지 지우기"
+              onPress={remove}
+              style={({ pressed }) => [styles.deleteLink, pressed && styles.pressed]}
+            >
+              <Text style={styles.deleteLabel}>이 홈페이지 지우기</Text>
+            </Pressable>
           </View>
 
           <View style={{ height: spacing.xxl }} />
@@ -646,92 +579,75 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
   content: { paddingBottom: spacing.xxl },
-  error: { fontSize: 12.5, lineHeight: 19, color: colors.danger, textAlign: 'center' },
-  iconButton: { width: 28, height: 32, alignItems: 'center', justifyContent: 'center' },
+  error: { ...typeScale.body, color: colors.danger, textAlign: 'center' },
   noticeBar: {
     marginHorizontal: spacing.xl,
     marginTop: spacing.md,
-    paddingVertical: 8,
+    paddingVertical: 12,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
     backgroundColor: colors.successSoft,
   },
-  noticeText: { fontSize: 11, fontWeight: '600', color: colors.success, textAlign: 'center' },
+  noticeText: { fontSize: 16, fontWeight: '700', color: colors.success, textAlign: 'center' },
   section: {
     paddingHorizontal: spacing.xl,
-    paddingTop: spacing.lg,
+    paddingTop: spacing.xl,
     paddingBottom: spacing.lg,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.divider,
   },
   sectionLabel: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    letterSpacing: 0.6,
-    color: colors.textMuted,
+    ...typeScale.section,
+    color: colors.text,
     marginBottom: spacing.sm,
   },
-  urlText: {
-    fontSize: 15,
-    fontWeight: '600',
-    letterSpacing: -0.1,
-    color: colors.text,
-    lineHeight: 22,
-  },
+  urlBox: { paddingVertical: 4, gap: 2 },
+  urlOrigin: { fontSize: 17, fontWeight: '700', letterSpacing: -0.2, color: colors.text, lineHeight: 25 },
+  urlPath: { fontSize: 21, fontWeight: '700', letterSpacing: 0.2, color: colors.text, lineHeight: 29 },
   helper: {
-    marginTop: 6,
-    fontSize: 10.5,
-    lineHeight: 16,
-    color: colors.textFaint,
-  },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 4 },
-  statusText: { fontSize: 12, color: colors.textMuted },
-  failText: { fontSize: 12, lineHeight: 18, color: colors.danger },
-  retryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
+    ...typeScale.helper,
     marginTop: spacing.sm,
-    height: 42,
-    borderRadius: radius.md,
-    backgroundColor: colors.accent,
+    color: colors.textMuted,
   },
-  retryLabel: { fontSize: 12.5, fontWeight: '700', color: colors.onAccent },
-  buttonRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 10 },
+  statusText: { fontSize: 16.5, color: colors.textMuted },
+  failText: { ...typeScale.body, color: colors.danger },
   primaryButton: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    height: 44,
+    gap: 8,
+    marginTop: spacing.md,
+    minHeight: 58,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
     backgroundColor: colors.accent,
   },
-  primaryLabel: { fontSize: 12.5, fontWeight: '700', color: colors.onAccent },
+  primaryLabel: { ...typeScale.button, color: colors.onAccent },
   secondaryButton: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    height: 44,
+    gap: 8,
+    marginTop: 10,
+    minHeight: 56,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: colors.borderStrong,
     backgroundColor: colors.surface,
   },
-  secondaryLabel: { fontSize: 12.5, fontWeight: '600', color: colors.text },
+  secondaryLabel: { ...typeScale.button, color: colors.text },
   disabled: { opacity: 0.35 },
   greetingInput: {
-    minHeight: 132,
+    minHeight: 200,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    fontSize: 13.5,
-    lineHeight: 21,
+    paddingVertical: spacing.md,
+    ...typeScale.body,
     color: colors.text,
   },
   cardImage: {
@@ -742,29 +658,13 @@ const styles = StyleSheet.create({
   },
   cardPlaceholder: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   frameWrap: {
-    height: 420,
+    height: 480,
     borderRadius: radius.md,
     overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: colors.border,
   },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: spacing.md,
-  },
-  action: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderStrong,
-  },
-  actionPressed: { backgroundColor: colors.surfaceMuted },
-  actionLabel: { fontSize: 10.5, fontWeight: '600', letterSpacing: 0.1, color: colors.text },
-  pressed: { opacity: 0.7 },
+  deleteLink: { alignItems: 'center', paddingVertical: 14, marginTop: 4 },
+  deleteLabel: { fontSize: 15.5, fontWeight: '600', color: colors.textMuted },
+  pressed: { opacity: 0.65 },
 });

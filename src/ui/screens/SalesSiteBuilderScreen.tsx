@@ -1,6 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -22,7 +21,7 @@ import { prettyUrl } from '../../docs/hosting';
 import { getStore, formatRelativeTime } from '../../store';
 import type { SalesTone, VaultDocument } from '../../store/types';
 import { SALES_TONE_HINTS, SALES_TONE_LABELS } from '../../store/types';
-import { colors, radius, spacing } from '../../theme';
+import { colors, radius, spacing, typeScale } from '../../theme';
 import { useApp } from '../AppContext';
 import { noFocusRing } from '../inputStyles';
 import { BackHeader } from '../components/BackHeader';
@@ -55,11 +54,13 @@ function clean(value: string): string {
 }
 
 /**
- * 아비 영업본부장의 첫 화면 (v4.2).
+ * 아비 영업본부장의 첫 화면 (v5.9).
  *
- * 앱을 열면 바로 이 화면이다 — 가게 이야기를 몇 칸 적으면 홈페이지가 만들어지고,
- * 결과 화면에서 실제 링크·인사말·홍보 카드를 손님께 보낼 수 있다. 같은 화면을
- * `salesBuilder` 경로로 열면 기존 사이트 수정 모드가 된다(뒤로 헤더 포함).
+ * 대표님이 정해 준 네 가지만 남긴 화면이다 — ① 가게 이야기를 적으면 고급스러운
+ * 홈페이지를 만들고 ② 그 링크·인사말·이미지를 손님께 보낼 수 있게 하며 ③④ 그대로
+ * 실행되게 한다. 앱을 열면 바로 이 화면이고, 아래 탭 바도 온보딩도 없다.
+ *
+ * 글씨는 50대 대표님이 안경 없이 읽는 크기다(제목 29, 섹션 19, 본문 17.5, 설명 15.5).
  */
 export function SalesSiteBuilderScreen({
   siteId,
@@ -127,14 +128,8 @@ export function SalesSiteBuilderScreen({
     if (siteId) return;
     const store = await getStore();
     const documents = await store.listDocuments();
-    setRecent(documents.filter((document) => document.kind === 'sales_page').slice(0, 3));
+    setRecent(documents.filter((document) => document.kind === 'sales_page').slice(0, 6));
   }, [siteId]);
-
-  useFocusEffect(
-    useCallback(() => {
-      void loadRecent();
-    }, [loadRecent, version])
-  );
 
   useEffect(() => {
     if (siteId) return;
@@ -154,7 +149,7 @@ export function SalesSiteBuilderScreen({
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        setError('대표 사진을 넣으려면 사진 접근을 허용해 주세요. 사진 없이도 카드는 만들어집니다.');
+        setError('대표 사진을 넣으려면 사진 접근을 허용해 주세요. 사진 없이도 만들어집니다.');
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -244,12 +239,13 @@ export function SalesSiteBuilderScreen({
     value: string,
     onChangeText: (next: string) => void,
     placeholder: string,
-    options: { keyboardType?: 'default' | 'phone-pad' | 'url'; maxLength?: number } = {}
+    options: { keyboardType?: 'default' | 'phone-pad' | 'url'; maxLength?: number; testID?: string } = {}
   ) => (
     <View style={styles.fieldBlock}>
       {label ? <Text style={styles.fieldLabel}>{label}</Text> : null}
       <TextInput
         style={styles.input}
+        testID={options.testID}
         accessibilityLabel={accessibilityLabel}
         value={value}
         onChangeText={onChangeText}
@@ -280,16 +276,16 @@ export function SalesSiteBuilderScreen({
       >
         {embedded ? (
           <View style={styles.intro}>
-            <Text style={styles.brandLine}>ABI · SALES DIRECTOR</Text>
+            <Text style={styles.brandLine}>ABI · 영업본부장</Text>
             <Text style={styles.display}>아비 영업본부장</Text>
             <Text style={styles.lede}>
-              가게 이야기를 몇 줄 적어 주세요. 1페이지 홈페이지와 실제 링크, 손님께 보낼
-              인사말과 홍보 카드까지 한 번에 만들어 드립니다.
+              가게 이야기만 적어 주세요. 홈페이지와 손님께 보낼 링크·인사말·홍보 카드를
+              한 번에 만들어 드립니다.
             </Text>
           </View>
         ) : null}
 
-        <Text style={styles.eyebrowLine}>업종 톤</Text>
+        <Text style={styles.toneTitle}>업종 톤</Text>
         <View style={styles.toneGrid}>
           {TONES.map((item) => {
             const active = tone === item;
@@ -317,28 +313,21 @@ export function SalesSiteBuilderScreen({
 
         <View style={styles.rule} />
 
-        <Text style={styles.stepLabel}>
-          01 — 상호 · 이름 <Text style={styles.required}>필수</Text>
-        </Text>
-        {field('', '상호', name, setName, NAME_PLACEHOLDER[tone], {
-          maxLength: 40,
-        })}
+        <View style={styles.stepHead}>
+          <Text style={styles.stepHeadLabel}>01 상호·이름</Text>
+          <Text style={styles.required}>필수</Text>
+        </View>
+        {field('', '상호', name, setName, NAME_PLACEHOLDER[tone], { maxLength: 40 })}
 
-        <Text style={styles.stepLabel}>02 — 한 줄 소개</Text>
-        <Text style={styles.stepHint}>
-          고객이 처음 읽는 한 문장입니다. 비워 두면 AI가 강점으로 문장을 만듭니다.
-        </Text>
-        {field('', '한 줄 소개', tagline, setTagline, TAGLINE_PLACEHOLDER[tone], {
-          maxLength: 80,
-        })}
+        <Text style={styles.stepLabel}>02 한 줄 소개</Text>
+        <Text style={styles.stepHint}>손님이 처음 읽는 한 문장입니다. 비워도 괜찮습니다.</Text>
+        {field('', '한 줄 소개', tagline, setTagline, TAGLINE_PLACEHOLDER[tone], { maxLength: 80 })}
 
-        <Text style={styles.stepLabel}>03 — 핵심 강점 3가지</Text>
-        <Text style={styles.stepHint}>
-          짧은 말로 적어 주세요. 문장은 AI가 다듬고, 없으면 적은 그대로 씁니다.
-        </Text>
+        <Text style={styles.stepLabel}>03 핵심 강점 3가지</Text>
+        <Text style={styles.stepHint}>짧은 말로 적어 주세요. 문장은 AI가 다듬습니다.</Text>
         {strengths.map((value, index) => (
           <View key={`strength-${index}`} style={styles.strengthRow}>
-            <Text style={styles.strengthNumber}>0{index + 1}</Text>
+            <Text style={styles.strengthNumber}>{index + 1}</Text>
             <TextInput
               style={[styles.input, styles.strengthInput]}
               accessibilityLabel={`강점 ${index + 1}`}
@@ -351,52 +340,34 @@ export function SalesSiteBuilderScreen({
           </View>
         ))}
 
-        <Text style={styles.stepLabel}>04 — 연락처</Text>
-        <Text style={styles.stepHint}>
-          손님이 누르면 바로 전화·카톡·예약으로 이어지도록 링크로 걸어 둡니다.
-        </Text>
-        <TextInput
-          style={styles.input}
-          testID="sales-phone-input"
-          accessibilityLabel="전화번호"
-          value={phone}
-          onChangeText={setPhone}
-          placeholder="예: 010-0000-0000"
-          placeholderTextColor={colors.textFaint}
-          keyboardType="phone-pad"
-          maxLength={30}
-        />
-        {field(
-          '카카오톡 ID · 오픈채팅 링크',
-          '카카오톡',
-          kakao,
-          setKakao,
-          '예: @momobakery 또는 open.kakao.com/o/...',
-          { keyboardType: 'url', maxLength: 120 }
-        )}
-        {field(
-          '네이버 플레이스 · 블로그',
-          '네이버',
-          naver,
-          setNaver,
-          '예: blog.naver.com/... 또는 가게 이름',
-          { keyboardType: 'url', maxLength: 160 }
-        )}
-        {field('예약 링크', '예약 링크', booking, setBooking, '예: 네이버 예약·구글 폼 주소', {
+        <Text style={styles.stepLabel}>04 연락처</Text>
+        <Text style={styles.stepHint}>손님이 누르면 바로 전화·카톡·예약으로 이어집니다.</Text>
+        {field('전화번호', '전화번호', phone, setPhone, '예: 010-0000-0000', {
+          keyboardType: 'phone-pad',
+          maxLength: 30,
+          testID: 'sales-phone-input',
+        })}
+        {field('카카오톡 (선택)', '카카오톡', kakao, setKakao, '예: @momobakery', {
+          keyboardType: 'url',
+          maxLength: 120,
+        })}
+        {field('네이버 플레이스·블로그 (선택)', '네이버', naver, setNaver, '예: blog.naver.com/...', {
+          keyboardType: 'url',
+          maxLength: 160,
+        })}
+        {field('예약 링크 (선택)', '예약 링크', booking, setBooking, '예: 네이버 예약 주소', {
           keyboardType: 'url',
           maxLength: 200,
         })}
 
-        <Text style={styles.stepLabel}>05 — 가게 대표 사진 (선택)</Text>
-        <Text style={styles.stepHint}>
-          넣으면 홍보 카드 위쪽에 들어갑니다. 없으면 글자만으로 고급스러운 카드를 그립니다.
-        </Text>
+        <Text style={styles.stepLabel}>05 대표 사진 (선택)</Text>
+        <Text style={styles.stepHint}>넣으면 홍보 카드 위쪽에 들어갑니다. 없어도 됩니다.</Text>
         <View style={styles.photoRow}>
           {photo ? (
             <Image source={{ uri: photo }} style={styles.photoThumb} resizeMode="cover" />
           ) : (
             <View style={[styles.photoThumb, styles.photoEmpty]}>
-              <Ionicons name="image-outline" size={18} color={colors.textFaint} />
+              <Ionicons name="image-outline" size={26} color={colors.textFaint} />
             </View>
           )}
           <View style={styles.photoActions}>
@@ -405,7 +376,7 @@ export function SalesSiteBuilderScreen({
               onPress={() => void pickPhoto()}
               style={({ pressed }) => [styles.smallButton, pressed && styles.pressed]}
             >
-              <Ionicons name="images-outline" size={13} color={colors.text} />
+              <Ionicons name="images-outline" size={19} color={colors.text} />
               <Text style={styles.smallButtonLabel}>사진 고르기</Text>
             </Pressable>
             {photo ? (
@@ -420,14 +391,10 @@ export function SalesSiteBuilderScreen({
           </View>
         </View>
 
-        <View style={styles.aiNote}>
-          <Ionicons name="sparkles-outline" size={13} color={colors.textMuted} />
-          <Text style={styles.aiNoteText}>
-            기본 AI 두뇌가 소개 문구를 다듬고, 연결이 안 되면 적어 주신 말 그대로 단정한
-            1페이지를 만듭니다. 없는 실적·가격은 지어내지 않습니다. 무료 공용 AI를 거치므로
-            민감한 개인정보는 넣지 마세요.
-          </Text>
-        </View>
+        <Text style={styles.note}>
+          AI가 소개 문장을 다듬습니다. 가격·실적은 지어내지 않고, 민감한 개인정보는 넣지
+          마세요.
+        </Text>
 
         {error ? <Text style={styles.error}>{error}</Text> : null}
 
@@ -439,6 +406,7 @@ export function SalesSiteBuilderScreen({
         ) : null}
 
         <Pressable
+          testID="sales-build-button"
           accessibilityLabel={siteId ? '다시 만들고 링크 갱신' : '홈페이지 만들고 링크 받기'}
           onPress={() => void build()}
           disabled={!canGenerate}
@@ -448,20 +416,22 @@ export function SalesSiteBuilderScreen({
             !canGenerate && styles.primaryDisabled,
           ]}
         >
-          <Ionicons name="globe-outline" size={15} color={colors.onAccent} />
+          <Ionicons name="globe-outline" size={22} color={colors.onAccent} />
           <Text style={styles.primaryText}>
             {siteId ? '다시 만들고 링크 갱신' : '홈페이지 만들고 링크 받기'}
           </Text>
         </Pressable>
 
         <Text style={styles.footerNote}>
-          만들면 실제 https 주소가 발급됩니다. 손님 문자·카톡에 그대로 붙여 넣을 수 있어요.
+          만들면 실제 https 주소가 나옵니다. 손님 문자·카톡에 그대로 붙여 넣으세요.
         </Text>
 
-        {recent.length > 0 ? (
-          <View style={styles.recentBlock}>
-            <Text style={styles.recentTitle}>최근에 만든 홈페이지</Text>
-            {recent.map((document) => (
+        <View style={styles.recentBlock}>
+          <Text style={styles.recentTitle}>내가 만든 홈페이지</Text>
+          {recent.length === 0 ? (
+            <Text style={styles.recentEmpty}>아직 없습니다. 위에서 첫 홈페이지를 만들어 보세요.</Text>
+          ) : (
+            recent.map((document) => (
               <Pressable
                 key={document.id}
                 accessibilityLabel={`최근 홈페이지 ${document.title}`}
@@ -478,11 +448,11 @@ export function SalesSiteBuilderScreen({
                       : `링크 미발급 · ${formatRelativeTime(document.updatedAt)}`}
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={14} color={colors.textFaint} />
+                <Ionicons name="chevron-forward" size={22} color={colors.textMuted} />
               </Pressable>
-            ))}
-          </View>
-        ) : null}
+            ))
+          )}
+        </View>
 
         <View style={{ height: spacing.xxl }} />
       </ScrollView>
@@ -500,9 +470,9 @@ export function SalesSiteBuilderScreen({
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
       <BackHeader
-        eyebrow="SALES DIRECTOR"
-        title={siteId ? '영업 사이트 수정' : '내 가게 영업 사이트'}
-        subtitle={siteId ? '고치면 같은 링크에 바로 반영됩니다' : '4칸만 채우면 바로 완성됩니다'}
+        eyebrow="영업본부장"
+        title={siteId ? '홈페이지 고치기' : '내 가게 홈페이지'}
+        subtitle={siteId ? '고치면 같은 링크에 바로 반영됩니다' : '5칸만 채우면 바로 완성됩니다'}
         onBack={nav.back}
       />
       {body}
@@ -514,126 +484,142 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
-  loadingText: { fontSize: 12, color: colors.textMuted },
+  loadingText: { fontSize: 17, color: colors.textMuted },
   content: {
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.lg,
     paddingBottom: spacing.xxl,
   },
-  intro: { marginBottom: spacing.lg },
+  intro: { marginBottom: spacing.xl },
   brandLine: {
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 2.2,
-    color: colors.textFaint,
+    ...typeScale.wordmark,
+    color: colors.textMuted,
   },
   display: {
-    marginTop: 10,
-    fontSize: 27,
-    fontWeight: '600',
-    letterSpacing: -0.8,
+    ...typeScale.hero,
+    marginTop: 8,
     color: colors.text,
   },
   lede: {
+    ...typeScale.helper,
     marginTop: spacing.sm,
-    fontSize: 12.5,
-    lineHeight: 20,
-    color: colors.textMuted,
-    maxWidth: 360,
-  },
-  eyebrowLine: {
-    marginTop: spacing.md,
-    fontSize: 10.5,
-    fontWeight: '700',
-    letterSpacing: 0.9,
     color: colors.textMuted,
   },
-  toneGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: spacing.sm },
+  toneTitle: {
+    ...typeScale.section,
+    color: colors.text,
+  },
+  toneGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginTop: spacing.sm,
+  },
   toneCard: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 9,
-    borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    width: '48.5%',
+    minHeight: 54,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
     backgroundColor: colors.surface,
   },
   toneCardActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  toneLabel: { fontSize: 11.5, fontWeight: '600', letterSpacing: 0.05, color: colors.textMuted },
+  toneLabel: { ...typeScale.chip, color: colors.text },
   toneLabelActive: { color: colors.onAccent },
   toneHint: {
+    ...typeScale.helper,
     marginTop: spacing.sm,
-    fontSize: 11,
-    lineHeight: 16,
-    color: colors.textFaint,
+    color: colors.textMuted,
   },
   rule: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.divider,
-    marginTop: spacing.lg,
-    marginBottom: spacing.xs,
+    marginTop: spacing.xl,
   },
+  stepHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.xl },
   stepLabel: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-    color: colors.textMuted,
-    marginTop: spacing.lg,
-    marginBottom: spacing.sm,
+    ...typeScale.section,
+    color: colors.text,
+    marginTop: spacing.xl,
   },
+  stepHeadLabel: { ...typeScale.section, color: colors.text },
   stepHint: {
-    fontSize: 10.5,
-    lineHeight: 16,
-    color: colors.textFaint,
-    marginTop: -spacing.xs,
+    ...typeScale.helper,
+    color: colors.textMuted,
+    marginTop: 4,
     marginBottom: spacing.sm,
   },
-  required: { color: colors.danger, fontWeight: '700' },
-  fieldBlock: { gap: 5 },
-  fieldLabel: { fontSize: 10.5, color: colors.textFaint, letterSpacing: 0.1 },
+  required: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.danger,
+  },
+  fieldBlock: { gap: 6, marginTop: spacing.sm },
+  fieldLabel: { fontSize: 15.5, fontWeight: '600', color: colors.textMuted },
   input: {
-    minHeight: 46,
+    minHeight: 58,
     ...noFocusRing,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
-    fontSize: 14,
+    ...typeScale.body,
     color: colors.text,
   },
-  strengthRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: 6 },
-  strengthNumber: {
-    width: 18,
-    fontSize: 9.5,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    color: colors.textFaint,
+  strengthRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginBottom: 10,
   },
-  strengthInput: { flex: 1 },
-  photoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  photoThumb: { width: 64, height: 64, borderRadius: radius.md, backgroundColor: colors.surfaceMuted },
-  photoEmpty: { alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-  photoActions: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
+  strengthNumber: {
+    width: 26,
+    fontSize: 17,
+    fontWeight: '700',
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  strengthInput: { flex: 1, marginTop: 0 },
+  photoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.sm },
+  photoThumb: {
+    width: 92,
+    height: 92,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
+  },
+  photoEmpty: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+  },
+  photoActions: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', flex: 1 },
   smallButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
-    borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 52,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.md,
+    borderWidth: 1,
     borderColor: colors.borderStrong,
   },
-  smallButtonLabel: { fontSize: 11, fontWeight: '600', color: colors.text },
-  aiNote: {
-    flexDirection: 'row',
-    gap: spacing.sm,
+  smallButtonLabel: { fontSize: 16.5, fontWeight: '700', color: colors.text },
+  note: {
+    ...typeScale.helper,
     marginTop: spacing.xl,
     padding: spacing.md,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceMuted,
+    color: colors.textMuted,
   },
-  aiNoteText: { flex: 1, fontSize: 11, lineHeight: 17, color: colors.textMuted },
-  error: { marginTop: spacing.md, fontSize: 11.5, lineHeight: 17, color: colors.danger },
+  error: { marginTop: spacing.md, ...typeScale.helper, color: colors.danger },
   busyBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -643,49 +629,52 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.surfaceMuted,
   },
-  busyText: { fontSize: 11.5, fontWeight: '600', color: colors.text },
+  busyText: { ...typeScale.body, fontWeight: '600', color: colors.text },
   primary: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    marginTop: spacing.lg,
-    height: 50,
+    gap: 8,
+    marginTop: spacing.xl,
+    minHeight: 62,
+    paddingHorizontal: spacing.lg,
     borderRadius: radius.md,
     backgroundColor: colors.accent,
   },
-  primaryDisabled: { opacity: 0.3 },
-  primaryText: { fontSize: 14, fontWeight: '700', letterSpacing: 0.1, color: colors.onAccent },
+  primaryDisabled: { opacity: 0.32 },
+  primaryText: { ...typeScale.button, color: colors.onAccent },
   footerNote: {
+    ...typeScale.helper,
     marginTop: spacing.md,
-    fontSize: 10.5,
-    lineHeight: 16,
-    color: colors.textFaint,
+    color: colors.textMuted,
     textAlign: 'center',
   },
   recentBlock: {
-    marginTop: spacing.xl,
-    paddingTop: spacing.md,
+    marginTop: spacing.xxl,
+    paddingTop: spacing.lg,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.divider,
   },
   recentTitle: {
-    fontSize: 10.5,
-    fontWeight: '700',
-    letterSpacing: 0.5,
+    ...typeScale.section,
+    color: colors.text,
+    marginBottom: spacing.sm,
+  },
+  recentEmpty: {
+    ...typeScale.helper,
     color: colors.textMuted,
-    marginBottom: spacing.xs,
+    paddingVertical: spacing.md,
   },
   recentRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingVertical: 12,
+    paddingVertical: 16,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.divider,
   },
-  recentText: { flex: 1, gap: 2 },
-  recentName: { fontSize: 13, fontWeight: '600', color: colors.text },
-  recentMeta: { fontSize: 10.5, color: colors.textFaint },
-  pressed: { opacity: 0.7 },
+  recentText: { flex: 1, gap: 3 },
+  recentName: { fontSize: 18.5, fontWeight: '700', color: colors.text },
+  recentMeta: { fontSize: 15.5, color: colors.textMuted },
+  pressed: { opacity: 0.65 },
 });

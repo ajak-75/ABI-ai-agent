@@ -1,104 +1,44 @@
-import { Ionicons } from '@expo/vector-icons';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
-import type { Theme } from '@react-navigation/native';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { colors, spacing } from './src/theme';
+import { colors, spacing, typeScale } from './src/theme';
 import { AppProvider, useApp } from './src/ui/AppContext';
-import { AppNavProvider, TAB_LABELS, useAppNav } from './src/ui/navigation';
-import type { RootTabParamList } from './src/ui/navigation';
+import { AppNavProvider, useAppNav } from './src/ui/navigation';
 import { PromoCardHost } from './src/ui/components/PromoCardHost';
-import { ChatRoomScreen } from './src/ui/screens/ChatRoomScreen';
-import { ComposerScreen } from './src/ui/screens/ComposerScreen';
-import { ConversationListScreen } from './src/ui/screens/ConversationListScreen';
-import { DocumentViewerScreen } from './src/ui/screens/DocumentViewerScreen';
-import { MiniAppRunnerScreen } from './src/ui/screens/MiniAppRunnerScreen';
-import { OnboardingScreen } from './src/ui/screens/OnboardingScreen';
 import { SalesSiteBuilderScreen } from './src/ui/screens/SalesSiteBuilderScreen';
 import { SalesSiteScreen } from './src/ui/screens/SalesSiteScreen';
-import { SettingsScreen } from './src/ui/screens/SettingsScreen';
-import { StaffScreen } from './src/ui/screens/StaffScreen';
-import { StudioScreen } from './src/ui/screens/StudioScreen';
-import { TaskScreen } from './src/ui/screens/TaskScreen';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {
   // Splash control is best effort.
 });
 
-const Tab = createBottomTabNavigator<RootTabParamList>();
-
-/** 첫 탭은 영업본부장의 입력 화면 그대로 — 앱을 열면 바로 1단계다. */
-function SalesHomeScreen() {
-  return <SalesSiteBuilderScreen embedded />;
-}
-
-const navigationTheme: Theme = {
-  ...DefaultTheme,
-  colors: {
-    ...DefaultTheme.colors,
-    background: colors.background,
-    card: colors.surface,
-    text: colors.text,
-    border: colors.divider,
-    primary: colors.accent,
-  },
-};
-
-/** Line icons only — no filled candy glyphs. */
-const TAB_ICONS: Record<keyof RootTabParamList, keyof typeof Ionicons.glyphMap> = {
-  Sales: 'globe-outline',
-  Staff: 'people-outline',
-  Chat: 'chatbubbles-outline',
-  Studio: 'albums-outline',
-  Tasks: 'checkbox-outline',
-  Settings: 'business-outline',
-};
-
-function TabShell() {
-  // Edge-to-edge Android draws the app behind the system navigation bar, so
-  // the bar's height has to include that inset. A fixed 68px bar (v3) put the
-  // labels underneath the gesture pill and made it untouchable.
-  const insets = useSafeAreaInsets();
-  const bottomInset = Math.max(insets.bottom, 10);
-
+/**
+ * 앱의 첫 화면 — 아비 영업본부장.
+ *
+ * 발송 키트가 위에 열려 있을 때도 이 화면은 살아 있어야 뒤로 왔을 때 적어 둔
+ * 내용이 그대로 있다. 대신 뒤에 가려진 동안에는 터치·읽기 대상에서 뺀다.
+ */
+function HomeScreen() {
+  const { stack } = useAppNav();
+  const covered = stack.length > 0;
   return (
-    <Tab.Navigator
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarActiveTintColor: colors.text,
-        tabBarInactiveTintColor: colors.tabInactive,
-        tabBarStyle: [styles.tabBar, { height: 58 + bottomInset, paddingBottom: bottomInset }],
-        tabBarLabelStyle: styles.tabLabel,
-        tabBarIconStyle: styles.tabIcon,
-        tabBarItemStyle: styles.tabItem,
-        tabBarHideOnKeyboard: false,
-        tabBarIcon: ({ color }) => (
-          <Ionicons name={TAB_ICONS[route.name]} size={20} color={color} />
-        ),
-      })}
+    <View
+      style={styles.root}
+      pointerEvents={covered ? 'none' : 'auto'}
+      accessibilityElementsHidden={covered}
+      importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
     >
-      <Tab.Screen
-        name="Sales"
-        component={SalesHomeScreen}
-        options={{ title: TAB_LABELS.Sales }}
-      />
-      <Tab.Screen name="Staff" component={StaffScreen} options={{ title: TAB_LABELS.Staff }} />
-      <Tab.Screen name="Chat" component={ConversationListScreen} options={{ title: TAB_LABELS.Chat }} />
-      <Tab.Screen name="Studio" component={StudioScreen} options={{ title: TAB_LABELS.Studio }} />
-      <Tab.Screen name="Tasks" component={TaskScreen} options={{ title: TAB_LABELS.Tasks }} />
-      <Tab.Screen name="Settings" component={SettingsScreen} options={{ title: TAB_LABELS.Settings }} />
-    </Tab.Navigator>
+      <SalesSiteBuilderScreen embedded />
+    </View>
   );
 }
 
 /**
- * Full-screen routes pushed over the tabs. One route at a time; each screen's
- * `← 뒤로` and Android's back button both call `useAppNav().back()`.
+ * Full-screen routes pushed over the home screen. One route at a time; each
+ * screen's `← 뒤로` and Android's back button both call `useAppNav().back()`.
  */
 function Overlay() {
   const { stack } = useAppNav();
@@ -107,12 +47,6 @@ function Overlay() {
 
   return (
     <View style={styles.overlay}>
-      {route.name === 'chat' ? <ChatRoomScreen staffId={route.staffId} /> : null}
-      {route.name === 'composer' ? (
-        <ComposerScreen mode={route.mode} kind={route.kind} templateId={route.templateId} />
-      ) : null}
-      {route.name === 'viewer' ? <DocumentViewerScreen documentId={route.documentId} /> : null}
-      {route.name === 'miniapp' ? <MiniAppRunnerScreen appId={route.appId} /> : null}
       {route.name === 'salesBuilder' ? (
         <SalesSiteBuilderScreen key={route.key} siteId={route.siteId} />
       ) : null}
@@ -123,8 +57,14 @@ function Overlay() {
   );
 }
 
+/**
+ * v5.9 — 앱에는 한 흐름만 있다.
+ *
+ * 앱을 열면 곧바로 아비 영업본부장 화면이고, 홈페이지를 만들면 발송 키트가
+ * 그 위에 열린다. 하단 탭·온보딩·AI 직원 화면은 없다.
+ */
 function Shell() {
-  const { ready, error, needsOnboarding, brandTitle } = useApp();
+  const { ready, error, brandTitle } = useApp();
 
   useEffect(() => {
     if (ready || error) {
@@ -145,32 +85,21 @@ function Shell() {
     return (
       <View style={styles.center}>
         <ActivityIndicator color={colors.accent} />
-        <Text style={styles.loadingText}>AI 직원 사령부 준비 중…</Text>
+        <Text style={styles.loadingText}>아비 영업본부장 준비 중…</Text>
       </View>
     );
   }
 
-  if (needsOnboarding) {
-    return (
-      <>
-        <StatusBar style="dark" />
-        <OnboardingScreen />
-      </>
-    );
-  }
-
   return (
-    <NavigationContainer theme={navigationTheme}>
+    <AppNavProvider>
       <StatusBar style="dark" />
-      <AppNavProvider>
-        <View style={styles.root}>
-          <TabShell />
-          <Overlay />
-          {/* 홍보 카드 캔버스를 돌리는 보이지 않는 호스트 */}
-          <PromoCardHost />
-        </View>
-      </AppNavProvider>
-    </NavigationContainer>
+      <View style={styles.root}>
+        <HomeScreen />
+        <Overlay />
+        {/* 홍보 카드 캔버스를 돌리는 보이지 않는 호스트 */}
+        <PromoCardHost />
+      </View>
+    </AppNavProvider>
   );
 }
 
@@ -200,27 +129,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.background,
     padding: spacing.xl,
-    gap: spacing.sm,
+    gap: 8,
   },
-  loadingText: { fontSize: 12, letterSpacing: 0.2, color: colors.textMuted },
-  errorTitle: { fontSize: 16, fontWeight: '600', color: colors.text },
-  errorBody: { fontSize: 13, lineHeight: 19, color: colors.danger, textAlign: 'center' },
-  tabBar: {
-    backgroundColor: colors.surface,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
-    paddingTop: 7,
-    elevation: 0,
-  },
-  tabItem: {
-    paddingTop: 2,
-  },
-  tabIcon: {
-    marginBottom: 0,
-  },
-  tabLabel: {
-    fontSize: 9.5,
-    fontWeight: '600',
-    letterSpacing: 0.2,
-  },
+  loadingText: { fontSize: 17, color: colors.textMuted },
+  errorTitle: { fontSize: 20, fontWeight: '700', color: colors.text },
+  errorBody: { ...typeScale.helper, color: colors.danger, textAlign: 'center' },
 });

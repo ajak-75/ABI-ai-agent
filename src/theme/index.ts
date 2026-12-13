@@ -24,8 +24,9 @@ export const colors = {
   divider: '#EFEFEB',
 
   text: '#111111',
-  textMuted: '#71717A',
-  textFaint: '#A1A1AA',
+  /** v5.9 — 보조 글자도 진하게. 50대 대표님이 안경 없이 읽는 대비. */
+  textMuted: '#3F3F46',
+  textFaint: '#52525B',
 
   /** The only "color" for actions: deep charcoal ink. */
   accent: '#111111',
@@ -114,6 +115,29 @@ export const radius = {
   lg: 16,
   xl: 20,
   pill: 999,
+} as const;
+
+/**
+ * v5.9 큰 글씨 스케일.
+ *
+ * 390×844 폰에서 50대 대표님이 안경 없이 한눈에 읽는 크기다. 화면 코드가
+ * 이 값을 그대로 쓰므로, 크기를 다시 손볼 때는 여기 한 곳만 고친다.
+ */
+export const typeScale = {
+  /** 화면 제목 — "아비 영업본부장" */
+  hero: { fontSize: 29, lineHeight: 38, fontWeight: '700' as const, letterSpacing: -0.7 },
+  /** 섹션 제목 — "01 홈페이지 링크" */
+  section: { fontSize: 19, lineHeight: 27, fontWeight: '700' as const, letterSpacing: -0.2 },
+  /** 본문 · 입력창 · 생성된 인사말 */
+  body: { fontSize: 17.5, lineHeight: 26 },
+  /** 설명문 — 15px 아래로 내려가지 않는다 */
+  helper: { fontSize: 15.5, lineHeight: 23 },
+  /** 버튼 글자 */
+  button: { fontSize: 18, fontWeight: '700' as const, letterSpacing: -0.2 },
+  /** 업종 칩 */
+  chip: { fontSize: 16, fontWeight: '700' as const },
+  /** 맨 위 작은 워드마크 */
+  wordmark: { fontSize: 12.5, fontWeight: '700' as const, letterSpacing: 2.4 },
 } as const;
 
 export const typography = {
