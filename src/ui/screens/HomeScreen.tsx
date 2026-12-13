@@ -3,7 +3,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { listHomepageReservations } from '../../homepage/api';
+import { listHomepageReservations, shareHomepageLink } from '../../homepage/api';
 import { formatRelativeTime, getStore } from '../../store';
 import type { VaultDocument } from '../../store/types';
 import { DOCUMENT_KIND_SHORT } from '../../store/types';
@@ -56,15 +56,31 @@ export function HomeScreen() {
   const shopName = profile.companyName.trim();
   const directorName = director?.name ?? '';
 
+  const sendHomepageToKakao = () => {
+    if (homepage?.meta.publishedUrl) {
+      void shareHomepageLink({
+        businessName: homepage.meta.businessName ?? homepage.title,
+        tagline: homepage.meta.tagline,
+        directorName,
+        url: homepage.meta.publishedUrl,
+      });
+    } else if (homepage) {
+      nav.push({ name: 'salesSite', siteId: homepage.id });
+    } else {
+      nav.push({ name: 'salesBuilder' });
+    }
+  };
+
   const sendFreeText = () => {
     const text = input.trim();
     if (!text) return;
     setInput('');
     if (/예약/.test(text) && homepage) {
       nav.push({ name: 'reservations', siteId: homepage.id });
-    } else if (/영업\s*사이트|홈페이지|페이지\s*만들|링크\s*보내/.test(text)) {
-      if (homepage?.meta.publishedUrl) nav.push({ name: 'salesSite', siteId: homepage.id });
-      else nav.push({ name: 'salesBuilder', siteId: homepage?.id });
+    } else if (/카톡|카카오톡|링크\s*보내|주소\s*보내/.test(text)) {
+      sendHomepageToKakao();
+    } else if (/영업\s*사이트|홈페이지|페이지\s*만들/.test(text)) {
+      nav.push({ name: 'salesBuilder', siteId: homepage?.id });
     } else if (/sns|인스타|게시글|홍보\s*글/i.test(text)) {
       nav.push({ name: 'write', mode: 'sns', initialText: text });
     } else if (/고객\s*답장|답장\s*써|문의\s*답변/.test(text)) {
@@ -157,16 +173,19 @@ export function HomeScreen() {
         <View style={styles.buttons}>
           {bigButton(
             'globe-outline',
+            '홈페이지 만들기',
+            '가게 소개 페이지를 만들어드려요',
+            () => nav.push({ name: 'salesBuilder', siteId: homepage?.id })
+          )}
+          {bigButton(
+            'send-outline',
+            '고객님 카톡으로 홈페이지 주소 보내기',
             homepage?.meta.publishedUrl
-              ? '홈페이지 링크 보내기'
+              ? '누르면 카톡으로 바로 보낼 수 있어요'
               : homepage
-                ? '홈페이지 링크 만들기'
-                : '홈페이지 만들고 링크 보내기',
-            '가게 소개 페이지를 만들고, 카카오톡으로 보낼 수 있어요.',
-            () =>
-              homepage?.meta.publishedUrl
-                ? nav.push({ name: 'salesSite', siteId: homepage.id })
-                : nav.push({ name: 'salesBuilder', siteId: homepage?.id })
+                ? '먼저 링크를 만들고 보낼 수 있어요'
+                : '먼저 홈페이지를 만들어주세요',
+            sendHomepageToKakao
           )}
           {bigButton('create-outline', '인스타·스레드 글 써주세요', '인스타그램·스레드에 올릴 글을 써드려요', () =>
             nav.push({ name: 'write', mode: 'sns' })

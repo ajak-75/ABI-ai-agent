@@ -225,7 +225,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
             )}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={publishedUrl ? '카카오톡으로 링크 보내기' : '링크 만들고 보내기'}
+              accessibilityLabel={publishedUrl ? '고객님 카톡으로 홈페이지 주소 보내기' : '링크 만들고 보내기'}
               disabled={busy}
               onPress={() => void (publishedUrl ? shareLink() : makeLinkAndShare())}
               style={({ pressed }) => [
@@ -240,7 +240,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
                 <Ionicons name="chatbubble-ellipses" size={22} color={colors.onAccent} />
               )}
               <Text style={styles.primaryText}>
-                {busy ? '링크 만들고 있습니다…' : publishedUrl ? '카카오톡으로 링크 보내기' : '링크 만들고 보내기'}
+                {busy ? '링크 만들고 있습니다…' : publishedUrl ? '고객님 카톡으로 홈페이지 주소 보내기' : '링크 만들고 보내기'}
               </Text>
             </Pressable>
 

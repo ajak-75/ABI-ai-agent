@@ -58,7 +58,8 @@ function clean(value: string): string {
 /**
  * 홈페이지 만들기 — 히어로는 본부장이 먼저 자동으로 만들어 보여준다.
  * 마음에 안 들면 사장님이 자기 사진으로 바꿀 수 있다.
- * 큰 버튼 하나로 문구 작성, 예약 칸, 링크 발급, 카카오톡 공유까지 이어진다.
+ * 큰 버튼 하나로 문구 작성, 예약 칸, 링크 발급까지만 한다.
+ * 카카오톡으로 보내는 일은 홈의 따로 있는 버튼이 맡는다.
  */
 export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
   const nav = useAppNav();
@@ -173,8 +174,8 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
     }
   };
 
-  const publishAndShare = async (homepage: SavedHomepage) => {
-    setBusyStage('카카오톡으로 보낼 링크를 준비하고 있어요…');
+  const publishHomepageOnly = async (homepage: SavedHomepage) => {
+    setBusyStage('홈페이지 주소를 준비하고 있어요…');
     const usePhoto = homepage.heroMode === 'photo';
     const photoDataUrl = usePhoto
       ? await homepagePhotoDataUrl(photoUri, photoBase64, photoMime)
@@ -235,12 +236,8 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
     setBusyStage(null);
     // 묶어둔 계정이 있으면 최신 홈페이지까지 보관한다. 실패해도 흐름은 계속.
     void syncAccountBackup();
-    await shareHomepageLink({
-      businessName: homepage.input.businessName,
-      tagline: homepage.copy.tagline || homepage.input.tagline,
-      directorName,
-      url: published.url,
-    });
+    // 카톡으로 보내는 일은 여기서 자동으로 열지 않는다.
+    // 결과 화면의 보내기 버튼이나 홈의 카톡 버튼으로 따로 보낸다.
   };
 
   const build = async () => {
@@ -311,7 +308,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
 
       const homepage = { docId, input, copy: generated.copy, heroMode, palette };
       setSaved(homepage);
-      await publishAndShare(homepage);
+      await publishHomepageOnly(homepage);
     } catch (caught) {
       setBusyStage(null);
       setError(
@@ -326,7 +323,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
     if (!saved || busy) return;
     setError(null);
     try {
-      await publishAndShare(saved);
+      await publishHomepageOnly(saved);
     } catch (caught) {
       setBusyStage(null);
       setError(caught instanceof Error ? caught.message : '링크를 준비하지 못했어요.');
@@ -404,12 +401,12 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="카카오톡으로 링크 보내기"
+            accessibilityLabel="고객님 카톡으로 홈페이지 주소 보내기"
             onPress={() => void shareAgain()}
             style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
           >
             <Ionicons name="chatbubble-ellipses" size={22} color={colors.text} />
-            <Text style={styles.secondaryText}>카카오톡으로 링크 보내기</Text>
+            <Text style={styles.secondaryText}>고객님 카톡으로 홈페이지 주소 보내기</Text>
           </Pressable>
 
           <Pressable
@@ -712,7 +709,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
 
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="만들고 링크 보내기"
+              accessibilityLabel="홈페이지 만들기"
               onPress={() => void build()}
               disabled={!canBuild}
               style={({ pressed }) => [
@@ -729,12 +726,12 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
               ) : (
                 <>
                   <Ionicons name="link" size={22} color={colors.onAccent} />
-                  <Text style={styles.primaryText}>만들고 링크 보내기</Text>
+                  <Text style={styles.primaryText}>홈페이지 만들기</Text>
                 </>
               )}
             </Pressable>
             <Text style={styles.footerNote}>
-              누르시면 홈페이지, 예약 칸, 보낼 링크까지 제가 준비하겠습니다.
+              누르시면 홈페이지, 예약 칸, 보낼 주소까지 제가 준비하겠습니다. 카톡으로 보내는 건 따로 눌러주세요.
             </Text>
             <View style={{ height: spacing.xxl }} />
           </ScrollView>

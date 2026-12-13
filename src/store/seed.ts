@@ -5,8 +5,8 @@ import type { NewStaff } from './types';
  * 소싱·마진 감각에 SNS 글, 고객 답장, 견적까지 맡는다.
  * 이름·말투는 언제든 사용자가 바꿀 수 있다.
  */
-/** 온보딩에서만 보여주는 제안 이름. 사장님이 바꾸면 그 이름이 정답이다. */
-export const SUGGESTED_DIRECTOR_NAME = '민수';
+/** 본부장 기본 이름은 아비다. 사장님이 바꾸면 그 이름이 정답이다. */
+export const SUGGESTED_DIRECTOR_NAME = '아비';
 /** @deprecated 제안 이름의 옛 이름. 화면 문구에는 쓰지 않는다. */
 export const DIRECTOR_NAME = SUGGESTED_DIRECTOR_NAME;
 export const DIRECTOR_ROLE = '영업 본부장';

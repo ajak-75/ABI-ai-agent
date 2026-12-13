@@ -59,7 +59,7 @@ test('묶기 카드는 링크 첫 생성 후에만, 한 번만 묻는다', () =>
 test('백업 꾸러미에 가게 정보와 홈페이지 열쇠가 담긴다', () => {
   const backup = buildAccountBackup({
     profile,
-    directorName: '민수',
+    directorName: '아비',
     homepage: { slug: 'momo-bakery', url: 'https://example.com/momo', ownerToken: 'secret-token' },
     now: 123,
   });
@@ -79,7 +79,7 @@ test('홈페이지가 없으면 homepage는 null', () => {
 test('서버 꾸러미를 검증해서 복구 패치로 바꾼다', () => {
   const backup = buildAccountBackup({
     profile,
-    directorName: '민수',
+    directorName: '아비',
     homepage: { slug: 'momo', url: 'https://example.com', ownerToken: 'tok' },
   });
   const parsed = parseAccountBackup(JSON.parse(JSON.stringify(backup)));

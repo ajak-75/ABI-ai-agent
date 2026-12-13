@@ -65,6 +65,12 @@ function clean(value: string, limit: number): string {
   return value.replace(/\s+/g, ' ').trim().slice(0, limit);
 }
 
+/** 옛 기본 이름은 홈페이지와 카톡 인사말에서도 아비로 보낸다. */
+function cleanDirectorName(value: string): string {
+  const name = clean(value, 20);
+  return name === '민수' ? '아비' : name;
+}
+
 /** 앱에서 만든 문구를 서버가 그대로 렌더링할 수 있는 작은 꾸러미로 바꾼다. */
 export function buildHomepagePayload(
   input: SalesSiteInput,
@@ -99,7 +105,7 @@ export function buildHomepagePayload(
     kakao: clean(input.kakao, 160),
     naver: clean(input.naver, 200),
     tone: input.tone,
-    directorName: clean(directorName, 20),
+    directorName: cleanDirectorName(directorName),
     heroAccent: theme.accent,
     heroAccentInk: theme.accentInk,
     heroSoft: theme.heroBg,
@@ -115,7 +121,7 @@ export function homepageShareMessage(args: {
   url: string;
 }): string {
   const shop = clean(args.businessName, 40) || '내 가게';
-  const director = clean(args.directorName ?? '', 20);
+  const director = cleanDirectorName(args.directorName ?? '');
   const intro = director
     ? `안녕하세요, ${shop} ${director} 본부장입니다.`
     : `안녕하세요, ${shop}입니다.`;

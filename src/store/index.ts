@@ -83,6 +83,20 @@ const ALL_SKILLS: StaffSkill[] = [
  */
 const LEGACY_DIRECTOR_NAME = '단짠 소싱';
 
+/**
+ * v5.6부터 본부장 기본 이름은 아비다. 옛 기본 이름이 그대로 남아 있는
+ * 설치만 아비로 바꾼다. 사장님이 직접 지은 다른 이름은 건드리지 않는다.
+ */
+const LEGACY_SUGGESTED_DIRECTOR_NAME = '민수';
+
+function normalizeDirectorName(name?: string | null): string {
+  const trimmed = name?.trim() ?? '';
+  if (!trimmed || trimmed === LEGACY_SUGGESTED_DIRECTOR_NAME) {
+    return SUGGESTED_DIRECTOR_NAME;
+  }
+  return trimmed;
+}
+
 /** 옛 기본 업무 문구. 그대로일 때만 본부장 업무로 넓힌다 (사용자 수정 보존). */
 const LEGACY_DIRECTOR_DUTIES =
   '도매가·배송비·수수료를 넣어 순수익과 마진율을 계산하고 진행/보류/패스로 판정한다. 최저가 마진, 부피·무게, 반품률, AS 가능성까지 점검한다.';
@@ -90,7 +104,7 @@ const LEGACY_DIRECTOR_DUTIES =
 /** Hires the sales director — the only seed a new install gets. */
 async function seedDirector(store: DataStore, chosenName?: string): Promise<Staff> {
   const savedName = await store.getSetting(SETTING_KEYS.directorName);
-  const name = chosenName?.trim() || savedName?.trim() || SUGGESTED_DIRECTOR_NAME;
+  const name = normalizeDirectorName(chosenName?.trim() || savedName);
   const director = await store.createStaff({
     ...SALES_DIRECTOR,
     name,
@@ -170,7 +184,23 @@ async function migrateDirector(store: DataStore): Promise<Staff | null> {
     await store.setSetting(SETTING_KEYS.directorMigrated, '1');
   }
 
-  return rememberDirector(store, await resolveDirector(store));
+  let director = await resolveDirector(store);
+  if (director?.name === LEGACY_SUGGESTED_DIRECTOR_NAME) {
+    director =
+      (await store.updateStaff(director.id, { name: SUGGESTED_DIRECTOR_NAME })) ?? director;
+    await store.setSetting(SETTING_KEYS.directorName, SUGGESTED_DIRECTOR_NAME);
+    await store.recordAudit(
+      'staff.director_renamed',
+      `${SUGGESTED_DIRECTOR_NAME} · ${DIRECTOR_ROLE}`
+    );
+  } else if (
+    (await store.getSetting(SETTING_KEYS.directorName))?.trim() ===
+    LEGACY_SUGGESTED_DIRECTOR_NAME
+  ) {
+    await store.setSetting(SETTING_KEYS.directorName, SUGGESTED_DIRECTOR_NAME);
+  }
+
+  return rememberDirector(store, director);
 }
 
 /**
@@ -496,7 +526,7 @@ export async function completeOnboarding(
   const brand = normalizeBrandTitle(rawTitle);
   await store.setSetting(SETTING_KEYS.brandTitle, brand);
 
-  const name = chosenDirectorName?.trim().slice(0, 20) || SUGGESTED_DIRECTOR_NAME;
+  const name = normalizeDirectorName(chosenDirectorName?.trim().slice(0, 20));
   await store.setSetting(SETTING_KEYS.directorName, name);
   let director = await migrateDirector(store);
   if (director) {

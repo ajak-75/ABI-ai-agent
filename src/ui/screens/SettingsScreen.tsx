@@ -53,7 +53,7 @@ const APP_VERSION = Constants.expoConfig?.version ?? '5.1.0';
  * 말은 짧게, 챙길 건 다 챙긴다.
  */
 export function SettingsScreen() {
-  const { profile, staff, director, brandTitle, version, updateProfile, reload, bumpVersion, restartFromOnboarding } = useApp();
+  const { profile, staff, brandTitle, version, updateProfile, reload, bumpVersion, restartFromOnboarding } = useApp();
   const [companyName, setCompanyName] = useState(profile.companyName);
   const [ownerName, setOwnerName] = useState(profile.ownerName);
   const [industry, setIndustry] = useState(profile.industry);
@@ -64,7 +64,6 @@ export function SettingsScreen() {
   const [kakao, setKakao] = useState(profile.kakao ?? '');
   const [naver, setNaver] = useState(profile.naver ?? '');
   const [booking, setBooking] = useState(profile.booking ?? '');
-  const [directorName, setDirectorName] = useState(director?.name ?? '');
   const [brandDraft, setBrandDraft] = useState(brandTitle);
   const [brain, setBrain] = useState<BrainSettings>(DEFAULT_BRAIN);
   const [keyDraft, setKeyDraft] = useState('');
@@ -96,9 +95,6 @@ export function SettingsScreen() {
     setBooking(profile.booking ?? '');
   }, [profile]);
 
-  useEffect(() => {
-    if (director) setDirectorName(director.name);
-  }, [director]);
 
   const refresh = useCallback(async () => {
     const next = await loadBrain();
@@ -151,11 +147,6 @@ export function SettingsScreen() {
         naver,
         booking,
       });
-      if (director && directorName.trim() && directorName.trim() !== director.name) {
-        const store2 = await getStore();
-        await store2.updateStaff(director.id, { name: directorName.trim() });
-        await reload();
-      }
       const store = await getStore();
       await store.recordAudit('profile.company_saved', companyName || brandTitle);
       setNotice('저장했습니다. 제가 알아서 쓰겠습니다.');
@@ -318,7 +309,7 @@ export function SettingsScreen() {
     confirmAction(
       {
         title: '전부 지우고 처음부터 할까요?',
-        message: '가게 정보와 만든 자료가 사라집니다. 본부장 이름은 그대로 이어집니다.',
+        message: '가게 정보와 만든 자료가 사라집니다. 아비 본부장은 그대로 이어집니다.',
         confirmLabel: '전부 지우기',
       },
       () => {
@@ -363,26 +354,8 @@ export function SettingsScreen() {
 
           <SectionHeader title="가게 정보" caption="한 번 넣어두면 본부장이 매번 안 물어봐요" />
           <Card style={styles.formCard}>
-            <Text style={styles.label}>본부장 이름</Text>
-            <View style={styles.inlineRow}>
-              <TextInput
-                style={[styles.input, styles.inlineInput]}
-                value={directorName}
-                onChangeText={setDirectorName}
-                placeholder="본부장 이름"
-                placeholderTextColor={colors.textFaint}
-                maxLength={20}
-              />
-              <PrimaryButton
-                label="변경"
-                small
-                onPress={() => void saveCompany()}
-                disabled={!directorName.trim() || directorName.trim() === director?.name}
-              />
-            </View>
-            <Text style={styles.hint}>
-              사장님이 붙인 이름입니다. 바꾸면 그 이름으로 일하겠습니다.
-            </Text>
+            <Text style={styles.label}>본부장</Text>
+            <Text style={styles.hint}>아비 본부장이 맡아서 챙기겠습니다.</Text>
 
             <Text style={styles.label}>가게 이름</Text>
             <TextInput
@@ -702,7 +675,7 @@ export function SettingsScreen() {
             {smallAction('전부 지우고 처음부터', resetAll, true)}
             {smallAction('전부 지우고 첫 화면부터 다시', resetToWelcome, true)}
             <Text style={styles.bottomNote}>
-              전부 지우면 가게 정보와 만든 자료가 사라집니다. 첫 화면부터 다시는 본부장 이름까지
+              전부 지우면 가게 정보와 만든 자료가 사라집니다. 첫 화면부터 다시는 아비 본부장까지
               지워집니다.
             </Text>
           </View>

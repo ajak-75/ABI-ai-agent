@@ -65,6 +65,11 @@ npx tsc src/homepage/hero.ts src/homepage/model.ts src/docs/salesTemplate.ts src
   --ignoreConfig --outDir "$SCRATCH" --module commonjs --target es2020 \
   --skipLibCheck --moduleResolution node --ignoreDeprecations 6.0
 node scripts/v55_test.js
+echo "== 12/12 v5.6 아비 본부장·카톡 분리·고급 홈페이지 =="
+npx tsc src/homepage/hero.ts src/homepage/model.ts src/account/model.ts src/docs/salesTemplate.ts src/store/types.ts src/docs/templates.ts \
+  --ignoreConfig --outDir "$SCRATCH" --module commonjs --target es2020 \
+  --skipLibCheck --moduleResolution node --ignoreDeprecations 6.0
+node scripts/v56_test.js
 
 echo
 echo "ALL TESTS PASSED"

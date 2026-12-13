@@ -45,7 +45,7 @@ function inputFor(businessName, tagline = '') {
     booking: '',
     tone: 'store',
     reservationEndpoint: 'https://example.com/api/reservations?slug=shop',
-    directorName: '민수',
+    directorName: '아비',
   };
 }
 
@@ -115,7 +115,7 @@ test('사진이 없으면 간판형 자동 히어로, 있으면 사진이 먼저
 
 test('payload에 디자인 토큰이 실리고 구서버용 색도 테마색이다', () => {
   const input = inputFor('반짝 세차장');
-  const payload = buildHomepagePayload(input, localSalesCopy(input), '민수');
+  const payload = buildHomepagePayload(input, localSalesCopy(input), '아비');
   const theme = homepageThemeFor({ businessName: input.businessName, tone: 'store' });
   assert.deepStrictEqual(payload.design, designTokensOf(theme));
   assert.strictEqual(payload.design.theme, 'auto');

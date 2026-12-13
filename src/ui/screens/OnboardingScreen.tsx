@@ -20,24 +20,22 @@ import { noFocusRing } from '../inputStyles';
 
 /**
  * 첫 만남 — 폼이 아니라 인사부터 한다.
- * 사장님은 가게 이름과 본부장 이름만 정하면 되고, 나머지는 본부장이 맡는다.
+ * 본부장은 아비로 고정이다. 사장님은 가게 이름만 넣으면 되고, 나머지는 아비 본부장이 맡는다.
  */
 export function OnboardingScreen() {
   const { startCommander } = useApp();
   const [shopName, setShopName] = useState('');
-  const [directorName, setDirectorName] = useState(SUGGESTED_DIRECTOR_NAME);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const chosenName = directorName.trim();
-  const canBegin = chosenName.length > 0 && !busy;
+  const canBegin = !busy;
 
   const begin = async () => {
     if (!canBegin) return;
     setBusy(true);
     setError(null);
     try {
-      await startCommander(shopName.trim(), 'starter', chosenName);
+      await startCommander(shopName.trim(), 'starter', SUGGESTED_DIRECTOR_NAME);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : '시작하지 못했어요.');
     } finally {
@@ -66,7 +64,7 @@ export function OnboardingScreen() {
           <Text style={styles.eyebrow}>영업 본부장 아비</Text>
           <Text style={styles.display}>
             사장님,{'\n'}
-            {chosenName ? `${chosenName} 본부장입니다` : '본부장입니다'}
+            아비 본부장입니다
           </Text>
           <Text style={styles.lede}>
             홈페이지, 예약, 글, 답장. 맡기시면 제가 챙기겠습니다.
@@ -75,22 +73,7 @@ export function OnboardingScreen() {
 
           <View style={styles.rule} />
 
-          <Text style={styles.sectionLabel}>본부장 이름을 정해주세요</Text>
-          <TextInput
-            style={[styles.nameInput, noFocusRing]}
-            value={directorName}
-            onChangeText={setDirectorName}
-            placeholder="본부장 이름"
-            placeholderTextColor={colors.textFaint}
-            maxLength={20}
-            returnKeyType="next"
-            accessibilityLabel="본부장 이름"
-          />
-          <Text style={styles.nameHint}>
-            마음에 드는 이름으로 바꾸셔도 됩니다. 그 이름으로 일하겠습니다.
-          </Text>
-
-          <Text style={[styles.sectionLabel, styles.secondLabel]}>가게 이름 (선택)</Text>
+          <Text style={styles.sectionLabel}>가게 이름 (선택)</Text>
           <TextInput
             style={[styles.nameInput, noFocusRing]}
             value={shopName}

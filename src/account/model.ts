@@ -57,6 +57,12 @@ function clean(value: unknown, limit: number): string {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, limit) : '';
 }
 
+/** 옛 기본 이름이 보관 자료에 남아 있으면 아비로 되찾는다. */
+function cleanDirectorName(value: unknown): string {
+  const name = clean(value, 20);
+  return name === '민수' ? '아비' : name;
+}
+
 export function buildAccountBackup(args: {
   profile: CompanyProfile;
   directorName: string;
@@ -67,7 +73,7 @@ export function buildAccountBackup(args: {
   return {
     version: 1,
     savedAt: args.now ?? Date.now(),
-    directorName: clean(args.directorName, 20),
+    directorName: cleanDirectorName(args.directorName),
     profile: {
       companyName: clean(profile.companyName, 60),
       ownerName: clean(profile.ownerName, 40),
@@ -107,7 +113,7 @@ export function parseAccountBackup(raw: unknown): AccountBackup | null {
   return {
     version: 1,
     savedAt: typeof data.savedAt === 'number' ? data.savedAt : 0,
-    directorName: clean(data.directorName, 20),
+    directorName: cleanDirectorName(data.directorName),
     profile: {
       companyName: clean(profile.companyName, 60),
       ownerName: clean(profile.ownerName, 40),
