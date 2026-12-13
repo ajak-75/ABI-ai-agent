@@ -249,3 +249,26 @@ cd android && ./gradlew assembleDebug   # 6번 (JDK·SDK 필요)
   66% safe zone 안에 여백 확보. 배경은 웜 아이보리 `#FAF7F2`(adaptive·스플래시 배경색도 동일).
   테마 아이콘(monochrome)·스플래시·파비콘도 같은 비율로 다시 생성.
 - 확인: `downloads/abi-v42-icon-compare.png`(이전/레거시/스쿼클/원형), `abi-v42-icon-masks.png`.
+
+## v5.8.0 — 대표님 지시로 main을 아작 구현으로 교체 (2026-12-13)
+
+대표님: "알아, 마음에 안 들어서 다시 아작에게 부탁한거야!"
+→ v5.x(한장 홈페이지·예약·카톡 링크)를 **걷어내고** 아작이 만든 v4.2 구현으로 main을 대체했습니다.
+(v5 커밋 22개는 이력에 그대로 남아 있어 `git revert 07596fb` 한 번으로 되돌릴 수 있습니다.)
+
+| 항목 | 결과 |
+| --- | --- |
+| 커밋 | `07596fb` — 112 files changed, −17,942 / +6,929 |
+| 버전 | `versionName 5.8.0` · `versionCode 27` (기존 설치 위에 덮어 설치) |
+| 서명 | v2 인증서 SHA-256 `fac61745…` — v4.0·v4.1 APK와 **동일** → 삭제 없이 업데이트 설치 |
+| 아이콘 | adaptive 66% safe zone 안에 `ABI` 글자 56%, 배경 `#FAF7F2`. APK `res/-6.webp`(192×192)가 새 아이콘과 픽셀 차이 0.36 |
+| 빌드 | GitHub Actions run `49109915934` **success** (debug + standalone) |
+| APK | `downloads/ABI-v5.8.0-standalone.apk` · 30,812,270 bytes · arm64-v8a · 번들 2.65MB |
+| 번들 확인 | `SALES DIRECTOR` · `abi-sites.songa5785.workers.dev` 문자열 포함 |
+| Google Drive | 비공개(소유자 1명 · k.culture75@gmail.com) · id `1hAymC207D9Vn37CIJaMvnrdXbn7aBKwN` |
+| 드라이브 링크 | https://drive.google.com/file/d/1hAymC207D9Vn37CIJaMvnrdXbn7aBKwN/view?usp=drivesdk |
+
+검증: `npx tsc --noEmit` 0건 · `npm test` 8단계(발송 키트 10 checks) 통과 ·
+Playwright 390×844 **45/45** (첫 탭 영업본부장 → 4칸 입력 → 실제 링크 POST→GET 200 →
+OG·커버 이미지 → 인사말 복사 → 카드 생성 → 수정 PUT 같은 주소 유지 → 콘솔 오류 0).
+스크린샷: `downloads/abi-v42-*.png`, `downloads/abi-v58-icon-before-after.png`.
