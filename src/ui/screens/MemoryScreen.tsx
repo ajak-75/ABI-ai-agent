@@ -285,7 +285,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   metaText: {
-    fontSize: 13.5,
+    fontSize: 14,
     color: colors.textFaint,
     marginTop: 4,
   },
@@ -297,7 +297,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   deleteLabel: {
-    fontSize: 13.5,
+    fontSize: 14,
     color: colors.textFaint,
   },
   sectionGap: {

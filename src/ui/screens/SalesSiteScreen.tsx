@@ -4,13 +4,16 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { printHtml, shareHtmlFile, shareSalesCardPdf } from '../../docs/export';
+import { shareHtmlFile } from '../../docs/export';
 import { SalesCardCapture } from '../../docs/salesCard';
 import type { SalesCardCaptureHandle } from '../../docs/salesCard';
-import type { SalesSiteInput } from '../../docs/salesTemplate';
-import { getStore, formatRelativeTime } from '../../store';
+import { localSalesCopy, renderSalesSite } from '../../docs/salesTemplate';
+import type { SalesCopy, SalesSiteInput } from '../../docs/salesTemplate';
+import { publishHomepage, shareHomepageLink } from '../../homepage/api';
+import { buildHomepagePayload } from '../../homepage/model';
+import { homepagePhotoDataUrl } from '../../homepage/photo';
+import { formatRelativeTime, getStore } from '../../store';
 import type { VaultDocument } from '../../store/types';
-import { SALES_TONE_LABELS } from '../../store/types';
 import { colors, radius, spacing } from '../../theme';
 import { confirmAction } from '../confirm';
 import { useApp } from '../AppContext';
@@ -19,15 +22,13 @@ import { HtmlFrame } from '../components/HtmlFrame';
 import { useAppNav } from '../navigation';
 
 /**
- * 미리보기 — the site exactly as a customer receives it. Every button in the
- * bar does something real: a saved .html file handed to the share sheet, the
- * HTML source on the clipboard, the print/PDF sheet. No share-link button is
- * shown because the app cannot host a page for free, and a dead button is
- * worse than none.
+ * 홈페이지 결과 카드 — 링크 보내기와 예약 확인만 크게 보여준다.
+ * 파일 공유는 링크가 안 될 때 쓰는 작은 예비 길로만 남긴다.
  */
 export function SalesSiteScreen({ siteId }: { siteId: string }) {
   const nav = useAppNav();
-  const { bumpVersion } = useApp();
+  const { bumpVersion, director } = useApp();
+  const directorName = director?.name ?? '';
   const [site, setSite] = useState<VaultDocument | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -42,13 +43,13 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
         const found = await store.getDocument(siteId);
         if (cancelled) return;
         if (!found || found.kind !== 'sales_page') {
-          setError('영업 사이트를 찾지 못했습니다. 보관함에서 지워졌을 수 있습니다.');
+          setError('홈페이지를 찾지 못했어요. 보관함에서 지워졌을 수 있어요.');
           return;
         }
         setSite(found);
       } catch (caught) {
         if (!cancelled) {
-          setError(caught instanceof Error ? caught.message : '영업 사이트를 불러오지 못했습니다.');
+          setError(caught instanceof Error ? caught.message : '홈페이지를 불러오지 못했어요.');
         }
       }
     })();
@@ -57,19 +58,89 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
     };
   }, [siteId]);
 
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), 2400);
-    return () => clearTimeout(timer);
-  }, [notice]);
+  const inputAndCopy = (): { input: SalesSiteInput; copy: SalesCopy } | null => {
+    if (!site) return null;
+    const input: SalesSiteInput = {
+      businessName: site.meta.businessName ?? site.title,
+      tagline: site.meta.tagline ?? '',
+      strengths: site.meta.strengths ?? [],
+      phone: site.meta.phone ?? '',
+      kakao: site.meta.kakao ?? '',
+      naver: site.meta.naver ?? '',
+      booking: site.meta.booking ?? '',
+      tone: site.meta.tone ?? 'store',
+      photoUrl: site.meta.photoUrl ?? site.meta.photoUri,
+      publicUrl: site.meta.publishedUrl,
+      directorName,
+    };
+    const copy = site.meta.salesCopy ?? localSalesCopy(input);
+    return { input, copy };
+  };
 
-  const toggleFavorite = async () => {
-    if (!site) return;
-    const store = await getStore();
-    const next = await store.updateDocument(site.id, { favorite: !site.favorite });
-    if (next) setSite(next);
-    bumpVersion();
-    setNotice(next?.favorite ? '즐겨찾기에 저장했습니다.' : '즐겨찾기를 해제했습니다.');
+  const shareLink = async () => {
+    if (!site?.meta.publishedUrl || busy) return;
+    await shareHomepageLink({
+      businessName: site.meta.businessName ?? site.title,
+      tagline: site.meta.tagline,
+      directorName,
+      url: site.meta.publishedUrl,
+    });
+  };
+
+  const makeLinkAndShare = async () => {
+    const prepared = inputAndCopy();
+    if (!site || !prepared || busy) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const photoDataUrl = await homepagePhotoDataUrl(site.meta.photoUri);
+      let ogImageDataUrl: string | null = null;
+      if (!photoDataUrl && !site.meta.photoUrl) {
+        if (!cardRef.current) throw new Error('미리보기 사진을 준비하지 못했어요. 대표 사진을 골라주세요.');
+        ogImageDataUrl = await cardRef.current.capture(prepared.input, prepared.copy);
+      }
+      const published = await publishHomepage({
+        slug: site.meta?.publishedSlug,
+        payload: buildHomepagePayload(prepared.input, prepared.copy, directorName),
+        photoDataUrl,
+        ogImageDataUrl: photoDataUrl ? undefined : ogImageDataUrl,
+      });
+      const publicInput: SalesSiteInput = {
+        ...prepared.input,
+        photoUrl: published.photoUrl || photoDataUrl || site.meta.photoUrl,
+        publicUrl: published.url,
+        reservationEndpoint: published.reservationEndpoint,
+      };
+      const store = await getStore();
+      const updated = await store.updateDocument(site.id, {
+        html: renderSalesSite(publicInput, prepared.copy),
+        meta: {
+          ...site.meta,
+          photoUrl: published.photoUrl || site.meta.photoUrl,
+          publishedSlug: published.slug,
+          publishedUrl: published.url,
+          publishedAt: Date.now(),
+        },
+      });
+      if (updated) setSite(updated);
+      bumpVersion();
+      setBusy(false);
+      await shareHomepageLink({
+        businessName: prepared.input.businessName,
+        tagline: prepared.copy.tagline || prepared.input.tagline,
+        directorName,
+        url: published.url,
+      });
+    } catch (caught) {
+      setBusy(false);
+      setNotice(caught instanceof Error ? caught.message : '링크를 만들지 못했어요.');
+    }
+  };
+
+  const copyLink = async () => {
+    if (!site?.meta.publishedUrl) return;
+    await Clipboard.setStringAsync(site.meta.publishedUrl);
+    setNotice('링크를 복사했어요.');
   };
 
   const shareFile = async () => {
@@ -80,59 +151,10 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
     setBusy(false);
   };
 
-  const sharePhotoCard = async () => {
-    if (!site || busy) return;
-    setBusy(true);
-    const input: SalesSiteInput = {
-      businessName: site.meta.businessName ?? site.title,
-      tagline: site.meta.tagline ?? '',
-      strengths: site.meta.strengths ?? [],
-      phone: site.meta.phone ?? '',
-      kakao: site.meta.kakao ?? '',
-      naver: site.meta.naver ?? '',
-      booking: site.meta.booking ?? '',
-      tone: site.meta.tone ?? 'store',
-    };
-    try {
-      const result = cardRef.current
-        ? await cardRef.current.captureAndShare(input)
-        : await shareSalesCardPdf(input, undefined, site.title);
-      setNotice(
-        result.ok
-          ? '사진 카드를 공유했어요. HTML 파일도 이어서 보내면 카톡에서 사진과 함께 보여요.'
-          : result.message
-      );
-    } catch {
-      const fallback = await shareSalesCardPdf(input, undefined, site.title);
-      setNotice(fallback.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const copyCode = async () => {
-    if (!site) return;
-    await Clipboard.setStringAsync(site.html);
-    setNotice('HTML 코드를 복사했습니다.');
-  };
-
-  const print = async () => {
-    if (!site || busy) return;
-    setBusy(true);
-    const result = await printHtml(site.html, site.title);
-    setNotice(result.message);
-    setBusy(false);
-  };
-
-  const edit = () => {
-    if (!site) return;
-    nav.push({ name: 'salesBuilder', siteId: site.id });
-  };
-
   const remove = () => {
     if (!site) return;
     confirmAction(
-      { title: '이 영업 사이트를 지울까요?', message: site.title, confirmLabel: '지우기' },
+      { title: '이 홈페이지를 지울까요?', message: site.title, confirmLabel: '지우기' },
       () => {
         void (async () => {
           const store = await getStore();
@@ -144,102 +166,105 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
     );
   };
 
-  const toneLabel = site?.meta.tone ? SALES_TONE_LABELS[site.meta.tone] : null;
+  const publishedUrl = site?.meta.publishedUrl;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
       <BackHeader
-        eyebrow="1PAGE SALES SITE"
-        title={site?.title ?? '영업 사이트'}
+        title={site?.title ?? '홈페이지'}
         subtitle={
           site
-            ? `${toneLabel ? `${toneLabel} · ` : ''}${
-                site.meta.generatedBy === 'auto' ? 'AI 작성' : '내용 그대로'
-              } · ${formatRelativeTime(site.updatedAt)}`
+            ? publishedUrl
+              ? `링크 있음 · ${formatRelativeTime(site.updatedAt)}`
+              : '아직 링크가 없습니다'
             : undefined
         }
         onBack={nav.back}
         right={
-          <>
-            <Pressable
-              accessibilityLabel="영업 사이트 수정"
-              onPress={edit}
-              style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-            >
-              <Ionicons name="pencil-outline" size={16} color={colors.textMuted} />
-            </Pressable>
-            <Pressable
-              accessibilityLabel="즐겨찾기"
-              onPress={() => void toggleFavorite()}
-              style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-            >
-              <Ionicons
-                name={site?.favorite ? 'star' : 'star-outline'}
-                size={16}
-                color={site?.favorite ? colors.warning : colors.textMuted}
-              />
-            </Pressable>
-            <Pressable
-              accessibilityLabel="영업 사이트 삭제"
-              onPress={remove}
-              style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-            >
-              <Ionicons name="trash-outline" size={15} color={colors.textMuted} />
-            </Pressable>
-          </>
+          site ? (
+            <>
+              <Pressable
+                accessibilityLabel="홈페이지 고치기"
+                onPress={() => nav.push({ name: 'salesBuilder', siteId: site.id })}
+                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+              >
+                <Ionicons name="pencil-outline" size={20} color={colors.textMuted} />
+              </Pressable>
+              <Pressable
+                accessibilityLabel="홈페이지 삭제"
+                onPress={remove}
+                style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
+              >
+                <Ionicons name="trash-outline" size={20} color={colors.textMuted} />
+              </Pressable>
+            </>
+          ) : null
         }
       />
 
       {site ? (
         <>
-          <View style={styles.actionBar}>
+          <View style={styles.resultCard}>
+            <Text style={styles.resultTitle}>
+              {publishedUrl ? '링크 만들었습니다' : '링크만 만들면 됩니다'}
+            </Text>
+            {publishedUrl ? (
+              <Text selectable style={styles.resultUrl}>
+                {publishedUrl}
+              </Text>
+            ) : (
+              <Text style={styles.resultBody}>
+                누르시면 예약 칸까지 붙은 링크를 만들고 공유창을 열겠습니다.
+              </Text>
+            )}
             <Pressable
-              accessibilityLabel="HTML 파일 공유"
-              onPress={() => void shareFile()}
-              style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
+              accessibilityRole="button"
+              accessibilityLabel={publishedUrl ? '카카오톡으로 링크 보내기' : '링크 만들고 보내기'}
+              disabled={busy}
+              onPress={() => void (publishedUrl ? shareLink() : makeLinkAndShare())}
+              style={({ pressed }) => [
+                styles.primary,
+                pressed && styles.pressed,
+                busy && styles.primaryBusy,
+              ]}
             >
-              <Ionicons name="share-outline" size={16} color={colors.textMuted} />
-              <Text style={styles.actionLabel}>HTML 파일</Text>
+              {busy ? (
+                <ActivityIndicator color={colors.onAccent} />
+              ) : (
+                <Ionicons name="chatbubble-ellipses" size={22} color={colors.onAccent} />
+              )}
+              <Text style={styles.primaryText}>
+                {busy ? '링크 만들고 있습니다…' : publishedUrl ? '카카오톡으로 링크 보내기' : '링크 만들고 보내기'}
+              </Text>
             </Pressable>
-            <Pressable
-              accessibilityLabel="사진 카드 공유"
-              onPress={() => void sharePhotoCard()}
-              style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
-            >
-              <Ionicons name="image-outline" size={16} color={colors.textMuted} />
-              <Text style={styles.actionLabel}>사진 카드</Text>
-            </Pressable>
-            <Pressable
-              accessibilityLabel="HTML 코드 복사"
-              onPress={() => void copyCode()}
-              style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
-            >
-              <Ionicons name="copy-outline" size={16} color={colors.textMuted} />
-              <Text style={styles.actionLabel}>코드 복사</Text>
-            </Pressable>
-            <Pressable
-              accessibilityLabel="PDF 인쇄"
-              onPress={() => void print()}
-              style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
-            >
-              <Ionicons name="print-outline" size={16} color={colors.textMuted} />
-              <Text style={styles.actionLabel}>PDF·인쇄</Text>
-            </Pressable>
-            {busy ? <ActivityIndicator size="small" color={colors.textMuted} /> : null}
-          </View>
 
-          {notice ? (
-            <View style={styles.noticeBar}>
-              <Text style={styles.noticeText}>{notice}</Text>
+            <View style={styles.textActions}>
+              {publishedUrl ? (
+                <>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => nav.push({ name: 'reservations', siteId: site.id })}
+                  >
+                    <Text style={styles.textAction}>예약 확인하기</Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" onPress={() => void copyLink()}>
+                    <Text style={styles.textAction}>링크 복사</Text>
+                  </Pressable>
+                </>
+              ) : null}
+              <Pressable accessibilityRole="button" onPress={() => void shareFile()}>
+                <Text style={styles.textAction}>파일로 보내기</Text>
+              </Pressable>
             </View>
-          ) : null}
+            {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+          </View>
 
           <SalesCardCapture ref={cardRef} />
           <HtmlFrame html={site.html} testID="sales-site-frame" openLinksExternally />
         </>
       ) : (
         <View style={styles.center}>
-          <Text style={styles.error}>{error ?? '영업 사이트를 불러오는 중…'}</Text>
+          <Text style={styles.error}>{error ?? '홈페이지를 불러오고 있어요…'}</Text>
         </View>
       )}
     </SafeAreaView>
@@ -249,34 +274,40 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
-  error: { fontSize: 15, lineHeight: 19, color: colors.danger, textAlign: 'center' },
-  iconButton: { width: 28, height: 32, alignItems: 'center', justifyContent: 'center' },
-  actionBar: {
+  error: { fontSize: 16, lineHeight: 23, color: colors.danger, textAlign: 'center' },
+  iconButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  resultCard: {
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surfaceMuted,
+    gap: spacing.sm,
+  },
+  resultTitle: { fontSize: 20, fontWeight: '700', color: colors.text },
+  resultBody: { fontSize: 15, lineHeight: 22, color: colors.textMuted },
+  resultUrl: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
+  primary: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.divider,
+    justifyContent: 'center',
+    gap: spacing.sm,
+    minHeight: 60,
+    borderRadius: radius.md,
+    backgroundColor: colors.accent,
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.lg,
   },
-  action: {
+  primaryBusy: { opacity: 0.65 },
+  primaryText: { fontSize: 17, fontWeight: '700', color: colors.onAccent },
+  textActions: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderStrong,
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: spacing.xl,
+    paddingTop: spacing.sm,
   },
-  actionPressed: { backgroundColor: colors.surfaceMuted },
-  actionLabel: { fontSize: 13, fontWeight: '600', letterSpacing: 0.1, color: colors.text },
-  noticeBar: {
-    paddingHorizontal: spacing.xl,
-    paddingVertical: 7,
-    backgroundColor: colors.successSoft,
-  },
-  noticeText: { fontSize: 13.5, fontWeight: '600', color: colors.success, textAlign: 'center' },
-  pressed: { opacity: 0.6 },
+  textAction: { fontSize: 15, fontWeight: '700', color: colors.textMuted },
+  notice: { fontSize: 14, lineHeight: 20, color: colors.textMuted, textAlign: 'center' },
+  pressed: { opacity: 0.65 },
 });

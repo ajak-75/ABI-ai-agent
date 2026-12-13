@@ -201,7 +201,7 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
               style={styles.input}
               value={name}
               onChangeText={setName}
-              placeholder="예: 민수"
+              placeholder="이름을 적어주세요"
               placeholderTextColor={colors.textFaint}
               maxLength={20}
             />
@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
   headerSaveDisabled: { color: colors.textFaint },
   content: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg, gap: spacing.xs },
   label: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
     letterSpacing: 0.4,
     color: colors.textMuted,
@@ -330,7 +330,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   colorDotActive: { borderWidth: 1.5, borderColor: colors.text },
-  toneHint: { fontSize: 13, letterSpacing: 0.1, color: colors.textFaint },
+  toneHint: { fontSize: 14, letterSpacing: 0.1, color: colors.textFaint },
   input: {
     minHeight: 46,
     ...noFocusRing,
@@ -354,7 +354,7 @@ const styles = StyleSheet.create({
   skillChipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
   skillLabel: { fontSize: 14, fontWeight: '600', letterSpacing: 0.1, color: colors.textMuted },
   skillLabelActive: { color: colors.onAccent },
-  hint: { fontSize: 13, lineHeight: 16, letterSpacing: 0.1, color: colors.textFaint },
+  hint: { fontSize: 14, lineHeight: 16, letterSpacing: 0.1, color: colors.textFaint },
   activeRow: {
     flexDirection: 'row',
     alignItems: 'center',

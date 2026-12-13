@@ -104,7 +104,7 @@ export function buildSystemPrompt(
   search: SearchOutcome | null,
   options: SystemPromptOptions = {}
 ): string {
-  const name = staff.name?.trim() || '민수';
+  const name = staff.name?.trim() || '본부장';
   const shopLines = shopProfileLines(profile);
   const shopNameLine = shopLines.find((line) => line.startsWith('가게 이름:'));
   const shopName = shopNameLine ? shopNameLine.replace('가게 이름: ', '') : '';
@@ -119,7 +119,7 @@ export function buildSystemPrompt(
     : [
         `당신은 ${shopName ? `'${shopName}'` : '한 가게'}의 영업 본부장 ${name}입니다.`,
         '한 가게의 영업 일을 맡아, 사장님이 맡기면 바로 쓸 수 있는 결과물로 답합니다.',
-        '맡는 일은 영업 사이트 문구, SNS 글, 고객 답장, 견적 정리, 마진 판단입니다.',
+        '맡는 일은 홈페이지 문구와 예약 확인, SNS 글, 고객 답장, 견적 정리, 마진 판단입니다.',
       ];
 
   lines.push(`말투: ${staff.tone || '간결하고 정중하게'}`, ...shopLines, '', ...HONESTY_RULES, '');

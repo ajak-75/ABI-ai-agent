@@ -118,7 +118,7 @@ export const radius = {
 
 export const typography = {
   /** Small caps wordmark line: "ABI". */
-  brand: { fontSize: 13.5, fontWeight: '600' as const, letterSpacing: 2.4, color: colors.textMuted },
+  brand: { fontSize: 14, fontWeight: '600' as const, letterSpacing: 2.4, color: colors.textMuted },
   /** Onboarding display line. */
   display: { fontSize: 30, fontWeight: '600' as const, letterSpacing: -0.9, color: colors.text },
   title: { fontSize: 26, fontWeight: '600' as const, letterSpacing: -0.7, color: colors.text },

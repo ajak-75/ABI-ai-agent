@@ -19,6 +19,7 @@ import { MiniAppRunnerScreen } from './src/ui/screens/MiniAppRunnerScreen';
 import { OnboardingScreen } from './src/ui/screens/OnboardingScreen';
 import { SalesSiteBuilderScreen } from './src/ui/screens/SalesSiteBuilderScreen';
 import { SalesSiteScreen } from './src/ui/screens/SalesSiteScreen';
+import { ReservationsScreen } from './src/ui/screens/ReservationsScreen';
 import { SettingsScreen } from './src/ui/screens/SettingsScreen';
 import { HomeScreen } from './src/ui/screens/HomeScreen';
 import { QuoteScreen } from './src/ui/screens/QuoteScreen';
@@ -103,6 +104,7 @@ function Overlay() {
       {route.name === 'miniapp' ? <MiniAppRunnerScreen appId={route.appId} /> : null}
       {route.name === 'salesBuilder' ? <SalesSiteBuilderScreen siteId={route.siteId} /> : null}
       {route.name === 'salesSite' ? <SalesSiteScreen siteId={route.siteId} /> : null}
+      {route.name === 'reservations' ? <ReservationsScreen siteId={route.siteId} /> : null}
     </View>
   );
 }
@@ -201,7 +203,7 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   tabLabel: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
     letterSpacing: 0.2,
   },

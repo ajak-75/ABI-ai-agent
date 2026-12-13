@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   staffRole: {
-    fontSize: 13,
+    fontSize: 14,
     letterSpacing: 0.1,
     color: colors.textFaint,
   },

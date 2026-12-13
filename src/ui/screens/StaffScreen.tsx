@@ -65,7 +65,7 @@ export function StaffScreen() {
       >
         {/* v4.1 — the app's headline job, one tap from the home tab. */}
         <Pressable
-          accessibilityLabel="1페이지 영업 사이트 만들기"
+          accessibilityLabel="홈페이지 만들고 링크 보내기"
           onPress={() => nav.push({ name: 'salesBuilder' })}
           style={({ pressed }) => [styles.salesEntry, pressed && styles.pressed]}
         >
@@ -74,7 +74,7 @@ export function StaffScreen() {
           </View>
           <View style={styles.salesText}>
             <Text style={styles.salesEyebrow}>1PAGE SALES SITE</Text>
-            <Text style={styles.salesTitle}>내 가게 영업 사이트</Text>
+            <Text style={styles.salesTitle}>홈페이지 링크 보내기</Text>
             <Text style={styles.salesCaption}>상호·소개·강점 3·연락처, 4칸이면 완성</Text>
           </View>
           <Ionicons name="chevron-forward" size={15} color={colors.textFaint} />
@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
   },
   salesText: { flex: 1, gap: 1 },
   salesEyebrow: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
     letterSpacing: 1.6,
     color: colors.textFaint,
@@ -210,7 +210,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
     color: colors.text,
   },
-  salesCaption: { fontSize: 13, letterSpacing: 0.05, color: colors.textMuted },
+  salesCaption: { fontSize: 14, letterSpacing: 0.05, color: colors.textMuted },
   staffCard: { gap: spacing.sm },
   staffHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   staffTitleBlock: { flex: 1, gap: 2 },
@@ -282,7 +282,7 @@ const styles = StyleSheet.create({
   },
   emptyButton: { marginTop: spacing.md, minWidth: 180 },
   footerNote: {
-    fontSize: 13,
+    fontSize: 14,
     lineHeight: 16,
     letterSpacing: 0.1,
     color: colors.textFaint,

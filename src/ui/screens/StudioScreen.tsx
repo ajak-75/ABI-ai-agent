@@ -136,7 +136,7 @@ export function StudioScreen() {
             <View style={styles.empty}>
               <Text style={styles.emptyTitle}>아직 만든 것이 없어요</Text>
               <Text style={styles.emptyBody}>
-                홈에서 영업 사이트, SNS 글, 고객 답장, 견적서를 맡겨보세요.
+                홈에서 홈페이지 링크, SNS 글, 고객 답장, 견적서를 맡기세요.
               </Text>
             </View>
           ) : (
@@ -256,10 +256,10 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.divider,
   },
-  kind: { fontSize: 13, fontWeight: '700', color: colors.textMuted, minWidth: 52 },
+  kind: { fontSize: 14, fontWeight: '700', color: colors.textMuted, minWidth: 52 },
   rowText: { flex: 1, gap: 2 },
   rowTitle: { fontSize: 17, color: colors.text },
-  rowMeta: { fontSize: 13, color: colors.textFaint },
+  rowMeta: { fontSize: 14, color: colors.textFaint },
   iconButton: { padding: spacing.xs },
   sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.text, marginTop: spacing.lg },
   legacyNote: { fontSize: 14, lineHeight: 21, color: colors.textMuted },

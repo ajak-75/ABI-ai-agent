@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 
-import { DIRECTOR_NAME, DIRECTOR_ROLE, SALES_DIRECTOR } from './seed';
+import { DIRECTOR_ROLE, SALES_DIRECTOR, SUGGESTED_DIRECTOR_NAME } from './seed';
 import type {
   BrainProvider,
   BrainSettings,
@@ -23,7 +23,7 @@ export * from './types';
 export {
   STARTER_STAFF,
   SALES_DIRECTOR,
-  DIRECTOR_NAME,
+  SUGGESTED_DIRECTOR_NAME,
   DIRECTOR_ROLE,
   STAFF_COLORS,
   STAFF_EMOJIS,
@@ -70,9 +70,10 @@ const ALL_SKILLS: StaffSkill[] = [
 /* ------------------------------------------------------------------ *
  * 영업 본부장 시드 · 마이그레이션
  *
- * 신규 설치는 본부장 민수 한 명만 시드한다. 기존 DB에서는 행을 지우지
- * 않고, 이름이 정확히 옛 기본값인 행 하나만 민수/영업 본부장으로
- * 갱신한다. 사용자가 바꾼 이름은 건드리지 않는다.
+ * 신규 설치는 본부장 한 명만 시드한다. 이름은 온보딩에서 사장님이
+ * 정하고, 제안 이름은 그때만 보여준다. 기존 DB에서는 행을 지우지 않고
+ * 이름이 정확히 옛 기본값인 행 하나만 영업 본부장으로 갱신한다.
+ * 사용자가 바꾼 이름은 건드리지 않는다.
  * ------------------------------------------------------------------ */
 
 /**
@@ -87,9 +88,12 @@ const LEGACY_DIRECTOR_DUTIES =
   '도매가·배송비·수수료를 넣어 순수익과 마진율을 계산하고 진행/보류/패스로 판정한다. 최저가 마진, 부피·무게, 반품률, AS 가능성까지 점검한다.';
 
 /** Hires the sales director — the only seed a new install gets. */
-async function seedDirector(store: DataStore): Promise<Staff> {
+async function seedDirector(store: DataStore, chosenName?: string): Promise<Staff> {
+  const savedName = await store.getSetting(SETTING_KEYS.directorName);
+  const name = chosenName?.trim() || savedName?.trim() || SUGGESTED_DIRECTOR_NAME;
   const director = await store.createStaff({
     ...SALES_DIRECTOR,
+    name,
     skills: (SALES_DIRECTOR.skills ?? []).filter((skill): skill is StaffSkill =>
       ALL_SKILLS.includes(skill)
     ),
@@ -97,7 +101,8 @@ async function seedDirector(store: DataStore): Promise<Staff> {
   await store.setSetting(SETTING_KEYS.directorStaffId, director.id);
   await store.setSetting(SETTING_KEYS.directorMigrated, '1');
   await store.setSetting(SETTING_KEYS.seeded, new Date().toISOString());
-  await store.recordAudit('staff.seeded', `영업 본부장 ${DIRECTOR_NAME} 출근`);
+  await store.setSetting(SETTING_KEYS.directorName, name);
+  await store.recordAudit('staff.seeded', `영업 본부장 ${name} 출근`);
   return director;
 }
 
@@ -153,13 +158,14 @@ async function migrateDirector(store: DataStore): Promise<Staff | null> {
         if (!skills.includes(skill)) skills.push(skill);
       }
       await store.updateStaff(legacy.id, {
-        name: DIRECTOR_NAME,
+        name: SUGGESTED_DIRECTOR_NAME,
         role: DIRECTOR_ROLE,
         skills,
         // 업무 문구는 옛 기본값 그대로일 때만 넓힌다. 말투·이모지·색상은 유지.
         ...(legacy.duties === LEGACY_DIRECTOR_DUTIES ? { duties: SALES_DIRECTOR.duties } : {}),
       });
-      await store.recordAudit('staff.director_migrated', `${DIRECTOR_NAME} · ${DIRECTOR_ROLE}`);
+      await store.setSetting(SETTING_KEYS.directorName, SUGGESTED_DIRECTOR_NAME);
+      await store.recordAudit('staff.director_migrated', `${SUGGESTED_DIRECTOR_NAME} · ${DIRECTOR_ROLE}`);
     }
     await store.setSetting(SETTING_KEYS.directorMigrated, '1');
   }
@@ -170,8 +176,8 @@ async function migrateDirector(store: DataStore): Promise<Staff | null> {
 /**
  * The director is hired after onboarding, not before it. Once onboarding is
  * done the app always has a director: an existing install that chose the
- * old empty desk (or deleted every employee) gets 민수 seeded on upgrade
- * instead of an empty home. Existing employees are never touched here.
+ * old empty desk (or deleted every employee) gets the director seeded on
+ * upgrade instead of an empty home. Existing employees are never touched.
  */
 async function seedIfNeeded(store: DataStore): Promise<void> {
   const count = await store.countStaff();
@@ -190,7 +196,7 @@ export async function loadDirector(): Promise<Staff | null> {
 }
 
 /**
- * The sales director, seeding 민수 if the roster is empty. UI calls this
+ * The sales director, seeding one if the roster is empty. UI calls this
  * when the home screen needs a director no matter how the install started.
  */
 export async function ensureDirector(): Promise<Staff> {
@@ -285,6 +291,7 @@ async function loadProfileFromStore(store: DataStore): Promise<CompanyProfile> {
     kakao,
     naver,
     booking,
+    photoUri,
     tone,
   ] = await Promise.all([
     store.getSetting(SETTING_KEYS.brandTitle),
@@ -298,6 +305,7 @@ async function loadProfileFromStore(store: DataStore): Promise<CompanyProfile> {
     store.getSetting(SETTING_KEYS.kakao),
     store.getSetting(SETTING_KEYS.naver),
     store.getSetting(SETTING_KEYS.booking),
+    store.getSetting(SETTING_KEYS.photoUri),
     store.getSetting(SETTING_KEYS.tone),
   ]);
 
@@ -313,6 +321,7 @@ async function loadProfileFromStore(store: DataStore): Promise<CompanyProfile> {
     kakao: kakao ?? '',
     naver: naver ?? '',
     booking: booking ?? '',
+    photoUri: photoUri ?? '',
     tone: isSalesTone(tone) ? tone : DEFAULT_COMPANY_PROFILE.tone,
   };
 }
@@ -361,6 +370,9 @@ async function saveProfileToStore(
   }
   if (patch.booking !== undefined) {
     await store.setSetting(SETTING_KEYS.booking, patch.booking.trim());
+  }
+  if (patch.photoUri !== undefined) {
+    await store.setSetting(SETTING_KEYS.photoUri, patch.photoUri.trim());
   }
   if (patch.tone !== undefined && isSalesTone(patch.tone)) {
     await store.setSetting(SETTING_KEYS.tone, patch.tone);
@@ -470,20 +482,30 @@ export async function hasFinishedOnboarding(): Promise<boolean> {
 }
 
 /**
- * The welcome screen's start: saves the title, makes sure the sales
- * director is on duty (seeding 민수 on a fresh install, keeping every
- * existing employee row otherwise) and closes onboarding.
- * `mode` is accepted for call-site compatibility and ignored — there is
- * no team choice any more. Shop name is saved separately via
- * saveProfile({ companyName }).
+ * The welcome screen's start: saves the shop title and the director name
+ * the owner chose, makes sure that director is on duty, and closes
+ * onboarding. `mode` is accepted for call-site compatibility and ignored.
  */
-export async function completeOnboarding(rawTitle: string, mode: StartMode): Promise<void> {
+export async function completeOnboarding(
+  rawTitle: string,
+  mode: StartMode,
+  chosenDirectorName?: string
+): Promise<void> {
   void mode;
   const store = await getStore();
   const brand = normalizeBrandTitle(rawTitle);
   await store.setSetting(SETTING_KEYS.brandTitle, brand);
 
-  const director = (await migrateDirector(store)) ?? (await seedDirector(store));
+  const name = chosenDirectorName?.trim().slice(0, 20) || SUGGESTED_DIRECTOR_NAME;
+  await store.setSetting(SETTING_KEYS.directorName, name);
+  let director = await migrateDirector(store);
+  if (director) {
+    if (director.name !== name) {
+      director = (await store.updateStaff(director.id, { name })) ?? director;
+    }
+  } else {
+    director = await seedDirector(store, name);
+  }
 
   await store.setSetting(SETTING_KEYS.onboardingDone, '1');
   await store.recordAudit(
@@ -505,11 +527,16 @@ export async function resetToOnboarding(): Promise<void> {
   await store.recordAudit('onboarding.reset', '초기 화면(신규 회원)으로 리셋');
 }
 
-/** Full reset: wipes every row, then re-seeds the sales director only. */
+/** Full reset: wipes every row, then re-seeds the same-named director. */
 export async function factoryReset(): Promise<void> {
   const store = await getStore();
+  const director = await loadDirector();
+  const chosenName =
+    director?.name?.trim() ||
+    (await store.getSetting(SETTING_KEYS.directorName))?.trim() ||
+    SUGGESTED_DIRECTOR_NAME;
   await store.resetAll();
   await ensureDefaults(store);
-  await seedDirector(store);
+  await seedDirector(store, chosenName);
   await store.setSetting(SETTING_KEYS.onboardingDone, '1');
 }

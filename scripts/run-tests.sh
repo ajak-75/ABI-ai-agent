@@ -7,11 +7,11 @@ cd "$(dirname "$0")/.."
 SCRATCH=".scratch"
 mkdir -p "$SCRATCH"
 
-echo "== 1/7 TypeScript strict type check =="
+echo "== 1/8 TypeScript strict type check =="
 npx tsc --noEmit
 echo "   ok"
 
-echo "== 2/7 Compile pure modules for offline tests =="
+echo "== 2/8 Compile pure modules for offline tests =="
 npx tsc src/memory/schema.ts src/engine/placeholderReply.ts src/security/approvals.ts \
   --ignoreConfig --outDir "$SCRATCH" --module commonjs --target es2020 \
   --skipLibCheck --moduleResolution node --ignoreDeprecations 6.0
@@ -22,26 +22,32 @@ require('fs').writeFileSync('$SCRATCH/ddl.json', JSON.stringify({ v: SCHEMA_VERS
 console.log('   ddl statements:', MIGRATION_V1.length, '| schema version:', SCHEMA_VERSION);
 "
 
-echo "== 3/7 SQLite schema + repository query validation =="
+echo "== 3/8 SQLite schema + repository query validation =="
 python3 scripts/validate_sql.py
 
-echo "== 4/7 Pure logic tests (routing reply, approval policy) =="
+echo "== 4/8 Pure logic tests (routing reply, approval policy) =="
 node scripts/logic_test.js
 
-echo "== 5/7 Compile the 1-page sales site renderer =="
+echo "== 5/8 Compile the 1-page sales site renderer =="
 npx tsc src/store/types.ts src/docs/templates.ts src/docs/salesTemplate.ts \
   --ignoreConfig --outDir "$SCRATCH" --module commonjs --target es2020 \
   --skipLibCheck --moduleResolution node --ignoreDeprecations 6.0
 echo "   ok"
 
-echo "== 6/7 1-page sales site tests (escaping, links, honest copy, white shell) =="
+echo "== 6/8 1-page sales site tests (escaping, links, honest copy, white shell) =="
 node scripts/sales_test.js
 
-echo "== 7/7 v5 영업 본부장 (결정적 계산·서치 게이트) =="
+echo "== 7/8 v5 영업 본부장 (결정적 계산·서치 게이트) =="
 npx tsc src/brain/calc.ts src/brain/intent.ts \
   --ignoreConfig --outDir "$SCRATCH" --module commonjs --target es2020 \
   --skipLibCheck --moduleResolution node --ignoreDeprecations 6.0
 node scripts/v5_test.js
+
+echo "== 8/8 v5.1 홈페이지 링크·예약 모델 =="
+npx tsc src/homepage/model.ts src/docs/salesTemplate.ts src/store/types.ts src/docs/templates.ts \
+  --ignoreConfig --outDir "$SCRATCH" --module commonjs --target es2020 \
+  --skipLibCheck --moduleResolution node --ignoreDeprecations 6.0
+node scripts/v51_test.js
 
 echo
 echo "ALL TESTS PASSED"

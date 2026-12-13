@@ -138,6 +138,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     marginBottom: spacing.xs,
   },
-  hintText: { fontSize: 13, letterSpacing: 0.05, color: colors.textFaint },
+  hintText: { fontSize: 14, letterSpacing: 0.05, color: colors.textFaint },
   pressed: { opacity: 0.6 },
 });

@@ -124,8 +124,8 @@ export function QuoteScreen({ initialText }: { initialText?: string }) {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
       <BackHeader
-        title="견적서 만들기"
-        subtitle={`${director?.name ?? '민수'} 본부장`}
+        title="견적서 만들어주세요"
+        subtitle={director ? `${director.name} 본부장` : '영업 본부장'}
         onBack={nav.back}
       />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">

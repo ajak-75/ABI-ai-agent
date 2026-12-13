@@ -498,7 +498,7 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxl,
   },
   label: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
     letterSpacing: 0.5,
     color: colors.textMuted,
@@ -508,7 +508,7 @@ const styles = StyleSheet.create({
   required: { color: colors.danger, fontWeight: '700' },
   group: { marginBottom: spacing.sm },
   groupLabel: {
-    fontSize: 13,
+    fontSize: 14,
     letterSpacing: 1.1,
     color: colors.textFaint,
     fontWeight: '700',
@@ -551,7 +551,7 @@ const styles = StyleSheet.create({
   },
   switchText: { flex: 1, gap: 2 },
   switchTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
-  hint: { fontSize: 13, lineHeight: 16, letterSpacing: 0.05, color: colors.textFaint, marginTop: 4 },
+  hint: { fontSize: 14, lineHeight: 16, letterSpacing: 0.05, color: colors.textFaint, marginTop: 4 },
   staffRow: { gap: 6, alignItems: 'center', paddingVertical: 2 },
   staffChip: {
     flexDirection: 'row',
@@ -576,7 +576,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.surfaceMuted,
   },
-  aiNoteText: { flex: 1, fontSize: 13.5, lineHeight: 17, color: colors.textMuted },
+  aiNoteText: { flex: 1, fontSize: 14, lineHeight: 17, color: colors.textMuted },
   templateGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   templateCard: {
     width: '48%',
@@ -590,7 +590,7 @@ const styles = StyleSheet.create({
   },
   templateCardActive: { borderColor: colors.text, borderWidth: 1 },
   templateTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
-  templateCaption: { fontSize: 13, lineHeight: 14.5, color: colors.textMuted },
+  templateCaption: { fontSize: 14, lineHeight: 14.5, color: colors.textMuted },
   error: {
     marginTop: spacing.lg,
     fontSize: 14,

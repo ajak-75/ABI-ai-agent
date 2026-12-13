@@ -41,7 +41,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   caption: {
-    fontSize: 13.5,
+    fontSize: 14,
     letterSpacing: 0.1,
     color: colors.textFaint,
   },

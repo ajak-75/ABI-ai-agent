@@ -581,7 +581,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.xs,
   },
-  policyText: { fontSize: 13, letterSpacing: 0.1, color: colors.textFaint },
+  policyText: { fontSize: 14, letterSpacing: 0.1, color: colors.textFaint },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',

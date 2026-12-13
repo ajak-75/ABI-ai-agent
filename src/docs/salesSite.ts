@@ -6,7 +6,7 @@ import { localSalesCopy, renderSalesSite, salesPlainText } from './salesTemplate
 import type { SalesCopy, SalesSiteInput } from './salesTemplate';
 
 /**
- * 1페이지 영업 사이트 생성기 (v4.1).
+ * 한장 홈페이지 생성기 (v5.1).
  *
  * The owner fills four things (상호 · 한 줄 소개 · 강점 3 · 연락처). Numbers,
  * links, layout and the whole page are built locally, so the result is always
@@ -120,12 +120,17 @@ export function normalizeSalesInput(input: SalesSiteInput): SalesSiteInput {
     naver: input.naver.trim().slice(0, 160),
     booking: input.booking.trim().slice(0, 200),
     tone: input.tone,
+    photoUrl: input.photoUrl?.trim() || undefined,
+    publicUrl: input.publicUrl?.trim() || undefined,
+    reservationEndpoint: input.reservationEndpoint?.trim() || undefined,
+    directorName: input.directorName?.trim().slice(0, 20) || undefined,
   };
 }
 
 export function salesMetaOf(
   input: SalesSiteInput,
-  generatedBy: DocumentMeta['generatedBy']
+  generatedBy: DocumentMeta['generatedBy'],
+  copy?: SalesCopy
 ): DocumentMeta {
   return {
     topic: input.businessName,
@@ -138,6 +143,15 @@ export function salesMetaOf(
     booking: input.booking || undefined,
     tone: input.tone,
     generatedBy,
+    salesCopy: copy
+      ? {
+          headline: copy.headline,
+          tagline: copy.tagline,
+          intro: copy.intro,
+          strengths: copy.strengths,
+          closing: copy.closing,
+        }
+      : undefined,
   };
 }
 
@@ -189,7 +203,7 @@ export async function generateSalesSite(rawInput: SalesSiteInput): Promise<Gener
     html,
     text: salesPlainText(input, copy),
     copy,
-    meta: salesMetaOf(input, generatedBy),
+    meta: salesMetaOf(input, generatedBy, copy),
     generatedBy,
     model,
     aiNote,

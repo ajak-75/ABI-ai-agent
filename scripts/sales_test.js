@@ -28,6 +28,10 @@ function check(name, run) {
 }
 
 const baseInput = {
+  photoUrl: 'https://example.com/shop.jpg',
+  publicUrl: 'https://example.com/s/shop',
+  reservationEndpoint: 'https://example.com/api/reservations?slug=shop',
+  directorName: '본부장',
   businessName: '모모네 빵집',
   tagline: '매일 아침 굽는 무첨가 빵',
   strengths: ['매일 아침 직접 굽습니다', '주차·포장이 편합니다', '예약 손님은 대기 없이'],
@@ -77,7 +81,10 @@ check('page renders the four answers', () => {
 });
 
 check('contact rows are real links', () => {
-  const html = renderSalesSite(baseInput, localSalesCopy(baseInput));
+  const html = renderSalesSite(
+    { ...baseInput, reservationEndpoint: undefined },
+    localSalesCopy(baseInput)
+  );
   assert.ok(html.includes('href="tel:01012345678"'), 'phone dials');
   assert.ok(html.includes('href="https://blog.naver.com/momobakery"'), 'naver opens');
   assert.ok(
@@ -87,11 +94,24 @@ check('contact rows are real links', () => {
   assert.ok(html.includes('data-copy="@momobakery"'), 'kakao id is copyable');
 });
 
+check('photo, OG card and reservation form are on the one page', () => {
+  const html = renderSalesSite(baseInput, localSalesCopy(baseInput));
+  assert.ok(html.includes('class="hero-photo"'), 'hero photo');
+  assert.ok(html.includes('property="og:image"'), 'kakao preview image');
+  assert.ok(html.includes('property="og:url"'), 'kakao preview url');
+  assert.ok(html.includes('id="reserve-form"'), 'reservation form');
+  assert.ok(html.includes('name="customerName"'), 'customer name field');
+  assert.ok(html.includes('name="phone"'), 'phone field');
+  assert.ok(html.includes('name="date"'), 'date field');
+  assert.ok(html.includes('name="time"'), 'time field');
+  assert.ok(!html.includes('font-size: 13px'), 'no small text');
+});
+
 check('booking link becomes the main call to action', () => {
   const html = renderSalesSite(baseInput, localSalesCopy(baseInput));
   assert.ok(html.includes('예약하기'), 'hero + sticky bar use 예약하기');
   const withoutBooking = renderSalesSite(
-    { ...baseInput, booking: '' },
+    { ...baseInput, booking: '', reservationEndpoint: undefined },
     localSalesCopy({ ...baseInput, booking: '' })
   );
   assert.ok(withoutBooking.includes('전화 주문 · 문의'), 'falls back to the tone CTA');

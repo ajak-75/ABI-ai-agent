@@ -1,9 +1,9 @@
 {
   "name": "abiceo",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "private": true,
   "main": "index.ts",
-  "description": "ABI — 한 가게, 한 회사의 영업 본부장. 심플하고 간단하게 가게와 회사를 영업해주는 앱: 영업 사이트·SNS 글·고객 답장·견적서.",
+  "description": "ABI — 무뚝뚝해도 사랑으로 다 챙기는 아빠 같은 영업 본부장. 한장 홈페이지 링크와 예약, SNS 글, 고객 답장, 견적서를 맡긴다.",
   "scripts": {
     "start": "expo start --dev-client",
     "start:go": "expo start",
@@ -29,6 +29,7 @@
     "expo-dev-client": "58.0.21",
     "expo-file-system": "~58.0.17",
     "expo-font": "~58.0.12",
+    "expo-image-picker": "~58.0.10",
     "expo-print": "~58.0.9",
     "expo-secure-store": "58.0.3",
     "expo-sharing": "~58.0.24",

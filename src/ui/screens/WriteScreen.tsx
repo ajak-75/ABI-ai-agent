@@ -50,8 +50,8 @@ export function WriteScreen({ mode, initialText }: { mode: WriteMode; initialTex
   const [savedId, setSavedId] = useState<string | null>(null);
 
   const isSns = mode === 'sns';
-  const title = isSns ? 'SNS 글 쓰기' : '고객 답장 쓰기';
-  const directorName = director?.name ?? '민수';
+  const title = isSns ? 'SNS 글 써주세요' : '고객 답장 써주세요';
+  const directorName = director?.name ?? '본부장';
 
   const generate = async () => {
     const text = input.trim();
@@ -130,7 +130,7 @@ export function WriteScreen({ mode, initialText }: { mode: WriteMode; initialTex
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
-      <BackHeader title={title} subtitle={`${directorName} 본부장`} onBack={nav.back} />
+      <BackHeader title={title} subtitle={director ? `${directorName} 본부장` : '영업 본부장'} onBack={nav.back} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.chips}>
           {CHIPS[mode].map((item) => (
@@ -270,6 +270,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   actionLabel: { fontSize: 16, fontWeight: '700', color: colors.text },
-  savedHint: { fontSize: 13, color: colors.textFaint },
+  savedHint: { fontSize: 14, color: colors.textFaint },
   pressed: { opacity: 0.65 },
 });

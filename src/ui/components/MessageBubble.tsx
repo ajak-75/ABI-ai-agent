@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
     color: colors.bubbleAiText,
   },
   time: {
-    fontSize: 13,
+    fontSize: 14,
     alignSelf: 'flex-end',
   },
   userTime: {

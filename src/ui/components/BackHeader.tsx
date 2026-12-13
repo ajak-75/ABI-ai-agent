@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
   },
   titleBlock: { flex: 1, alignItems: 'center', gap: 1 },
   eyebrow: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '700',
     letterSpacing: 1.2,
     color: colors.textFaint,
@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
   },
   subtitle: {
-    fontSize: 13,
+    fontSize: 14,
     letterSpacing: 0.1,
     color: colors.textMuted,
     maxWidth: '100%',

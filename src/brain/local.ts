@@ -459,12 +459,12 @@ function foldedReport(): BrainOutput {
 function salesSiteReport(input: BrainInput): BrainOutput {
   const shop = shopInfo(input.profile);
   const lines: string[] = [
-    '영업 사이트는 홈 화면의 "영업 사이트 만들기" 버튼으로 바로 만들 수 있어요.',
+    '홈페이지 링크는 홈 화면 큰 버튼 하나로 만듭니다.',
     '',
     shop.name
-      ? `가게 정보(${shop.name})가 미리 채워져 있어 확인만 하고 만들면 됩니다.`
-      : '가게 이름·소개·강점·연락처를 한 번 넣어두면 다음부터는 확인만 하면 됩니다.',
-    '만든 뒤에는 미리보기에서 HTML 파일로 카카오톡에 보낼 수 있어요.',
+      ? `${shop.name} 정보가 채워져 있습니다. 사진만 확인하면 됩니다.`
+      : '사진 한 장과 짧은 말만 주시면 됩니다.',
+    '링크를 카카오톡으로 보내면 손님이 예약까지 할 수 있습니다.',
   ];
   return { content: lines.join('\n'), actions: [], tasks: [], usedSearch: false };
 }

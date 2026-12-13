@@ -23,7 +23,7 @@ interface AppStateValue {
   profile: CompanyProfile;
   staff: Staff[];
   activeStaff: Staff[];
-  /** v5 영업 본부장 (민수). 접힌 직원들은 데이터로만 남는다. */
+  /** 사장님이 이름을 붙인 영업 본부장. 접힌 직원들은 데이터로만 남는다. */
   director: Staff | null;
   version: number;
   bumpVersion: () => void;
@@ -31,8 +31,8 @@ interface AppStateValue {
   reloadStaff: () => Promise<void>;
   setBrandTitle: (title: string) => Promise<void>;
   updateProfile: (patch: Partial<CompanyProfile>) => Promise<void>;
-  /** Welcome screen: save the CEO title, pick the team, enter the command center. */
-  startCommander: (title: string, mode: StartMode) => Promise<void>;
+  /** Welcome screen: save the shop name and the director name the owner chose. */
+  startCommander: (title: string, mode: StartMode, directorName?: string) => Promise<void>;
   /** 회사·설정 → 초기 화면(신규 회원)으로 리셋. */
   restartFromOnboarding: () => Promise<void>;
 }
@@ -118,8 +118,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const startCommander = useCallback(
-    async (title: string, mode: StartMode) => {
-      await completeOnboarding('ABI', mode);
+    async (title: string, mode: StartMode, directorName?: string) => {
+      await completeOnboarding('ABI', mode, directorName);
       if (title.trim()) await saveProfile({ companyName: title.trim() });
       const nextProfile = await loadProfile();
       const store = await getStore();

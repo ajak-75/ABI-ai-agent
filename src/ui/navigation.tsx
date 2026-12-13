@@ -36,9 +36,10 @@ export type AppRoute =
   | { key: string; name: 'composer'; mode: 'document' | 'miniapp'; kind?: DocumentKind; templateId?: string }
   | { key: string; name: 'viewer'; documentId: string }
   | { key: string; name: 'miniapp'; appId: string }
-  /** v4.1 · 1페이지 영업 사이트: 4칸 입력 → 미리보기 → 파일 공유. */
+  /** 한장 홈페이지: 사진·짧은 말 → 링크 발급 → 카카오톡 공유. */
   | { key: string; name: 'salesBuilder'; siteId?: string }
-  | { key: string; name: 'salesSite'; siteId: string };
+  | { key: string; name: 'salesSite'; siteId: string }
+  | { key: string; name: 'reservations'; siteId: string };
 
 export type RouteInput =
   | { name: 'chat'; staffId: string | null; initialText?: string }
@@ -48,7 +49,8 @@ export type RouteInput =
   | { name: 'viewer'; documentId: string }
   | { name: 'miniapp'; appId: string }
   | { name: 'salesBuilder'; siteId?: string }
-  | { name: 'salesSite'; siteId: string };
+  | { name: 'salesSite'; siteId: string }
+  | { name: 'reservations'; siteId: string };
 
 interface NavValue {
   stack: AppRoute[];

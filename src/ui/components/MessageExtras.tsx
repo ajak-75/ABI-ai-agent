@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   copyLabel: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
     letterSpacing: 0.2,
     color: colors.textFaint,
@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   sourceBadgeText: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
     letterSpacing: 0.2,
     color: colors.textMuted,
@@ -164,12 +164,12 @@ const styles = StyleSheet.create({
     maxWidth: 200,
   },
   sourceLabel: {
-    fontSize: 13,
+    fontSize: 14,
     letterSpacing: 0.1,
     color: colors.textMuted,
   },
   sourceMutedLabel: {
-    fontSize: 13,
+    fontSize: 14,
     letterSpacing: 0.2,
     color: colors.warning,
   },
@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceMuted,
   },
   actionLabel: {
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '600',
     letterSpacing: 0.2,
     color: colors.text,

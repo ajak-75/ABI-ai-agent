@@ -179,7 +179,7 @@ export const DOCUMENT_KIND_LABELS: Record<DocumentKind, string> = {
   detail_page: '상세페이지',
   card_news: '카드뉴스',
   deck: 'PPT 발표자료',
-  sales_page: '1페이지 영업 사이트',
+  sales_page: '한장 홈페이지',
   sns_post: 'SNS 글',
   cs_reply: '고객 답장',
 };
@@ -267,6 +267,14 @@ export const CS_REPLY_SITUATION_LABELS: Record<CsReplySituation, string> = {
 };
 
 /** Structured values captured in the composer; kept with the document. */
+export interface SalesCopyMeta {
+  headline: string;
+  tagline: string;
+  intro: string;
+  strengths: Array<{ title: string; body: string }>;
+  closing: string;
+}
+
 export interface DocumentMeta {
   topic: string;
   client?: string;
@@ -289,6 +297,16 @@ export interface DocumentMeta {
   naver?: string;
   booking?: string;
   tone?: SalesTone;
+  /** 대표 사진의 기기 안 주소. 웹에서는 data URL일 수 있다. */
+  photoUri?: string;
+  /** 서버에 올린 대표 사진 주소. */
+  photoUrl?: string;
+  /** AI가 다듬은 홈페이지 문구. 링크를 다시 만들 때 그대로 쓴다. */
+  salesCopy?: SalesCopyMeta;
+  /** 게시된 홈페이지 주소 조각과 전체 링크. */
+  publishedSlug?: string;
+  publishedUrl?: string;
+  publishedAt?: number;
 
   /* SNS 글 (sns_post) — 무엇을 알리는 글인지. topic에 알릴 내용을 담는다. */
   snsKind?: SnsPostKind;
@@ -437,6 +455,8 @@ export interface CompanyProfile {
   naver: string;
   /** 연락처 — 예약 링크. */
   booking: string;
+  /** 대표 사진의 기기 안 주소. 홈페이지 만들 때 한 번 고르면 기억한다. */
+  photoUri: string;
   /** 업종 톤 (영업 사이트 meta의 tone과 같은 값). */
   tone: SalesTone;
 }
@@ -458,6 +478,7 @@ export const DEFAULT_COMPANY_PROFILE: CompanyProfile = {
   kakao: '',
   naver: '',
   booking: '',
+  photoUri: '',
   tone: 'store',
 };
 
@@ -565,6 +586,10 @@ export const SETTING_KEYS = {
   onboardingDone: 'onboarding_done',
   /** 영업 본부장인 staff 행의 id. 이름이 바뀌어도 본부장을 잃지 않는다. */
   directorStaffId: 'director_staff_id',
+  /** 사장님이 직접 붙인 본부장 이름. 행이 사라져도 같은 이름으로 다시 출근한다. */
+  directorName: 'director_name',
+  /** 홈페이지 대표 사진의 기기 안 주소. */
+  photoUri: 'company_photo_uri',
   /** '1' once the legacy starter row has been checked for the director rename. */
   directorMigrated: 'director_migrated_v1',
   /** '1' once the latest sales site meta has been copied into empty shop fields. */

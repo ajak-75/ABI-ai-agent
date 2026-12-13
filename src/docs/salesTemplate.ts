@@ -1,5 +1,5 @@
 /**
- * 1페이지 영업 사이트 렌더러 (v4.1).
+ * 한장 홈페이지 렌더러 (v5.1).
  *
  * Pure module: no AI, no store, no React — it takes the owner's four answers
  * plus the copy and returns one standalone HTML document that a customer can
@@ -27,6 +27,14 @@ export interface SalesSiteInput {
   /** Booking page link (네이버 예약, 캘린더, 폼 …). */
   booking: string;
   tone: SalesTone;
+  /** 대표 사진 주소. 기기 미리보기에서는 data URL도 된다. */
+  photoUrl?: string;
+  /** 게시된 링크. 카카오톡 미리보기의 og:url에 쓴다. */
+  publicUrl?: string;
+  /** 예약 접수 주소. 있으면 홈페이지 안에 예약 칸이 열린다. */
+  reservationEndpoint?: string;
+  /** 사장님이 이름을 붙인 본부장. 홈페이지 인사말에 쓴다. */
+  directorName?: string;
 }
 
 export interface SalesStrength {
@@ -139,6 +147,7 @@ export function localSalesCopy(input: SalesSiteInput): SalesCopy {
 }
 
 function heroAction(input: SalesSiteInput): { href: string; label: string } | null {
+  if (input.reservationEndpoint) return { href: '#reserve', label: '예약하기' };
   const booking = normalizeLink(input.booking);
   if (booking) return { href: booking, label: '예약하기' };
   const tel = telHref(input.phone);
@@ -208,7 +217,7 @@ function contactRows(input: SalesSiteInput): ContactRow[] {
       href: link,
     });
   }
-  if (input.booking.trim()) {
+  if (input.booking.trim() && !input.reservationEndpoint) {
     const link = normalizeLink(input.booking);
     rows.push({
       key: '예약',
@@ -246,6 +255,26 @@ function contactHtml(row: ContactRow): string {
       </div>`;
   }
   return `<div class="crow">${inner}</div>`;
+}
+
+function reservationHtml(input: SalesSiteInput): string {
+  if (!input.reservationEndpoint) return '';
+  return `<section id="reserve" class="reserve">
+      <div class="label">예약하기</div>
+      <p class="reserve-lede">이름과 연락처, 오실 날짜와 시간만 적어주세요. 가게에서 확인 후 연락드릴게요.</p>
+      <form id="reserve-form" data-endpoint="${esc(input.reservationEndpoint)}">
+        <label>이름<input name="customerName" autocomplete="name" required maxlength="40" placeholder="이름을 적어주세요" /></label>
+        <label>연락처<input name="phone" autocomplete="tel" inputmode="tel" required maxlength="30" placeholder="010-0000-0000" /></label>
+        <div class="reserve-row">
+          <label>날짜<input name="date" type="date" required /></label>
+          <label>시간<input name="time" type="time" required /></label>
+        </div>
+        <label>요청사항 (선택)<textarea name="note" rows="3" maxlength="500" placeholder="미리 알려주실 내용이 있으면 적어주세요"></textarea></label>
+        <input class="hp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true" />
+        <button class="reserve-button" type="submit">예약 보내기</button>
+        <p class="reserve-status" role="status" aria-live="polite"></p>
+      </form>
+    </section>`;
 }
 
 export function renderSalesSite(input: SalesSiteInput, copy: SalesCopy): string {
@@ -289,6 +318,12 @@ export function renderSalesSite(input: SalesSiteInput, copy: SalesCopy): string 
       </div>`
       : '';
 
+  const photoUrl = input.photoUrl?.trim() ?? '';
+  const publicUrl = normalizeLink(input.publicUrl ?? '');
+  const ogImage = /^https:\/\//i.test(photoUrl) ? photoUrl : '';
+  const directorName = input.directorName?.trim() ?? '';
+  const reservationSection = reservationHtml(input);
+
   const closing = copy.closing.trim()
     ? `<section class="closing-block"><p class="closing">${esc(copy.closing.trim())}</p></section>`
     : '';
@@ -297,7 +332,7 @@ export function renderSalesSite(input: SalesSiteInput, copy: SalesCopy): string 
     ? `<div class="bar"><span class="who">${esc(name)}</span><a class="call" href="${esc(
         primary.href
       )}"${primary.href.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${esc(
-        primary.href.startsWith('http') ? '예약하기' : '전화하기'
+        primary.href === '#reserve' || primary.href.startsWith('http') ? '예약하기' : '전화하기'
       )}</a></div>`
     : '';
 
@@ -307,9 +342,13 @@ export function renderSalesSite(input: SalesSiteInput, copy: SalesCopy): string 
 <html lang="ko"><head><meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="theme-color" content="#FFFFFF" />
+<meta name="description" content="${esc(tagline || copy.intro.trim() || name)}" />
 <meta property="og:type" content="website" />
 <meta property="og:title" content="${esc(title)}" />
 <meta property="og:description" content="${esc(tagline || copy.intro.trim() || name)}" />
+${publicUrl ? `<meta property="og:url" content="${esc(publicUrl)}" />` : ''}
+${ogImage ? `<meta property="og:image" content="${esc(ogImage)}" />
+<meta name="twitter:card" content="summary_large_image" />` : ''}
 <title>${esc(title)}</title>
 <style>
   * { box-sizing: border-box; -webkit-text-size-adjust: 100%; }
@@ -339,16 +378,16 @@ export function renderSalesSite(input: SalesSiteInput, copy: SalesCopy): string 
   .item { display: grid; grid-template-columns: 38px 1fr; gap: 12px; padding: 20px 0; border-top: 1px solid #F2F1EE; }
   .item:first-child { border-top: 0; padding-top: 0; }
   .item:last-child { padding-bottom: 0; }
-  .item .n { font-size: 10px; letter-spacing: 1.2px; font-weight: 700; color: #A1A1AA; padding-top: 6px; }
+  .item .n { font-size: 14px; letter-spacing: 1.2px; font-weight: 700; color: #A1A1AA; padding-top: 6px; }
   .item h3 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.35px; line-height: 1.45; word-break: keep-all; }
-  .item p { margin: 6px 0 0; font-size: 13.5px; line-height: 1.75; color: #71717A; word-break: keep-all; }
+  .item p { margin: 6px 0 0; font-size: 14px; line-height: 1.75; color: #71717A; word-break: keep-all; }
   .contact { display: grid; }
   .crow { display: flex; align-items: center; gap: 14px; padding: 16px 0; border-top: 1px solid #F2F1EE; text-decoration: none; color: inherit; }
   .crow:first-child { border-top: 0; }
-  .crow .k { flex: none; width: 74px; font-size: 11px; letter-spacing: 1.1px; color: #9A9AA0; }
+  .crow .k { flex: none; width: 74px; font-size: 14px; letter-spacing: 1.1px; color: #9A9AA0; }
   .crow .v { flex: 1; font-size: 14.5px; font-weight: 600; text-align: right; word-break: break-all; }
-  .crow .arrow { flex: none; color: #C4C4CB; font-size: 12px; }
-  .copy { flex: none; border: 1px solid #DCDCD6; background: #FFFFFF; color: #111111; font-family: inherit; font-size: 11px; font-weight: 600; padding: 6px 10px; border-radius: 8px; }
+  .crow .arrow { flex: none; color: #C4C4CB; font-size: 14px; }
+  .copy { flex: none; border: 1px solid #DCDCD6; background: #FFFFFF; color: #111111; font-family: inherit; font-size: 14px; font-weight: 600; padding: 6px 10px; border-radius: 8px; }
   .copy:active { background: #F7F7F5; }
   .closing-block { padding-bottom: 54px; }
   .closing { margin: 0; font-size: 15px; line-height: 1.8; color: #2C2C32; word-break: keep-all; }
@@ -366,9 +405,28 @@ export function renderSalesSite(input: SalesSiteInput, copy: SalesCopy): string 
       background: rgba(255, 255, 255, 0.97); border-top: 1px solid #EFEFEB;
       backdrop-filter: blur(8px);
     }
-    .bar .who { font-size: 12px; font-weight: 700; letter-spacing: 0.2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .bar .call { flex: none; display: inline-flex; align-items: center; min-height: 42px; padding: 0 20px; border-radius: 9px; background: #111111; color: #FFFFFF; font-size: 13.5px; font-weight: 600; text-decoration: none; }
+    .bar .who { font-size: 14px; font-weight: 700; letter-spacing: 0.2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar .call { flex: none; display: inline-flex; align-items: center; min-height: 42px; padding: 0 20px; border-radius: 9px; background: #111111; color: #FFFFFF; font-size: 14px; font-weight: 600; text-decoration: none; }
   }
+  .hero-photo { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #F4F3F0; }
+  .reserve-lede { font-size: 16px; line-height: 1.7; color: #3A3A40; margin: 0 0 22px; word-break: keep-all; }
+  #reserve-form { display: grid; gap: 16px; }
+  #reserve-form label { display: grid; gap: 7px; font-size: 15px; font-weight: 700; color: #111111; }
+  #reserve-form input, #reserve-form textarea {
+    width: 100%; min-height: 54px; border: 1px solid #DCDCD6; border-radius: 12px;
+    background: #F7F7F5; padding: 13px 15px; font: inherit; font-size: 17px; color: #111111;
+  }
+  #reserve-form textarea { min-height: 92px; resize: vertical; }
+  .reserve-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .reserve-button {
+    min-height: 58px; border: 0; border-radius: 12px; background: #111111; color: #FFFFFF;
+    font: inherit; font-size: 18px; font-weight: 700; cursor: pointer;
+  }
+  .reserve-button:disabled { opacity: 0.45; }
+  .reserve-status { min-height: 26px; margin: 0; font-size: 16px; font-weight: 700; color: #15803D; }
+  .reserve-status.error { color: #9B2C1F; }
+  .hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+  @media (max-width: 640px) { .reserve-row { grid-template-columns: 1fr; } }
   @media print {
     body { background: #FFFFFF; }
     .bar { display: none !important; }
@@ -377,6 +435,7 @@ export function renderSalesSite(input: SalesSiteInput, copy: SalesCopy): string 
   }
 </style></head>
 <body><div class="page">
+  ${photoUrl ? `<img class="hero-photo" src="${esc(photoUrl)}" alt="${esc(name)} 대표 사진" />` : ''}
   <div class="hero">
     <div class="kicker">${esc(tone.kicker)}</div>
     <h1>${esc(headline)}</h1>
@@ -386,10 +445,11 @@ export function renderSalesSite(input: SalesSiteInput, copy: SalesCopy): string 
 
   ${introSection}
   ${strengthsSection}
+  ${reservationSection}
   ${contactSection}
   ${closing}
 
-  <div class="foot"><span>© ${new Date().getFullYear()} ${esc(name)}</span><span>1PAGE SALES SITE</span></div>
+  <div class="foot"><span>© ${new Date().getFullYear()} ${esc(name)}</span><span>${directorName ? `${esc(directorName)} 본부장이 만들었어요` : 'ABI 홈페이지'}</span></div>
   ${bar}
 </div>
 <script>
@@ -413,6 +473,47 @@ export function renderSalesSite(input: SalesSiteInput, copy: SalesCopy): string 
         } catch (error) {
           reject(error);
         }
+      });
+    }
+    var form = document.getElementById('reserve-form');
+    if (form) {
+      var dateInput = form.querySelector('input[name="date"]');
+      if (dateInput) {
+        var today = new Date();
+        var local = new Date(today.getTime() - today.getTimezoneOffset() * 60000);
+        dateInput.min = local.toISOString().slice(0, 10);
+      }
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        var button = form.querySelector('.reserve-button');
+        var status = form.querySelector('.reserve-status');
+        var data = new FormData(form);
+        button.disabled = true;
+        button.textContent = '보내는 중…';
+        status.className = 'reserve-status';
+        status.textContent = '';
+        fetch(form.getAttribute('data-endpoint'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            customerName: data.get('customerName'),
+            phone: data.get('phone'),
+            date: data.get('date'),
+            time: data.get('time'),
+            note: data.get('note'),
+            company: data.get('company')
+          })
+        }).then(function (response) {
+          if (!response.ok) throw new Error('failed');
+          form.reset();
+          status.textContent = '예약이 접수됐어요. 가게에서 확인 후 연락드릴게요.';
+          button.textContent = '예약 보냈어요';
+        }).catch(function () {
+          status.className = 'reserve-status error';
+          status.textContent = '예약을 보내지 못했어요. 전화로 연락해 주세요.';
+          button.disabled = false;
+          button.textContent = '예약 보내기';
+        });
       });
     }
     document.addEventListener('click', function (event) {

@@ -182,10 +182,10 @@ const styles = StyleSheet.create({
     letterSpacing: -0.3,
     color: colors.onAccent,
   },
-  time: { fontSize: 13, letterSpacing: 0.1, color: colors.textFaint },
+  time: { fontSize: 14, letterSpacing: 0.1, color: colors.textFaint },
   roomPreview: { fontSize: 14.5, lineHeight: 17.5, color: colors.textMuted },
   meetingMeta: {
-    fontSize: 13,
+    fontSize: 14,
     letterSpacing: 0.1,
     color: 'rgba(255,255,255,0.62)',
     marginTop: 3,
@@ -198,12 +198,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 3,
   },
   sectionLabel: {
-    fontSize: 13.5,
+    fontSize: 14,
     fontWeight: '700',
     letterSpacing: 0.9,
     color: colors.textMuted,
   },
-  sectionCount: { fontSize: 13, color: colors.textFaint },
+  sectionCount: { fontSize: 14, color: colors.textFaint },
   staffCard: { paddingVertical: spacing.md + 2 },
   staffRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   staffName: {
@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     flexShrink: 1,
   },
-  staffRole: { fontSize: 13, letterSpacing: 0.1, color: colors.textMuted },
+  staffRole: { fontSize: 14, letterSpacing: 0.1, color: colors.textMuted },
   emptyBlock: {
     paddingVertical: spacing.xxl,
     paddingHorizontal: spacing.lg,
@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   footerNote: {
-    fontSize: 13,
+    fontSize: 14,
     lineHeight: 16,
     letterSpacing: 0.1,
     color: colors.textFaint,

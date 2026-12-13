@@ -211,13 +211,13 @@ const styles = StyleSheet.create({
     borderColor: colors.borderStrong,
   },
   actionPressed: { backgroundColor: colors.surfaceMuted },
-  actionLabel: { fontSize: 13, fontWeight: '600', letterSpacing: 0.1, color: colors.text },
-  savedAt: { flex: 1, textAlign: 'right', fontSize: 13, color: colors.textFaint },
+  actionLabel: { fontSize: 14, fontWeight: '600', letterSpacing: 0.1, color: colors.text },
+  savedAt: { flex: 1, textAlign: 'right', fontSize: 14, color: colors.textFaint },
   noticeBar: {
     paddingHorizontal: spacing.xl,
     paddingVertical: 7,
     backgroundColor: colors.successSoft,
   },
-  noticeText: { fontSize: 13.5, fontWeight: '600', color: colors.success, textAlign: 'center' },
+  noticeText: { fontSize: 14, fontWeight: '600', color: colors.success, textAlign: 'center' },
   pressed: { opacity: 0.6 },
 });

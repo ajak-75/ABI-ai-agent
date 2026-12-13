@@ -45,7 +45,7 @@ const PROVIDER_SHORT: Record<BrainProvider, string> = {
 };
 
 const APP_NAME = 'ABI';
-const APP_VERSION = Constants.expoConfig?.version ?? '5.0.0';
+const APP_VERSION = Constants.expoConfig?.version ?? '5.1.0';
 
 export function SettingsScreen() {
   const { profile, staff, director, brandTitle, version, updateProfile, reload, bumpVersion, restartFromOnboarding } = useApp();
@@ -59,7 +59,7 @@ export function SettingsScreen() {
   const [kakao, setKakao] = useState(profile.kakao ?? '');
   const [naver, setNaver] = useState(profile.naver ?? '');
   const [booking, setBooking] = useState(profile.booking ?? '');
-  const [directorName, setDirectorName] = useState(director?.name ?? '민수');
+  const [directorName, setDirectorName] = useState(director?.name ?? '');
   const [brandDraft, setBrandDraft] = useState(brandTitle);
   const [brain, setBrain] = useState<BrainSettings>(DEFAULT_BRAIN);
   const [keyDraft, setKeyDraft] = useState('');
@@ -151,7 +151,7 @@ export function SettingsScreen() {
       }
       const store = await getStore();
       await store.recordAudit('profile.company_saved', companyName || brandTitle);
-      setNotice('가게 정보를 저장했습니다. 본부장이 모든 결과물에 써요.');
+      setNotice('저장했습니다. 제가 알아서 쓰겠습니다.');
     } finally {
       setSaving(false);
     }
@@ -311,7 +311,7 @@ export function SettingsScreen() {
     confirmAction(
       {
         title: '전체 초기화할까요?',
-        message: '본부장과 가게 정보까지 모두 사라지고, 민수 본부장 한 명으로 다시 시작합니다.',
+        message: '가게 정보와 자료가 사라집니다. 본부장 이름은 그대로 이어집니다.',
         confirmLabel: '초기화',
       },
       () => {
@@ -319,7 +319,7 @@ export function SettingsScreen() {
           await factoryReset();
           await reload();
           bumpVersion();
-          setNotice('초기화했습니다. 민수 본부장이 다시 출근했습니다.');
+          setNotice('초기화했습니다. 본부장은 그대로 출근해 있습니다.');
         })();
       }
     );
@@ -351,7 +351,7 @@ export function SettingsScreen() {
                 style={[styles.input, styles.inlineInput]}
                 value={directorName}
                 onChangeText={setDirectorName}
-                placeholder="민수"
+                placeholder="본부장 이름"
                 placeholderTextColor={colors.textFaint}
                 maxLength={20}
               />
@@ -363,7 +363,7 @@ export function SettingsScreen() {
               />
             </View>
             <Text style={styles.hint}>
-              영업 본부장 이름입니다. 바꾸면 홈과 대화에서 그 이름으로 불러요.
+              사장님이 붙인 이름입니다. 바꾸면 그 이름으로 일하겠습니다.
             </Text>
 
             <Text style={styles.label}>가게 이름</Text>
@@ -440,16 +440,8 @@ export function SettingsScreen() {
               placeholderTextColor={colors.textFaint}
             />
 
-            <Text style={styles.label}>예약 링크</Text>
-            <TextInput
-              style={styles.input}
-              value={booking}
-              onChangeText={setBooking}
-              placeholder="예약 페이지 링크 (선택)"
-              placeholderTextColor={colors.textFaint}
-            />
             <Text style={styles.hint}>
-              연락처는 이 기기 안에만 저장되고, AI에게 보내지 않습니다.
+              전화·카카오톡·네이버는 홈페이지에 나옵니다. 예약은 홈페이지에서 바로 받습니다.
             </Text>
 
             <Text style={styles.label}>본부장에게 지킬 규칙</Text>
@@ -480,7 +472,7 @@ export function SettingsScreen() {
             </View>
             <Text style={styles.hint}>
               {brain.provider === 'auto'
-                ? '무료 공용 AI 두뇌에 자동으로 연결됩니다. 영업 사이트·SNS 글·고객 답장 문구를 실제 AI가 씁니다. 연결이 지연되면 내장 엔진이 이어받습니다. 연락처는 AI에게 보내지 않지만, 주민번호·계좌번호 같은 민감한 정보는 넣지 마세요.'
+                ? '무료 공용 AI 두뇌에 자동으로 연결됩니다. 홈페이지·SNS 글·고객 답장 문구를 실제 AI가 씁니다. 연결이 지연되면 내장 엔진이 이어받습니다. 연락처는 AI에게 보내지 않지만, 주민번호·계좌번호 같은 민감한 정보는 넣지 마세요.'
                 : brain.provider === 'local'
                   ? '네트워크 없이 내장 규칙으로 답합니다. 문서·미니앱 틀은 그대로 동작합니다.'
                   : `${BRAIN_PROVIDER_LABELS[brain.provider]} · 호출이 실패하면 내장 엔진으로 자동 전환합니다.`}
@@ -632,7 +624,7 @@ export function SettingsScreen() {
             </View>
             <View style={styles.dataRow}>
               <Text style={styles.dataLabel}>저장 위치</Text>
-              <Text style={styles.dataValue}>기기 내부 (SQLite / 웹 미리보기 localStorage)</Text>
+              <Text style={styles.dataValue}>가게 자료는 기기 안에, 홈페이지와 예약은 링크 서버에</Text>
             </View>
 
             <View style={styles.buttonRow}>
@@ -685,7 +677,7 @@ const styles = StyleSheet.create({
   noticeText: { flex: 1, fontSize: 14, lineHeight: 17, color: colors.text, letterSpacing: 0.1 },
   formCard: { gap: spacing.xs },
   label: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: '600',
     letterSpacing: 0.6,
     color: colors.textMuted,
@@ -703,7 +695,7 @@ const styles = StyleSheet.create({
   multiline: { height: 88, paddingTop: spacing.md, textAlignVertical: 'top' },
   inlineRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   inlineInput: { flex: 1 },
-  hint: { fontSize: 13, lineHeight: 16, letterSpacing: 0.1, color: colors.textFaint, marginTop: 4 },
+  hint: { fontSize: 14, lineHeight: 16, letterSpacing: 0.1, color: colors.textFaint, marginTop: 4 },
   saveButton: { marginTop: spacing.lg },
   brainStatus: {
     flexDirection: 'row',
@@ -730,7 +722,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.divider,
   },
-  advancedLabel: { fontSize: 13.5, fontWeight: '600', letterSpacing: 0.4, color: colors.textMuted },
+  advancedLabel: { fontSize: 14, fontWeight: '600', letterSpacing: 0.4, color: colors.textMuted },
   providerRow: { flexDirection: 'row', gap: 6, marginTop: spacing.xs },
   providerButton: {
     flex: 1,
@@ -742,7 +734,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   providerButtonActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  providerLabel: { fontSize: 13.5, fontWeight: '600', letterSpacing: 0.2, color: colors.textMuted },
+  providerLabel: { fontSize: 14, fontWeight: '600', letterSpacing: 0.2, color: colors.textMuted },
   providerLabelActive: { color: colors.onAccent },
   keyStatusRow: {
     flexDirection: 'row',
@@ -774,12 +766,12 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: radius.pill,
   },
-  lockText: { fontSize: 13, fontWeight: '800', color: colors.warning },
+  lockText: { fontSize: 14, fontWeight: '800', color: colors.warning },
   policySummary: { fontSize: 14.5, lineHeight: 18, fontWeight: '700', color: colors.text },
   ruleRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
   ruleText: { flex: 1, gap: 1 },
   ruleTitle: { fontSize: 14.5, fontWeight: '700', color: colors.text },
-  ruleDetail: { fontSize: 13.5, lineHeight: 16, color: colors.textMuted },
+  ruleDetail: { fontSize: 14, lineHeight: 16, color: colors.textMuted },
   dataRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 3 },
   dataLabel: { fontSize: 14.5, color: colors.textMuted, fontWeight: '600' },
   dataValue: { fontSize: 14.5, color: colors.text, fontWeight: '700' },
@@ -794,5 +786,5 @@ const styles = StyleSheet.create({
   },
   appInfo: { alignItems: 'center', gap: 3, marginTop: spacing.xxl, marginBottom: spacing.lg },
   appName: { fontSize: 14.5, fontWeight: '600', letterSpacing: 0.2, color: colors.text },
-  appMeta: { fontSize: 13, letterSpacing: 0.2, color: colors.textFaint },
+  appMeta: { fontSize: 14, letterSpacing: 0.2, color: colors.textFaint },
 });
