@@ -14,7 +14,7 @@ const samples = [
     input: {
       businessName: '모모네 빵집', tagline: '매일 아침 굽는 무첨가 빵',
       strengths: ['매일 아침 직접 굽습니다', '주차와 포장이 편합니다', '예약 손님은 기다리지 않습니다'],
-      phone: '010-4024-5785', kakao: '', naver: '',
+      phone: '010-0000-0000', kakao: '', naver: '',
       booking: 'https://booking.naver.com/booking/13/bizes/123456', tone: 'store',
     },
   },

@@ -2,7 +2,7 @@
   "expo": {
     "name": "ABI",
     "slug": "android-ai-agent",
-    "version": "5.9.5",
+    "version": "5.9.6",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "ajakagent",
@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "com.ajak75.androidaiagent",
-      "versionCode": 33,
+      "versionCode": 34,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#FAF7F2",

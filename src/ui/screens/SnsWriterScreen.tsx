@@ -111,6 +111,13 @@ export function SnsWriterScreen({ siteId }: { siteId?: string }) {
     setNotice('SNS 글을 복사했습니다. 올릴 곳에 붙여 넣으세요.');
   };
 
+  /** 스레드·인스타그램은 링크를 본문에 넣지 않고 첫 댓글에 단다. */
+  const copyLink = async () => {
+    if (!shop?.url) return;
+    await Clipboard.setStringAsync(shop.url);
+    setNotice('첫 댓글에 붙여 넣을 링크를 복사했습니다.');
+  };
+
   const share = async () => {
     if (!text.trim()) return;
     const result = await shareText(text, shop?.businessName ?? 'SNS 홍보 글');
@@ -234,6 +241,35 @@ export function SnsWriterScreen({ siteId }: { siteId?: string }) {
           </View>
         ) : null}
 
+        {text && (channel === 'thread' || channel === 'instagram') ? (
+          <View style={styles.commentBox} testID="sns-first-comment">
+            <View style={styles.commentHead}>
+              <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.textMuted} />
+              <Text style={styles.commentTitle}>첫 댓글(고정 댓글)에 달 링크</Text>
+            </View>
+            <Text style={styles.commentUrl} selectable numberOfLines={2}>
+              {shop?.url ?? '아직 링크가 없습니다. 01에서 매장 홈페이지를 만들면 생깁니다.'}
+            </Text>
+            <Pressable
+              testID="sns-copy-link"
+              accessibilityLabel="첫 댓글 링크 복사"
+              onPress={() => void copyLink()}
+              disabled={!shop?.url}
+              style={({ pressed }) => [
+                styles.secondary,
+                pressed && styles.pressed,
+                !shop?.url && styles.disabled,
+              ]}
+            >
+              <Ionicons name="link-outline" size={22} color={colors.text} />
+              <Text style={styles.secondaryText}>첫 댓글 링크 복사</Text>
+            </Pressable>
+            <Text style={styles.helper}>
+              본문을 올린 뒤 첫 댓글에 붙여 넣고 고정해 두면 손님이 바로 누를 수 있습니다.
+            </Text>
+          </View>
+        ) : null}
+
         <View style={{ height: spacing.xxl }} />
         <Pressable
           accessibilityLabel="첫 화면으로"
@@ -340,6 +376,19 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceMuted,
     color: colors.text,
   },
+  commentBox: {
+    marginTop: spacing.lg,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceMuted,
+    gap: 6,
+  },
+  commentHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  commentTitle: { fontSize: 15.5, fontWeight: '700', color: colors.text },
+  commentUrl: { fontSize: 15.5, color: colors.textMuted, lineHeight: 22 },
+  disabled: { opacity: 0.4 },
   homeLink: {
     flexDirection: 'row',
     alignItems: 'center',

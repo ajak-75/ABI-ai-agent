@@ -45,3 +45,6 @@ yarn-error.*
 
 # local verification artifacts
 .verify/
+
+# Pages Direct Upload bundle (scripts/build_pages_bundle.py)
+pages/abi-pages.zip

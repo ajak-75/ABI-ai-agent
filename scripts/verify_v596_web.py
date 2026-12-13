@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ABI v5.9.5 웹 검증 (390×844 · 실제 클릭 흐름).
+ABI v5.9.6 웹 검증 (390×844 · 실제 클릭 흐름).
 
 이번 판에서 확인하는 것:
   1. 01/03/04 화면의 네 칸 선택지가 **2×2 두 줄**인지 (360dp 폰에서도)
@@ -9,7 +9,8 @@ ABI v5.9.5 웹 검증 (390×844 · 실제 클릭 흐름).
   4. 스레드 글이 **반말 + 해시태그 없음**, 인스타·당근·네이버가 자연스러운 존댓말
   5. 손님 인사말이 실제 사장님 문자처럼 읽히는지
   6. 카톡 미리보기 그림이 **1200×630**이고 가운데에 상호가 꽉 차는지
-     (`downloads/abi-v595-og-cover.png` 로 저장)
+     (`downloads/abi-v596-og-cover.png` 로 저장)
+  7. 스레드·인스타 본문에 **전화번호도 링크도 없고**, 대신 `첫 댓글 링크 복사`가 있는지
 
 사용: /workspace/work/.toolchain/runpw.sh scripts/verify_v595_web.py
 """
@@ -123,7 +124,7 @@ def main():
             }.items():
                 card = page.get_by_test_id(f"home-feature-{key}")
                 check(f"첫 화면 버튼 {label}", card.count() == 1 and label in card.inner_text())
-            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v595-home.png"))
+            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v596-home.png"))
 
             # ── 2. 01 업종 톤 2×2 ─────────────────────────────────
             page.get_by_test_id("home-feature-build").click()
@@ -137,7 +138,7 @@ def main():
                 [item["t"] for item in tones] == ["매장·음식점", "강사·클래스", "영업·B2B", "전문직·서비스"],
                 str([item["t"] for item in tones]),
             )
-            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v595-builder.png"))
+            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v596-builder.png"))
 
             # 360dp 폰에서도 두 줄인지 — 실제 안드로이드 기본 폭
             page.set_viewport_size({"width": 360, "height": 780})
@@ -154,7 +155,7 @@ def main():
             page.get_by_label("강점 1").fill("매일 아침 직접 굽습니다")
             page.get_by_label("강점 2").fill("주차와 포장이 편합니다")
             page.get_by_label("강점 3").fill("예약 손님은 기다리지 않습니다")
-            page.get_by_label("전화번호").fill("010-4024-5785")
+            page.get_by_label("전화번호").fill("010-0000-0000")
             page.get_by_test_id("sales-build-button").click()
             page.wait_for_selector("[data-testid=sales-site-url]", timeout=180000)
             url = page.get_by_test_id("sales-site-url").get_attribute("aria-label")
@@ -187,7 +188,7 @@ def main():
                 word not in greeting for word in ["만났어요", "함께 만나요", "경험하세요", "선사합니다"]
             ), greeting[:60])
             check("인사말이 목록 기호를 쓰지 않음", "· " not in greeting, greeting[:60])
-            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v595-sendkit.png"))
+            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v596-sendkit.png"))
 
             # 02 완료 표시를 위해 인사말+링크 복사 (02 단계)
             page.get_by_label("인사말 + 링크 복사").click()
@@ -217,9 +218,9 @@ def main():
                 target_h = int(round(1200 / 1.91))
                 top = max(0, (image.height - target_h) // 2)
                 crop = image.crop((0, top, 1200, min(image.height, top + target_h)))
-                shot = os.path.join(DOWNLOADS, "abi-v595-og-cover.png")
+                shot = os.path.join(DOWNLOADS, "abi-v596-og-cover.png")
                 image.save(shot)
-                crop.save(os.path.join(DOWNLOADS, "abi-v595-og-kakao-crop.png"))
+                crop.save(os.path.join(DOWNLOADS, "abi-v596-og-kakao-crop.png"))
                 # 가운데 70%가 비어 있지 않은지 — 흰 바탕 픽셀 비율로 본다.
                 grayscale = crop.convert("L")
                 pixels = list(grayscale.getdata())
@@ -231,7 +232,7 @@ def main():
 
             page.get_by_test_id("sales-card-image").scroll_into_view_if_needed()
             page.wait_for_timeout(600)
-            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v595-sendkit-card.png"))
+            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v596-sendkit-card.png"))
 
             # 02 화면 하단 `첫 화면으로`
             page.get_by_label("첫 화면으로").last.click()
@@ -241,7 +242,7 @@ def main():
             check("첫 화면에 지금 보는 매장", chips.count() >= 1, str(chips.count()))
             check("01 완료 표시", page.get_by_test_id("home-done-build").count() == 1)
             check("02 완료 표시", page.get_by_test_id("home-done-send").count() == 1)
-            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v595-home-done.png"))
+            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v596-home-done.png"))
 
             # ── 6. 03 SNS — 채널 2×2 + 스레드 반말 ───────────────
             page.get_by_test_id("home-feature-sns").click()
@@ -269,6 +270,15 @@ def main():
             )
             check("스레드 글에 매장 이름", "모모네 빵집" in thread_text)
             check("스레드 글에 사장님 말", "소금빵" in thread_text)
+            check("스레드 본문에 전화번호 없음", "010-0000-0000" not in thread_text, thread_text[-40:])
+            check("스레드 본문에 링크 없음", "http" not in thread_text, thread_text[-40:])
+            # 첫 댓글(고정 댓글) 링크 박스
+            comment_box = page.get_by_test_id("sns-first-comment")
+            check("스레드: 첫 댓글 링크 박스", comment_box.count() == 1 and "첫 댓글" in comment_box.inner_text())
+            page.get_by_test_id("sns-copy-link").click()
+            page.wait_for_timeout(500)
+            copied_link = page.evaluate("() => navigator.clipboard.readText()")
+            check("첫 댓글 링크 복사 = 매장 주소", copied_link.strip() == url, copied_link[:50])
             page.evaluate(
                 """() => {
                   const el = [...document.querySelectorAll('div,span')].find(
@@ -277,7 +287,10 @@ def main():
                 }"""
             )
             page.wait_for_timeout(500)
-            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v595-sns-threads.png"))
+            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v596-sns-threads.png"))
+            page.get_by_test_id("sns-first-comment").scroll_into_view_if_needed()
+            page.wait_for_timeout(500)
+            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v596-sns-comment.png"))
             page.get_by_label("첫 화면으로").last.click()
             page.wait_for_timeout(900)
             check("03 화면 하단 → 첫 화면", page.get_by_test_id("home-feature-sns").count() == 1)
@@ -304,13 +317,13 @@ def main():
             )
             page.evaluate("() => window.scrollTo(0, 0)")
             page.wait_for_timeout(400)
-            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v595-reply.png"))
+            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v596-reply.png"))
             page.get_by_label("첫 화면으로").last.click()
             page.wait_for_timeout(900)
             check("04 완료 표시", page.get_by_test_id("home-done-reply").count() == 1)
             page.evaluate("() => window.scrollTo(0, 0)")
             page.wait_for_timeout(400)
-            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v595-home-flow.png"))
+            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v596-home-flow.png"))
 
             browser.close()
     finally:

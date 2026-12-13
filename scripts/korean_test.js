@@ -28,7 +28,7 @@ check('particles follow the final consonant', () => {
   assert.strictEqual(korean.withParticle('케이크', '을/를'), '케이크를');
   assert.strictEqual(korean.withParticle('모모네 빵집', '이/야'), '모모네 빵집이야');
   assert.strictEqual(korean.withParticle('카페', '이/야'), '카페야');
-  assert.strictEqual(korean.withParticle('010-4024-5785', '으로/로'), '010-4024-5785로');
+  assert.strictEqual(korean.withParticle('010-0000-0000', '으로/로'), '010-0000-0000로');
   assert.strictEqual(korean.withParticle('빵', '으로/로'), '빵으로');
   assert.strictEqual(korean.withParticle('서울', '으로/로'), '서울로');
 });
@@ -86,7 +86,7 @@ check('banmal check separates thread writing from polite copy', () => {
   assert.ok(!korean.isBanmal('오늘도 문 열었어요. 근처면 들러 주세요.'));
   assert.ok(!korean.isBanmal('매일 아침 직접 굽습니다.'));
   // 링크·전화번호 줄은 말투 검사에서 뺀다.
-  assert.ok(korean.isBanmal('문 열었어.\nhttps://abi-sites.example/abc\n010-4024-5785'));
+  assert.ok(korean.isBanmal('문 열었어.\nhttps://abi-sites.example/abc\n010-0000-0000'));
 });
 
 check('tagline that repeats a strength is folded away', () => {

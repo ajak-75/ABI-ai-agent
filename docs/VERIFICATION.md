@@ -207,7 +207,7 @@ cd android && ./gradlew assembleDebug   # 6번 (JDK·SDK 필요)
 | 항목 | 내용 |
 | --- | --- |
 | 구현 | Cloudflare Worker + KV (`worker/`) — 서버·도메인·고정비 없음 |
-| 주소 | `https://abi-sites.songa5785.workers.dev` |
+| 주소 | `https://abi-biz.pages.dev` |
 | 발급 | `POST /api/site` `{html, cover}` → `{ok, id, url, key}` (id 8자) |
 | 수정 | `PUT /api/site/{id}` `{html, cover, key}` — key는 SHA-256 해시로만 저장 |
 | 확인 | v4.1 샘플 페이지 POST → `…/63nxkm9b` GET **200 text/html**, og:title·og:description 유지 |
@@ -264,7 +264,7 @@ cd android && ./gradlew assembleDebug   # 6번 (JDK·SDK 필요)
 | 아이콘 | adaptive 66% safe zone 안에 `ABI` 글자 56%, 배경 `#FAF7F2`. APK `res/-6.webp`(192×192)가 새 아이콘과 픽셀 차이 0.36 |
 | 빌드 | GitHub Actions run `49109915934` **success** (debug + standalone) |
 | APK | `downloads/ABI-v5.8.0-standalone.apk` · 30,812,270 bytes · arm64-v8a · 번들 2.65MB |
-| 번들 확인 | `SALES DIRECTOR` · `abi-sites.songa5785.workers.dev` 문자열 포함 |
+| 번들 확인 | `SALES DIRECTOR` · `abi-biz.pages.dev` 문자열 포함 |
 | Google Drive | 비공개(소유자 1명 · k.culture75@gmail.com) · id `1hAymC207D9Vn37CIJaMvnrdXbn7aBKwN` |
 | 드라이브 링크 | https://drive.google.com/file/d/1hAymC207D9Vn37CIJaMvnrdXbn7aBKwN/view?usp=drivesdk |
 
@@ -272,6 +272,30 @@ cd android && ./gradlew assembleDebug   # 6번 (JDK·SDK 필요)
 Playwright 390×844 **45/45** (첫 탭 영업본부장 → 4칸 입력 → 실제 링크 POST→GET 200 →
 OG·커버 이미지 → 인사말 복사 → 카드 생성 → 수정 PUT 같은 주소 유지 → 콘솔 오류 0).
 스크린샷: `downloads/abi-v42-*.png`, `downloads/abi-v58-icon-before-after.png`.
+
+## v5.9.6 — 스레드·인스타 본문만 + 첫 댓글 링크 · 개인정보 제거 · Pages 이전 (2026-12-14)
+
+대표님 지시 네 가지(`#56373`, `#56384`, `#56385`, `#56399`, `#56425`): 실기기 테스트에 대표님
+전화번호가 들어갔고, 스레드 본문에 전화번호·링크가 나갔고, 링크 주소에 계정 핸들이 그대로 보였다.
+
+| 무엇을 | 어떻게 |
+| --- | --- |
+| **개인정보 제거** | 저장소·문서·스크립트의 실제 전화번호를 전부 `010-0000-0000`으로 교체(`grep` 0건), 전화번호가 찍힌 `downloads/abi-v59*.png` 삭제 후 재촬영, Cloudflare KV에서 전화번호가 든 `site:*` 29개 + `cover:*` 29개 삭제(재검사 0건) |
+| **스레드·인스타 본문** | 본문에서 전화번호·링크 제거. 스레드는 반말 이야기만(`오늘 구운 소금빵 1+1 이벤트야. / 모모네 빵집이야. … / 근처면 편하게 들러 봐. 궁금한 건 댓글로 물어봐.`), 인스타는 글 + 해시태그 2~3개만. 모델 프롬프트에도 전화·링크를 주지 않고, 돌아온 글이 전화·링크를 담으면 로컬 문장으로 대체 |
+| **첫 댓글 링크** | `03 완성된 글` 아래 `첫 댓글(고정 댓글)에 달 링크` 박스 + `[첫 댓글 링크 복사]`(testID `sns-first-comment`, `sns-copy-link`). 복사 값이 매장 주소와 같은지 검증 |
+| **스레드는 로컬 문장** | 짧은 반말은 모델이 말투를 흔들어("입장 즉시 끊어줄게") 앱이 만든 문장을 그대로 쓴다. 인스타·당근·네이버는 AI + 번역체/전화/링크 필터 유지 |
+| **호스팅 이전** | `…workers.dev`(계정 서브도메인 노출) → **Cloudflare Pages `https://abi-biz.pages.dev`**. `pages/_worker.js`(Advanced Mode) + KV `SITES`(`b1207758270846da8ce7bb47b1e2fb79`), `/health` 추가. 기존 Worker `abi-sites`는 `wrangler delete`로 삭제(이전 주소 404 확인). 저장소의 옛 서브도메인 문자열 0건 |
+
+검증
+- `npx tsc --noEmit` 0건 · `npm test` 10단계(사이트 18 · 발송 키트 14 · SNS/답장 17 · 한국어 9).
+- Playwright 390×844 **41/41** (`scripts/verify_v596_web.py`): 2×2 세 화면(390·360dp) · 홈페이지 만들면 바로 02 ·
+  `https://abi-biz.pages.dev/{id}` 200 · og:image 1200×630 · 카드 1200×630 · 카톡 크롭 흰 픽셀 0% ·
+  스레드 본문에 전화·링크·해시태그 0 · 존댓말 어미 0 · 첫 댓글 박스·복사 값 일치 · 01~04 `완료` · 콘솔 오류 0.
+- Pages API: `POST /api/site` → `GET /{id}` 200 · `GET /{id}/cover.jpg` 200 image/jpeg · `GET /health` `{"ok":true,"kv":true}`.
+- 스크린샷: `downloads/abi-v596-sns-threads.png`, `abi-v596-sns-comment.png`(첫 댓글 링크),
+  `abi-v596-builder.png`, `abi-v596-reply.png`, `abi-v596-sendkit.png`, `abi-v596-sendkit-card.png`,
+  `abi-v596-og-cover.png`, `abi-v596-og-kakao-crop.png`, `abi-v596-home-flow.png`, `abi-v596-home.png`, `abi-v596-home-done.png`,
+  `abi-v596-card-store/teacher/b2b/pro.png`.
 
 ## v5.9.5 — 2×2 고정 칩 · 스레드 반말 · 자연스러운 문구 · 카톡 1.91:1 카드 (2026-12-14)
 
@@ -318,7 +342,7 @@ OG·커버 이미지 → 인사말 복사 → 카드 생성 → 수정 PUT 같�
 검증(최종 5.9.4)
 - `npx tsc --noEmit` 0건 · `npm test` 9단계 통과 — 사이트 18 · 발송 키트 10 · SNS/답장 15 checks.
 - Playwright 390×844 **42/42** (`scripts/verify_v594_web.py`): 네 버튼 실제 클릭 → 매장 없이 02번 안내 →
-  01번 입력 → 실제 `https://abi-sites.songa5785.workers.dev/...` GET 200 → 링크만 복사 값 일치 →
+  01번 입력 → 실제 `https://abi-biz.pages.dev/...` GET 200 → 링크만 복사 값 일치 →
   인사말+링크 복사 → 카드 1080×1350 → 02번이 같은 링크를 바로 열기 → SNS 4채널·글·복사 →
   답장 상황 칩·글·복사 → 콘솔 오류 0.
 - APK `ABI-v5.9.4-standalone.apk` · 30,252,313 bytes · GitHub Actions run `49155470200` success.

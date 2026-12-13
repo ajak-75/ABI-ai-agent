@@ -126,11 +126,10 @@ function nameLine(name: string, sentenceEnd: 'haeyo' | 'banmal'): string {
   return `${called}.`;
 }
 
-function phoneLine(phone: string, sentenceEnd: 'haeyo' | 'banmal'): string {
+/** 당근·네이버(동네 소식·공지)에서만 전화를 안내한다. */
+function phoneLine(phone: string): string {
   if (!phone) return '';
-  return sentenceEnd === 'haeyo'
-    ? `문의는 ${withParticle(phone, '으로/로')} 연락 주세요.`
-    : `궁금한 건 ${withParticle(phone, '으로/로')} 전화해.`;
+  return `문의는 ${withParticle(phone, '으로/로')} 연락 주세요.`;
 }
 
 /** 이미 서술어로 끝나는 문장인가 — "…이벤트"처럼 명사로 끝나면 서술어를 붙인다. */
@@ -169,8 +168,9 @@ export function localSnsPost(input: SnsInput): string {
     if (intro) lines.push([intro, strengthLine].filter(Boolean).join(' '));
     else if (strengthLine) lines.push(strengthLine);
     if (!topic && showTagline) lines.push(hook(tagline, 'banmal'));
-    lines.push(phone ? `근처면 편하게 들러 봐. ${phoneLine(phone, 'banmal')}` : '근처면 편하게 들러 봐. 궁금한 건 편하게 물어봐.');
-    if (url) lines.push(url);
+    // 스레드 본문에는 전화번호도 링크도 넣지 않는다 (v5.9.6) —
+    // 링크는 올린 뒤 첫 댓글(고정 댓글)에 따로 붙인다.
+    lines.push('근처면 편하게 들러 봐. 궁금한 건 댓글로 물어봐.');
     return block(lines);
   }
 
@@ -180,7 +180,7 @@ export function localSnsPost(input: SnsInput): string {
       topic ? hook(topic, 'haeyo') : null,
       showTagline && tagline !== topic ? hook(tagline, 'haeyo') : null,
       strengthLine,
-      phone ? `가까우시면 편하게 들러 주세요. ${phoneLine(phone, 'haeyo')}` : '가까우시면 편하게 들러 주세요.',
+      phone ? `가까우시면 편하게 들러 주세요. ${phoneLine(phone)}` : '가까우시면 편하게 들러 주세요.',
       url,
     ]);
   }
@@ -199,13 +199,12 @@ export function localSnsPost(input: SnsInput): string {
   }
 
   // 인스타그램 — 사장님의 첫 줄, 짧은 사실, 해시태그 2~3개.
+  // 인스타그램도 본문에는 전화번호·링크 없이 글과 해시태그만 (링크는 첫 댓글에).
   const tags = hashtagsFor(input).join(' ');
   return block([
     hook(topic || tagline || (name ? `${name}의 오늘` : '가게의 오늘'), 'haeyo'),
     showTagline && tagline !== topic && !topic ? hook(tagline, 'haeyo') : null,
     strengthLine,
-    phone ? phoneLine(phone, 'haeyo') : null,
-    url,
     tags ? `\n${tags}` : null,
   ]);
 }

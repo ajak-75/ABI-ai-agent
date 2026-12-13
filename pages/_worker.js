@@ -1,20 +1,18 @@
 /**
- * ABI 영업 사이트 호스팅 (Cloudflare Worker + KV)
+ * ABI 영업 사이트 호스팅 — Cloudflare Pages Functions (Advanced Mode).
  *
- * ABI 앱이 만든 1페이지 가게 홈페이지를 실제 https 주소로 띄운다.
+ * `_worker.js`는 Pages 프로젝트의 정적 루트에 두면 모든 요청을 이 모듈이 받는다.
+ * (v5.9.6 — 계정 서브도메인 `…workers.dev`에 사용자 핸들이 노출되지 않도록
+ *  Worker에서 Pages(`https://abi-biz.pages.dev`)로 옮겼다. KV 바인딩 이름은 `SITES`.)
  *
  *   POST /api/site          { html, cover? }            → { ok, id, url, key }
  *   PUT  /api/site/{id}     { html, cover?, key }       → { ok, id, url }
  *   GET  /api/site/{id}                                 → { ok, id, url, updatedAt, title }
+ *   GET  /health                                        → { ok, kv }
  *   GET  /{id}                                          → 손님에게 보이는 가게 홈페이지
- *   GET  /{id}/cover                                    → 카톡·문자 미리보기 이미지
+ *   GET  /{id}/cover                                    → 카톡·문자 미리보기 이미지 (1200×630)
  *   GET  /                                              → 안내 페이지
- *
- * - 첫 발급 때 돌려준 key를 가진 쪽만 같은 주소의 내용을 고칠 수 있다 (key는 해시로만 보관).
- * - og:title·og:description은 앱이 만든 HTML에 이미 있고, 여기서 og:url·og:image를 덧붙인다.
- * - 카톡·문자에 링크를 붙이면 가게 이름·소개·대표 이미지가 뜬다.
  */
-
 const MAX_HTML_BYTES = 900 * 1024;
 const MAX_COVER_BYTES = 1_500 * 1024;
 const DAILY_PUBLISH_LIMIT = 120;
@@ -262,6 +260,12 @@ export default {
         return new Response(landingPage(originOf(request)), {
           headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' },
         });
+      }
+
+      if (path === '/health') {
+        // 모니터링용 — KV 바인딩이 붙었는지까지 확인한다.
+        const probe = await env.SITES.get('health:probe');
+        return json({ ok: true, service: 'abi-sites', kv: true, probe: probe ?? null, now: Date.now() });
       }
 
       if (path === '/robots.txt') {

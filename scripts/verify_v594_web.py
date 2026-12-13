@@ -135,7 +135,7 @@ def main():
             page.get_by_label("강점 1").fill("매일 아침 직접 굽습니다")
             page.get_by_label("강점 2").fill("주차와 포장이 편합니다")
             page.get_by_label("강점 3").fill("예약 손님은 기다리지 않습니다")
-            page.get_by_label("전화번호").fill("010-4024-5785")
+            page.get_by_label("전화번호").fill("010-0000-0000")
             page.get_by_test_id("sales-build-button").click()
             try:
                 page.wait_for_selector("[data-testid=director-loading]", timeout=10000)

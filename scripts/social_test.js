@@ -29,8 +29,8 @@ const shop = {
   businessName: '모모네 빵집',
   tagline: '매일 아침 굽는 무첨가 빵',
   strengths: ['매일 아침 직접 굽습니다', '주차와 포장이 편합니다', '예약 손님은 기다리지 않습니다'],
-  phone: '010-4024-5785',
-  url: 'https://abi-sites.songa5785.workers.dev/abcd1234',
+  phone: '010-0000-0000',
+  url: 'https://abi-biz.pages.dev/abcd1234',
 };
 
 const base = { topic: '오늘 구운 소금빵 1+1 이벤트', shop };
@@ -49,7 +49,9 @@ check('thread: banmal, no hashtags, owner’s words first', () => {
   assert.ok(text.includes('모모네 빵집이야.'), text);
   assert.ok(!text.includes('#'), text);
   assert.ok(korean.isBanmal(text), text);
-  assert.ok(text.includes('010-4024-5785'), text);
+  // 스레드 본문에는 전화번호도 링크도 없다 — 첫 댓글에 따로 단다 (v5.9.6).
+  assert.ok(!text.includes('010-0000-0000'), text);
+  assert.ok(!text.includes('http'), text);
   assert.ok(text.split('\n').length <= 6, text);
 });
 
@@ -63,8 +65,9 @@ check('instagram: polite tone + exactly 2~3 hashtags at the end', () => {
   const text = sns.localSnsPost({ ...base, channel: 'instagram' });
   assert.ok(text.startsWith('오늘 구운 소금빵 1+1 이벤트예요.'), text);
   assert.ok(text.includes('매일 아침 직접 굽고'), text);
-  assert.ok(text.includes('문의는 010-4024-5785로'), text);
-  assert.ok(text.includes(shop.url), text);
+  // 인스타그램도 본문은 글과 해시태그만 (전화·링크는 첫 댓글).
+  assert.ok(!text.includes('010-0000-0000'), text);
+  assert.ok(!text.includes('http'), text);
   const tags = (text.match(/#[^\s#]+/g) || []);
   assert.ok(tags.length >= 2 && tags.length <= 3, tags.join(' '));
   assert.ok(text.trim().endsWith(tags[tags.length - 1]), 'tags on the last line');
@@ -83,7 +86,7 @@ check('naver: notice headline, calm visit guide, no hashtags', () => {
   const text = sns.localSnsPost({ ...base, channel: 'naver' });
   assert.ok(text.startsWith('[모모네 빵집] 오늘 구운 소금빵 1+1 이벤트'), text);
   assert.ok(text.includes('안녕하세요, 모모네 빵집입니다.'), text);
-  assert.ok(text.includes('방문·문의 010-4024-5785'), text);
+  assert.ok(text.includes('방문·문의 010-0000-0000'), text);
   assert.ok(text.includes('자세한 안내는 '), text);
   assert.ok(!text.includes('#'), text);
 });
@@ -135,11 +138,11 @@ check('reply: booking never promises an unconfirmed slot', () => {
     situation: 'booking',
     message: '오늘 저녁 7시에 두 명 예약할 수 있나요?',
     shopName: '모모네 빵집',
-    phone: '010-4024-5785',
+    phone: '010-0000-0000',
   });
   assert.ok(text.startsWith('안녕하세요, 모모네 빵집입니다.'), text);
   assert.ok(text.includes('매장 일정을 확인한 뒤 바로 알려 드릴게요'), text);
-  assert.ok(text.includes('010-4024-5785'), text);
+  assert.ok(text.includes('010-0000-0000'), text);
   assert.ok(!text.includes('가능합니다'), text);
   assert.deepStrictEqual(korean.awkwardPhrases(text), []);
 });

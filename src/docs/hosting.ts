@@ -2,13 +2,13 @@
  * ABI 영업 사이트 호스팅 클라이언트 (v4.2).
  *
  * 앱이 만든 1페이지 가게 홈페이지를 실제 https 주소로 띄운다. 호스팅은
- * Cloudflare Worker + KV 하나로 돌아가고(worker/ 폴더), 이 파일은 그 API만
- * 부른다. 서버가 응답하지 않으면 링크를 지어내지 않고 실패를 그대로 돌려주어
+ * Cloudflare Pages + KV 하나로 돌아가고(pages/ 폴더의 `_worker.js`), 이 파일은
+ * 그 API만 부른다. 서버가 응답하지 않으면 링크를 지어내지 않고 실패를 그대로 돌려주어
  * 화면이 [링크 발급(다시 시도)]를 띄울 수 있게 한다.
  */
 
-/** 배포된 호스팅 주소. worker/ 폴더의 Worker가 이 주소로 뜬다. */
-export const SALES_SITE_HOST = 'https://abi-sites.songa5785.workers.dev';
+/** 배포된 호스팅 주소. pages/ 폴더의 `_worker.js`가 이 주소로 뜬다. */
+export const SALES_SITE_HOST = 'https://abi-biz.pages.dev';
 
 export interface HostedSite {
   ok: true;
@@ -52,7 +52,7 @@ const MESSAGES: Record<string, string> = {
   not_found: '링크를 찾지 못했습니다. 새 링크로 다시 발급해 주세요.',
 };
 
-/** "https://abi-sites…/k7m2p9qd" → "abi-sites…/k7m2p9qd" (화면 표시용). */
+/** "https://abi-biz.pages.dev/k7m2p9qd" → "abi-biz.pages.dev/k7m2p9qd" (화면 표시용). */
 export function prettyUrl(url: string): string {
   return url.replace(/^https?:\/\//, '').replace(/\/+$/, '');
 }

@@ -11,7 +11,7 @@ with sync_playwright() as p:
     pg.wait_for_selector("text=아비 영업본부장",timeout=30000)
     pg.get_by_test_id("home-feature-build").click(); pg.wait_for_selector("text=01 상호·이름",timeout=30000)
     pg.get_by_label("상호").fill("모모네 빵집")
-    pg.get_by_label("전화번호").fill("010-4024-5785")
+    pg.get_by_label("전화번호").fill("010-0000-0000")
     pg.get_by_test_id("sales-build-button").click()
     pg.wait_for_selector("[data-testid=sales-site-url]",timeout=150000)
     pg.wait_for_timeout(2500)

@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+"""pages/ 의 Pages 함수 번들을 zip 하나로 묶는다 (Direct Upload용).
+
+    python3 scripts/build_pages_bundle.py
+
+결과: pages/abi-pages.zip (_worker.js + index.html)
+대시보드 → Workers & Pages → abi-biz → Create deployment 에 올린다.
+"""
+import os
+import zipfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PAGES = os.path.join(ROOT, "pages")
+OUT = os.path.join(PAGES, "abi-pages.zip")
+
+
+def main():
+    files = ["_worker.js", "index.html"]
+    with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as bundle:
+        for name in files:
+            bundle.write(os.path.join(PAGES, name), name)
+    print(f"{OUT} ({os.path.getsize(OUT)} bytes) — {', '.join(files)}")
+
+
+if __name__ == "__main__":
+    main()
