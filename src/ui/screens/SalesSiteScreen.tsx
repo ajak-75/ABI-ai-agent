@@ -90,9 +90,6 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
   const [card, setCard] = useState<string | null>(null);
   const [cardBusy, setCardBusy] = useState(false);
   const [busy, setBusy] = useState(false);
-  /** 인사말이 길면 입력창도 같이 자란다 — 잘린 줄이 보이지 않게. */
-  const [greetingHeight, setGreetingHeight] = useState(200);
-
   const publishing = useRef(false);
   const cardJob = useRef(0);
   const savedRef = useRef<VaultDocument | null>(null);
@@ -422,33 +419,35 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
             )}
             <Text style={styles.helper}>이 주소를 문자·카톡에 붙이면 손님 폰에서 바로 열립니다.</Text>
 
-            <Pressable
-              testID="sales-copy-link"
-              accessibilityLabel="링크 복사"
-              onPress={() => void copyLink()}
-              disabled={!url}
-              style={({ pressed }) => [
-                styles.primaryButton,
-                pressed && styles.pressed,
-                !url && styles.disabled,
-              ]}
-            >
-              <Ionicons name="copy-outline" size={20} color={colors.onAccent} />
-              <Text style={styles.primaryLabel}>링크 복사</Text>
-            </Pressable>
-            <Pressable
-              accessibilityLabel="열어보기"
-              onPress={() => void openLink()}
-              disabled={!url}
-              style={({ pressed }) => [
-                styles.secondaryButton,
-                pressed && styles.pressed,
-                !url && styles.disabled,
-              ]}
-            >
-              <Ionicons name="open-outline" size={20} color={colors.text} />
-              <Text style={styles.secondaryLabel}>열어보기</Text>
-            </Pressable>
+            <View style={styles.smallRow}>
+              <Pressable
+                testID="sales-copy-link"
+                accessibilityLabel="링크만 복사"
+                onPress={() => void copyLink()}
+                disabled={!url}
+                style={({ pressed }) => [
+                  styles.smallButton,
+                  pressed && styles.pressed,
+                  !url && styles.disabled,
+                ]}
+              >
+                <Ionicons name="copy-outline" size={17} color={colors.text} />
+                <Text style={styles.smallButtonText}>링크만 복사</Text>
+              </Pressable>
+              <Pressable
+                accessibilityLabel="열어보기"
+                onPress={() => void openLink()}
+                disabled={!url}
+                style={({ pressed }) => [
+                  styles.smallButton,
+                  pressed && styles.pressed,
+                  !url && styles.disabled,
+                ]}
+              >
+                <Ionicons name="open-outline" size={17} color={colors.text} />
+                <Text style={styles.smallButtonText}>열어보기</Text>
+              </Pressable>
+            </View>
           </View>
 
           {/* 02 — 손님용 인사말 */}
@@ -456,38 +455,38 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
             <Text style={styles.sectionLabel}>02 손님께 보낼 인사말</Text>
             <TextInput
               accessibilityLabel="손님용 인사말"
-              style={[styles.greetingInput, { height: greetingHeight }]}
+              style={styles.greetingInput}
               value={greeting}
               onChangeText={setGreeting}
-              onContentSizeChange={(event) => {
-                const next = Math.min(380, Math.max(200, event.nativeEvent.contentSize.height + 22));
-                setGreetingHeight((current) => (Math.abs(current - next) > 2 ? next : current));
-              }}
               onBlur={() => void saveGreeting()}
               multiline
-              scrollEnabled={false}
+              scrollEnabled
               textAlignVertical="top"
               maxLength={500}
             />
             <Text style={styles.helper}>
-              그대로 보내도 되고, 말투는 고쳐도 됩니다. 복사하면 아래에 링크가 함께 붙습니다.
+              그대로 보내도 되고, 말투는 고쳐도 됩니다. 카톡에 붙여 넣으면 홍보 카드 이미지가
+              미리보기로 함께 뜹니다.
             </Text>
             <Pressable
               testID="sales-copy-greeting"
-              accessibilityLabel="인사말+링크 복사"
+              accessibilityLabel="인사말 + 링크 복사"
               onPress={() => void copyGreeting()}
               style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
             >
               <Ionicons name="copy" size={20} color={colors.onAccent} />
-              <Text style={styles.primaryLabel}>인사말+링크 복사</Text>
+              <Text style={styles.primaryLabel}>인사말 + 링크 복사</Text>
             </Pressable>
             <Pressable
-              accessibilityLabel="카톡·문자 보내기"
+              accessibilityLabel="인사말 + 링크 보내기 (카톡·문자)"
               onPress={() => void shareMessage()}
               style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
             >
               <Ionicons name="paper-plane-outline" size={20} color={colors.text} />
-              <Text style={styles.secondaryLabel}>카톡·문자 보내기</Text>
+              <View style={styles.buttonTextBlock}>
+                <Text style={styles.secondaryLabel}>인사말 + 링크 보내기</Text>
+                <Text style={styles.buttonSubLabel}>카톡·문자</Text>
+              </View>
             </Pressable>
           </View>
 
@@ -624,6 +623,22 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
   primaryLabel: { ...typeScale.button, color: colors.onAccent },
+  buttonTextBlock: { alignItems: 'flex-start' },
+  buttonSubLabel: { fontSize: 14, fontWeight: '600', color: colors.textMuted, marginTop: 1 },
+  smallRow: { flexDirection: 'row', gap: 10, marginTop: spacing.md },
+  smallButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 46,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+  },
+  smallButtonText: { fontSize: 15.5, fontWeight: '700', color: colors.text },
   secondaryButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -640,7 +655,7 @@ const styles = StyleSheet.create({
   secondaryLabel: { ...typeScale.button, color: colors.text },
   disabled: { opacity: 0.35 },
   greetingInput: {
-    minHeight: 200,
+    height: 240,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceMuted,
     borderWidth: 1,

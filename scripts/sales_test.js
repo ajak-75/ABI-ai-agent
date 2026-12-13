@@ -152,6 +152,19 @@ check('oversized photo falls back to the typographic hero', () => {
   assert.ok(html.includes('class="wm"'), 'typographic hero instead');
 });
 
+check('each industry writes in its own typeface', () => {
+  const store = renderSalesSite(baseInput, localSalesCopy(baseInput));
+  const pro = renderSalesSite({ ...baseInput, tone: 'pro' }, localSalesCopy({ ...baseInput, tone: 'pro' }));
+  const teacher = renderSalesSite({ ...baseInput, tone: 'teacher' }, localSalesCopy({ ...baseInput, tone: 'teacher' }));
+  const b2b = renderSalesSite({ ...baseInput, tone: 'b2b' }, localSalesCopy({ ...baseInput, tone: 'b2b' }));
+  assert.ok(store.includes("--font-title: 'Noto Serif KR', serif") && store.includes('--weight-title: 700'), 'store classic serif');
+  assert.ok(pro.includes("--font-title: 'Gowun Batang'"), 'pro salon serif');
+  assert.ok(teacher.includes("--font-title: 'Gowun Dodum'"), 'teacher calm sans');
+  assert.ok(b2b.includes("--font-title: 'Noto Sans KR', sans-serif") && b2b.includes('--weight-title: 900'), 'b2b bold gothic');
+  assert.ok(b2b.includes("--spacing-title: -0.05em"), 'b2b tight tracking');
+  assert.ok(store.includes('page store') && pro.includes('page pro') && teacher.includes('page teacher') && b2b.includes('page b2b'));
+});
+
 check('industry tone is a quiet bronze variation, never candy colour', () => {
   const store = renderSalesSite(baseInput, localSalesCopy(baseInput));
   const b2b = renderSalesSite(

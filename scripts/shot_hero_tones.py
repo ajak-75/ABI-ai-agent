@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw
 
 ROOT = "/workspace/work/hero"
 PORT = 8094
-OUT = "/workspace/downloads/abi-v593-hero-tones.png"
+OUT = "/workspace/downloads/abi-v594-hero-tones.png"
 
 handler = lambda *a, **kw: http.server.SimpleHTTPRequestHandler(*a, directory=ROOT, **kw)  # noqa: E731
 socketserver.TCPServer.allow_reuse_address = True

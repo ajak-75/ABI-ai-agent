@@ -77,6 +77,12 @@ interface ToneStyle {
   cta: string;
   /** 사진 없이 만든 기본 히어로의 업종별 팔레트. */
   hero: HeroStyle;
+  /** 업종마다 다른 글씨체 — 색감과 같은 결의 서체를 쓴다. */
+  type: {
+    family: string;
+    weight: number;
+    spacing: string;
+  };
 }
 
 const TONES: Record<SalesTone, ToneStyle> = {
@@ -87,6 +93,8 @@ const TONES: Record<SalesTone, ToneStyle> = {
     strengthsLabel: '이 가게를 고르는 이유',
     cta: '전화 주문 · 문의',
     // 베이커리·카페·식당 — 웜 크림 + 에스프레소 브라운, 명조.
+    // 베이커리·카페·식당 — 따뜻하고 클래식한 명조.
+    type: { family: "'Noto Serif KR', serif", weight: 700, spacing: '-0.03em' },
     hero: {
       bg: '#F5EBDC',
       ink: '#2A1D14',
@@ -105,6 +113,8 @@ const TONES: Record<SalesTone, ToneStyle> = {
     strengthsLabel: '수업에서 얻어 가는 것',
     cta: '수업 문의하기',
     // 웜 아이보리 + 딥 올리브/포레스트.
+    // 차분하고 지적인 모던 산스.
+    type: { family: "'Gowun Dodum', 'Noto Sans KR', sans-serif", weight: 400, spacing: '-0.01em' },
     hero: {
       bg: '#F6F3EC',
       ink: '#24312A',
@@ -123,6 +133,8 @@ const TONES: Record<SalesTone, ToneStyle> = {
     strengthsLabel: '우리가 하는 일',
     cta: '상담 · 제안 요청',
     // 부티크·패션·기업 — 시크한 딥 블랙 + 순백, 직각 버튼.
+    // 강렬하고 현대적인 굵은 고딕 — 타이트한 자간.
+    type: { family: "'Noto Sans KR', sans-serif", weight: 900, spacing: '-0.05em' },
     hero: {
       bg: '#111111',
       ink: '#FFFFFF',
@@ -141,6 +153,8 @@ const TONES: Record<SalesTone, ToneStyle> = {
     strengthsLabel: '업무 분야',
     cta: '상담 예약하기',
     // 미용·뷰티·클리닉 — 로즈 베이지 + 더스티 로즈 필 버튼, 가운데 정렬.
+    // 우아하고 섬세한 살롱 세리프.
+    type: { family: "'Gowun Batang', 'Noto Serif KR', serif", weight: 400, spacing: '-0.01em' },
     hero: {
       bg: '#F3E6E2',
       ink: '#3A2A2C',
@@ -440,7 +454,7 @@ export function renderSalesSite(
 <title>${esc(title)}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Noto+Serif+KR:wght@300;400;500;600&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
 <style>
   * { box-sizing: border-box; -webkit-text-size-adjust: 100%; }
   html, body { margin: 0; padding: 0; }
@@ -453,6 +467,11 @@ export function renderSalesSite(
     -webkit-font-smoothing: antialiased;
   }
   .page { max-width: 720px; margin: 0 auto; background: ${EDITORIAL.paper}; min-height: 100vh; }
+  /* 업종별 서체 — 색감과 같은 결로 제목·소제목·인용을 그린다. */
+  .page.store { --font-title: 'Noto Serif KR', serif; --weight-title: 700; --spacing-title: -0.03em; }
+  .page.teacher { --font-title: 'Gowun Dodum', 'Noto Sans KR', sans-serif; --weight-title: 400; --spacing-title: -0.01em; }
+  .page.b2b { --font-title: 'Noto Sans KR', sans-serif; --weight-title: 900; --spacing-title: -0.05em; }
+  .page.pro { --font-title: 'Gowun Batang', 'Noto Serif KR', serif; --weight-title: 400; --spacing-title: -0.01em; }
   .serif { font-family: 'Noto Serif KR', 'Cormorant Garamond', 'Apple SD Gothic Neo', serif; }
 
   /* ── Hero — 사진이 없으면 업종별 에디토리얼 카드 ────────── */
@@ -497,7 +516,7 @@ export function renderSalesSite(
   /* 상호 첫 글자 — 아주 은은한 워터마크 */
   .wm {
     position: absolute; top: -40px; right: -16px;
-    font-family: 'Noto Serif KR', 'Cormorant Garamond', serif;
+    font-family: var(--font-title);
     font-size: clamp(150px, 46vw, 230px); line-height: 1;
     font-weight: 400; color: var(--card-wm); opacity: 0.06;
     pointer-events: none; user-select: none;
@@ -515,15 +534,17 @@ export function renderSalesSite(
   .hero-card .kicker:before { background: var(--card-ink); opacity: 0.35; }
   h1 {
     position: relative;
-    font-family: 'Noto Serif KR', 'Cormorant Garamond', serif;
+    font-family: var(--font-title);
     font-size: clamp(34px, 8.8vw, 56px);
-    line-height: 1.2; letter-spacing: -0.025em; font-weight: 500;
+    line-height: 1.22; letter-spacing: var(--spacing-title);
+    font-weight: var(--weight-title);
     margin: 22px 0 14px; word-break: keep-all;
   }
-  .hero-card h1 { font-size: clamp(36px, 9.6vw, 62px); font-weight: 400; color: var(--card-ink); }
+  .hero-card h1 { font-size: clamp(36px, 9.8vw, 64px); color: var(--card-ink); }
   .tagline {
     position: relative;
-    font-family: 'Noto Serif KR', 'Cormorant Garamond', serif;
+    font-family: var(--font-title);
+    font-weight: 400;
     font-size: clamp(15.5px, 3.6vw, 17.5px); line-height: 1.8;
     color: ${EDITORIAL.muted}; margin: 0; max-width: 26em; word-break: keep-all; font-weight: 400;
   }
@@ -568,7 +589,7 @@ export function renderSalesSite(
   }
   .label:before { content: ''; width: 18px; height: 1px; background: ${tone.accent}; display: block; }
   .intro {
-    font-family: 'Noto Serif KR', 'Cormorant Garamond', serif;
+    font-family: var(--font-title); font-weight: 400; letter-spacing: 0;
     font-size: 16.5px; line-height: 1.95; color: #2A2622;
     margin: 0; max-width: 30em; word-break: keep-all;
   }
@@ -584,8 +605,9 @@ export function renderSalesSite(
     letter-spacing: 0.08em; color: ${tone.accentInk}; padding-top: 3px;
   }
   .item-body h3 {
-    margin: 0; font-family: 'Noto Serif KR', 'Cormorant Garamond', serif;
-    font-size: 19px; line-height: 1.55; font-weight: 500; letter-spacing: -0.015em;
+    margin: 0; font-family: var(--font-title);
+    font-size: 19px; line-height: 1.55; font-weight: var(--weight-title);
+    letter-spacing: var(--spacing-title);
     word-break: keep-all; color: ${EDITORIAL.ink};
   }
   .item-body p { margin: 8px 0 0; font-size: 14.5px; line-height: 1.85; color: ${EDITORIAL.muted}; word-break: keep-all; }
@@ -610,7 +632,7 @@ export function renderSalesSite(
   .copy:active { background: #F2EEE6; }
   .closing-block { padding-top: 38px; padding-bottom: 54px; }
   .closing {
-    margin: 0; font-family: 'Noto Serif KR', 'Cormorant Garamond', serif;
+    margin: 0; font-family: var(--font-title); font-weight: 400; letter-spacing: 0;
     font-size: 17px; line-height: 1.9; color: #2A2622; word-break: keep-all;
   }
   .foot {
@@ -657,7 +679,7 @@ export function renderSalesSite(
     section { break-inside: avoid; }
   }
 </style></head>
-<body><main class="page">
+<body><main class="page ${input.tone}">
   ${heroBlock}
 
   ${introSection}
