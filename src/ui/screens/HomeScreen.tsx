@@ -160,19 +160,19 @@ export function HomeScreen() {
                 : '홈페이지 만들고 링크 보내기',
             homepage?.meta.publishedUrl
               ? '카카오톡 카드로 바로 보냅니다'
-              : '사진·소개·예약까지 한 번에 챙깁니다',
+              : '가게 소개 페이지를 만들어드려요. 카카오톡으로 보낼 수 있어요',
             () =>
               homepage?.meta.publishedUrl
                 ? nav.push({ name: 'salesSite', siteId: homepage.id })
                 : nav.push({ name: 'salesBuilder', siteId: homepage?.id })
           )}
-          {bigButton('create-outline', 'SNS 글 써주세요', '알릴 말만 주시면 됩니다', () =>
+          {bigButton('create-outline', 'SNS 글 써주세요', '인스타그램·스레드에 올릴 글을 써드려요', () =>
             nav.push({ name: 'write', mode: 'sns' })
           )}
-          {bigButton('chatbubble-ellipses-outline', '고객 답장 써주세요', '문의만 붙여넣어 주세요', () =>
+          {bigButton('chatbubble-ellipses-outline', '고객 답장 써주세요', '손님이 보낸 문자를 붙여넣으면 답장을 써드려요', () =>
             nav.push({ name: 'write', mode: 'cs' })
           )}
-          {bigButton('receipt-outline', '견적서 만들어주세요', '품목·수량·단가만 주세요', () =>
+          {bigButton('receipt-outline', '견적서 만들어주세요', '물건 이름이랑 개수, 가격만 적어주세요', () =>
             nav.push({ name: 'quote' })
           )}
         </View>
