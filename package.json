@@ -1,6 +1,6 @@
 {
   "name": "abiceo",
-  "version": "5.6.2",
+  "version": "5.7.0",
   "private": true,
   "main": "index.ts",
   "description": "ABI — 무뚝뚝해도 사랑으로 다 챙기는 아빠 같은 영업 본부장. 한장 홈페이지 링크와 예약, SNS 글, 고객 답장, 견적서를 맡긴다.",
@@ -34,6 +34,7 @@
     "expo-print": "~58.0.9",
     "expo-secure-store": "58.0.3",
     "expo-sharing": "~58.0.24",
+    "expo-sms": "~58.0.3",
     "expo-splash-screen": "58.0.14",
     "expo-sqlite": "~58.0.18",
     "expo-status-bar": "58.0.5",

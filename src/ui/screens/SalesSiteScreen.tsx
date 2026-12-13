@@ -10,6 +10,7 @@ import type { SalesCardCaptureHandle } from '../../docs/salesCard';
 import { localSalesCopy, renderSalesSite } from '../../docs/salesTemplate';
 import type { SalesCopy, SalesSiteInput } from '../../docs/salesTemplate';
 import { publishHomepage, shareHomepageLink } from '../../homepage/api';
+import { sendHomepageSms } from '../../homepage/sms';
 import { buildHomepagePayload } from '../../homepage/model';
 import { homepagePhotoDataUrl } from '../../homepage/photo';
 import { formatRelativeTime, getStore } from '../../store';
@@ -34,6 +35,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [sendingSms, setSendingSms] = useState(false);
   const cardRef = useRef<SalesCardCaptureHandle>(null);
 
   useEffect(() => {
@@ -135,6 +137,36 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
     } catch (caught) {
       setBusy(false);
       setNotice(caught instanceof Error ? caught.message : '링크를 만들지 못했어요.');
+    }
+  };
+
+  /** 사진이랑 링크를 문자로 보낸다. 번호는 문자 화면에서 고른다. */
+  const sendSms = async () => {
+    if (!site || sendingSms) return;
+    if (!site.meta.publishedUrl) {
+      setNotice('먼저 홈페이지를 만들고 링크를 만들어주세요. 위 버튼을 누르면 링크가 만들어져요.');
+      return;
+    }
+    setSendingSms(true);
+    setNotice(null);
+    try {
+      let cardDataUrl: string | null = null;
+      const prepared = inputAndCopy();
+      if (!site.meta.photoUri && !site.meta.photoUrl && prepared && cardRef.current) {
+        cardDataUrl = await cardRef.current
+          .capture(prepared.input, prepared.copy)
+          .catch(() => null);
+      }
+      const result = await sendHomepageSms({
+        businessName: site.meta.businessName ?? site.title,
+        url: site.meta.publishedUrl,
+        photoUri: site.meta.photoUri,
+        photoUrl: site.meta.photoUrl,
+        cardDataUrl,
+      });
+      setNotice(result.message);
+    } finally {
+      setSendingSms(false);
     }
   };
 
@@ -242,6 +274,21 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
               <Text style={styles.primaryText}>
                 {busy ? '링크 만들고 있습니다…' : publishedUrl ? '고객님 카톡으로 홈페이지 주소 보내기' : '링크 만들고 보내기'}
               </Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="사진이랑 링크 문자 보내기"
+              disabled={sendingSms}
+              onPress={() => void sendSms()}
+              style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
+            >
+              {sendingSms ? (
+                <ActivityIndicator color={colors.text} />
+              ) : (
+                <Ionicons name="chatbubble-ellipses-outline" size={24} color={colors.text} />
+              )}
+              <Text style={styles.copyLabel}>사진이랑 링크 문자 보내기</Text>
             </Pressable>
 
             {publishedUrl ? (

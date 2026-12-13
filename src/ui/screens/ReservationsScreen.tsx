@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -19,7 +19,13 @@ import {
   updateHomepageReservationStatus,
 } from '../../homepage/api';
 import type { HomepageReservation, ReservationStatus } from '../../homepage/api';
+import { sendHomepageSms } from '../../homepage/sms';
+import { SalesCardCapture } from '../../docs/salesCard';
+import type { SalesCardCaptureHandle } from '../../docs/salesCard';
+import { localSalesCopy } from '../../docs/salesTemplate';
+import type { SalesSiteInput } from '../../docs/salesTemplate';
 import { getStore } from '../../store';
+import type { VaultDocument } from '../../store/types';
 import { colors, radius, spacing } from '../../theme';
 import { useApp } from '../AppContext';
 import { BackHeader } from '../components/BackHeader';
@@ -29,19 +35,24 @@ import { useAppNav } from '../navigation';
 export function ReservationsScreen({ siteId }: { siteId: string }) {
   const nav = useAppNav();
   const { director, bumpVersion } = useApp();
+  const [site, setSite] = useState<VaultDocument | null>(null);
   const [slug, setSlug] = useState<string | null>(null);
   const [reservations, setReservations] = useState<HomepageReservation[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [sendingId, setSendingId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const cardRef = useRef<SalesCardCaptureHandle>(null);
 
   const load = useCallback(async () => {
     setError(null);
     try {
       const store = await getStore();
-      const site = await store.getDocument(siteId);
-      const publishedSlug = site?.meta.publishedSlug;
+      const found = await store.getDocument(siteId);
+      setSite(found);
+      const publishedSlug = found?.meta.publishedSlug;
       if (!publishedSlug) {
         setSlug(null);
         setReservations([]);
@@ -88,6 +99,48 @@ export function ReservationsScreen({ siteId }: { siteId: string }) {
     }
   };
 
+  /** 손님 번호로 사진이랑 홈페이지 링크를 문자로 보낸다. 보내기만 누르면 된다. */
+  const sendSms = async (reservation: HomepageReservation) => {
+    if (sendingId) return;
+    if (!site?.meta.publishedUrl) {
+      setError('먼저 홈페이지를 만들고 링크를 만들어주세요.');
+      return;
+    }
+    setSendingId(reservation.id);
+    setNotice(null);
+    try {
+      let cardDataUrl: string | null = null;
+      if (!site.meta.photoUri && !site.meta.photoUrl && cardRef.current) {
+        const input: SalesSiteInput = {
+          businessName: site.meta.businessName ?? site.title,
+          tagline: site.meta.tagline ?? '',
+          strengths: site.meta.strengths ?? [],
+          phone: site.meta.phone ?? '',
+          kakao: site.meta.kakao ?? '',
+          naver: site.meta.naver ?? '',
+          booking: site.meta.booking ?? '',
+          tone: site.meta.tone ?? 'store',
+          publicUrl: site.meta.publishedUrl,
+        };
+        cardDataUrl = await cardRef.current
+          .capture(input, site.meta.salesCopy ?? localSalesCopy(input))
+          .catch(() => null);
+      }
+      const result = await sendHomepageSms({
+        phone: reservation.phone,
+        businessName: site.meta.businessName ?? site.title,
+        url: site.meta.publishedUrl,
+        reservation: true,
+        photoUri: site.meta.photoUri,
+        photoUrl: site.meta.photoUrl,
+        cardDataUrl,
+      });
+      setNotice(result.message);
+    } finally {
+      setSendingId(null);
+    }
+  };
+
   const newCount = reservations.filter((item) => item.status === 'new').length;
 
   return (
@@ -127,6 +180,7 @@ export function ReservationsScreen({ siteId }: { siteId: string }) {
               {newCount > 0 ? `새 예약 ${newCount}건입니다` : '새 예약은 없습니다'}
             </Text>
             {error ? <Text style={styles.error}>{error}</Text> : null}
+            {notice ? <Text style={styles.notice}>{notice}</Text> : null}
 
             {reservations.length === 0 && !error ? (
               <View style={styles.empty}>
@@ -166,6 +220,21 @@ export function ReservationsScreen({ siteId }: { siteId: string }) {
                 </Pressable>
                 {reservation.note ? <Text style={styles.note}>{reservation.note}</Text> : null}
 
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${reservation.customerName}님에게 사진이랑 링크 문자 보내기`}
+                  disabled={sendingId === reservation.id}
+                  onPress={() => void sendSms(reservation)}
+                  style={({ pressed }) => [styles.smsButton, pressed && styles.pressed]}
+                >
+                  {sendingId === reservation.id ? (
+                    <ActivityIndicator color={colors.text} />
+                  ) : (
+                    <Ionicons name="chatbubble-ellipses-outline" size={22} color={colors.text} />
+                  )}
+                  <Text style={styles.smsButtonText}>사진이랑 링크 문자 보내기</Text>
+                </Pressable>
+
                 {reservation.status === 'new' ? (
                   <View style={styles.actions}>
                     <Pressable
@@ -193,6 +262,7 @@ export function ReservationsScreen({ siteId }: { siteId: string }) {
           </>
         )}
       </ScrollView>
+      <SalesCardCapture ref={cardRef} />
     </SafeAreaView>
   );
 }
@@ -231,6 +301,21 @@ const styles = StyleSheet.create({
   phoneRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 36 },
   phone: { fontSize: 17, fontWeight: '700', color: colors.text },
   note: { fontSize: 15, lineHeight: 22, color: colors.textMuted },
+  notice: { fontSize: 15, lineHeight: 22, color: colors.textMuted },
+  smsButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    minHeight: 56,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
+  smsButtonText: { fontSize: 17, fontWeight: '700', color: colors.text },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
   confirm: {
     flex: 1,

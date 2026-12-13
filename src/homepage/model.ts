@@ -130,6 +130,39 @@ export function homepageShareMessage(args: {
   return lines.join('\n');
 }
 
+/**
+ * 손님에게 보내는 문자 본문. 사진이 붙으면 사진 문자(MMS)가 되고,
+ * 사진이 안 붙어도 이 본문의 링크만으로 홈페이지를 열 수 있다.
+ * 손님을 맞는 건 가게다 — 본부장 이야기는 넣지 않는다.
+ */
+export function homepageSmsMessage(args: {
+  businessName: string;
+  url: string;
+  /** 예약 손님에게 보낼 때 true — 예약 확인 한 줄이 들어간다. */
+  reservation?: boolean;
+}): string {
+  const shop = clean(args.businessName, 40) || '내 가게';
+  const lines = args.reservation
+    ? [`안녕하세요, ${shop}입니다. 예약 확인했어요.`]
+    : [`안녕하세요, ${shop}입니다.`, '홈페이지에서 소개를 보고 예약하실 수 있습니다.'];
+  lines.push(args.url);
+  return lines.join('\n');
+}
+
+/** 문자 보낼 번호만 남긴다. 하이픈·공백은 지운다. */
+export function normalizeSmsPhone(phone: string): string {
+  return phone.replace(/[^0-9+]/g, '');
+}
+
+/**
+ * 사진 첨부가 안 될 때 쓰는 예비 길 — 문자 화면을 열고 본문(링크 포함)만 채운다.
+ * Android와 iOS 모두 sms: 주소의 body를 읽는다.
+ */
+export function smsComposeUrl(phone: string, body: string): string {
+  const number = normalizeSmsPhone(phone);
+  return `sms:${number}?body=${encodeURIComponent(body)}`;
+}
+
 export function reservationEndpointForSlug(slug: string): string {
   return `${ABI_HOME_FUNCTION_URL}/api/reservations?slug=${encodeURIComponent(slug)}`;
 }
