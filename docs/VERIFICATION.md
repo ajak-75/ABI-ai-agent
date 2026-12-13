@@ -319,6 +319,12 @@ OG·커버 이미지 → 인사말 복사 → 카드 생성 → 수정 PUT 같�
 - `npx tsc --noEmit` 0건 · `npm test` **11단계**(사이트 18 · 발송 키트 14 · SNS/답장 17 · 한국어 9 · 옛 링크/상호 7).
 - Playwright 390×844 **19/19** (`scripts/verify_v597_web.py`): 옛 `workers.dev` 매장 2개+살아 있는 1개를 저장소에 심고 새로고침 → 화면·저장소 모두 옛 매장 0, `live-1`만 남음 · 칩 1개+× 1개 · × → 확인 창 → 저장소 0 · 0개면 칸 숨김 · 상호 예시 `rgb(156,163,175)`·입력값 `rgb(17,17,17)` · 01 입력칸 9개 전부 `#9CA3AF` · 03·04 예시도 `#9CA3AF` · 같은 상호로 01 → 「매장이 이미 있습니다」 · 콘솔 오류 0. (검증 중 `abi-biz.pages.dev` 요청은 라우트 차단 — 실제 호스팅에 테스트 매장을 올리지 않았다.)
 - 스크린샷: `downloads/abi-v597-builder.png`(예시 연한 회색 vs 입력값 검정), `downloads/abi-v597-home.png`(× 버튼·설명·살아 있는 주소만).
+- APK `ABI-v5.9.7-standalone.apk` · 30,291,049 bytes · GitHub Actions run `49171619926` success ·
+  `app.config` versionName **5.9.7** / versionCode **35**, Hermes 번들에서 `#9CA3AF`·`sales_site.legacy_removed`·
+  `workers.dev`·`abi-biz.pages.dev`·「매장을 지울까요」·「매장이 이미 있습니다」 확인,
+  전화번호·계정 이름 문자열 0.
+- Google Drive 비공개(소유자 1명 · k.culture75@gmail.com): id `1tdDcgyjnkIM6zmK31eVmjrYjPheceVeN`
+  https://drive.google.com/file/d/1tdDcgyjnkIM6zmK31eVmjrYjPheceVeN/view?usp=drivesdk
 
 ## v5.9.5 — 2×2 고정 칩 · 스레드 반말 · 자연스러운 문구 · 카톡 1.91:1 카드 (2026-12-14)
 
