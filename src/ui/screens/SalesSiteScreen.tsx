@@ -33,6 +33,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
   const cardRef = useRef<SalesCardCaptureHandle>(null);
 
   useEffect(() => {
@@ -140,7 +141,8 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
   const copyLink = async () => {
     if (!site?.meta.publishedUrl) return;
     await Clipboard.setStringAsync(site.meta.publishedUrl);
-    setNotice('링크를 복사했어요.');
+    setCopied(true);
+    setNotice('링크를 복사했어요. 붙여넣어 쓰세요.');
   };
 
   const shareFile = async () => {
@@ -167,6 +169,10 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
   };
 
   const publishedUrl = site?.meta.publishedUrl;
+
+  useEffect(() => {
+    setCopied(false);
+  }, [publishedUrl]);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
@@ -238,19 +244,30 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
               </Text>
             </Pressable>
 
+            {publishedUrl ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="링크 복사하기"
+                onPress={() => void copyLink()}
+                style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
+              >
+                <Ionicons
+                  name={copied ? 'checkmark-circle' : 'copy-outline'}
+                  size={24}
+                  color={colors.text}
+                />
+                <Text style={styles.copyLabel}>{copied ? '복사했어요' : '링크 복사하기'}</Text>
+              </Pressable>
+            ) : null}
+
             <View style={styles.textActions}>
               {publishedUrl ? (
-                <>
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => nav.push({ name: 'reservations', siteId: site.id })}
-                  >
-                    <Text style={styles.textAction}>예약 확인하기</Text>
-                  </Pressable>
-                  <Pressable accessibilityRole="button" onPress={() => void copyLink()}>
-                    <Text style={styles.textAction}>링크 복사</Text>
-                  </Pressable>
-                </>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => nav.push({ name: 'reservations', siteId: site.id })}
+                >
+                  <Text style={styles.textAction}>예약 확인하기</Text>
+                </Pressable>
               ) : null}
               <Pressable accessibilityRole="button" onPress={() => void shareFile()}>
                 <Text style={styles.textAction}>파일로 보내기</Text>
@@ -274,7 +291,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
-  error: { fontSize: 16, lineHeight: 23, color: colors.danger, textAlign: 'center' },
+  error: { fontSize: 17, lineHeight: 24, color: colors.danger, textAlign: 'center' },
   iconButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
   resultCard: {
     marginHorizontal: spacing.lg,
@@ -285,8 +302,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   resultTitle: { fontSize: 20, fontWeight: '700', color: colors.text },
-  resultBody: { fontSize: 15, lineHeight: 22, color: colors.textMuted },
-  resultUrl: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
+  resultBody: { fontSize: 17, lineHeight: 24, color: colors.textMuted },
+  resultUrl: { fontSize: 17, lineHeight: 24, color: colors.textMuted },
   primary: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -299,7 +316,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   primaryBusy: { opacity: 0.65 },
-  primaryText: { fontSize: 17, fontWeight: '700', color: colors.onAccent },
+  primaryText: { fontSize: 18, fontWeight: '700', color: colors.onAccent },
+  copyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    minHeight: 62,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
+  copyLabel: { fontSize: 18, fontWeight: '700', color: colors.text },
   textActions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -308,6 +339,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
   },
   textAction: { fontSize: 15, fontWeight: '700', color: colors.textMuted },
-  notice: { fontSize: 14, lineHeight: 20, color: colors.textMuted, textAlign: 'center' },
+  notice: { fontSize: 15, lineHeight: 21, color: colors.textMuted, textAlign: 'center' },
   pressed: { opacity: 0.65 },
 });

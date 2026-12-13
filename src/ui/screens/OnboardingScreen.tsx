@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SUGGESTED_DIRECTOR_NAME } from '../../store';
 import { colors, radius, spacing, typography } from '../../theme';
 import { useApp } from '../AppContext';
+import { DirectorCharacter } from '../components/DirectorCharacter';
 import { noFocusRing } from '../inputStyles';
 
 /**
@@ -59,13 +60,16 @@ export function OnboardingScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          <View style={{ alignItems: 'center', paddingBottom: spacing.md }}>
+            <DirectorCharacter size={168} />
+          </View>
           <Text style={styles.eyebrow}>영업 본부장 아비</Text>
           <Text style={styles.display}>
             사장님,{'\n'}
             {chosenName ? `${chosenName} 본부장입니다` : '본부장입니다'}
           </Text>
           <Text style={styles.lede}>
-            홈페이지, 예약, 글, 답장, 견적서. 맡기시면 제가 챙기겠습니다.
+            홈페이지, 예약, 글, 답장. 맡기시면 제가 챙기겠습니다.
             아비는 무뚝뚝해도 사랑으로 다 챙기는 아빠 같은 본부장입니다.
           </Text>
 

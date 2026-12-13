@@ -2,7 +2,7 @@ import { forwardRef, useImperativeHandle } from 'react';
 import { sharePngDataUrl } from './export';
 import type { ExportResult } from './export';
 import { salesCardCanvasScript, salesCardData } from './salesTemplate';
-import type { HeroPalette, SalesCopy, SalesSiteInput } from './salesTemplate';
+import type { HomepageTheme, SalesCopy, SalesSiteInput } from './salesTemplate';
 import type { SalesCardCaptureHandle } from './salesCard';
 
 /**
@@ -18,7 +18,7 @@ export const SalesCardCapture = forwardRef<SalesCardCaptureHandle>(
     const capture = async (
       input: SalesSiteInput,
       copy?: SalesCopy,
-      palette?: HeroPalette
+      palette?: HomepageTheme
     ): Promise<string> => {
       const script = salesCardCanvasScript(salesCardData(input, copy, palette));
       // 스크립트는 우리 코드가 만든 캔버스 그리기 식이다 (입력값은 JSON으로만 들어간다).

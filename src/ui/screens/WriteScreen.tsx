@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
 import {
@@ -17,6 +18,7 @@ import { getStore } from '../../store';
 import { colors, radius, spacing } from '../../theme';
 import { useApp } from '../AppContext';
 import { BackHeader } from '../components/BackHeader';
+import { DirectorLoading } from '../components/DirectorLoading';
 import { noFocusRing } from '../inputStyles';
 import { useAppNav } from '../navigation';
 
@@ -48,9 +50,10 @@ export function WriteScreen({ mode, initialText }: { mode: WriteMode; initialTex
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const isSns = mode === 'sns';
-  const title = isSns ? 'SNS 글 써주세요' : '고객 답장 써주세요';
+  const title = isSns ? '인스타·스레드 글 써주세요' : '고객 답장 써주세요';
   const directorName = director?.name ?? '본부장';
 
   const generate = async () => {
@@ -62,6 +65,7 @@ export function WriteScreen({ mode, initialText }: { mode: WriteMode; initialTex
     }
     setBusy(true);
     setNotice(null);
+    setCopied(false);
     try {
       const shopBits = [
         profile.companyName.trim() ? `가게 이름: ${profile.companyName.trim()}` : '',
@@ -97,7 +101,7 @@ export function WriteScreen({ mode, initialText }: { mode: WriteMode; initialTex
 
       const store = await getStore();
       const docTitle = isSns
-        ? `${chip} SNS 글`
+        ? `${chip} 인스타·스레드 글`
         : `${chip} 고객 답장`;
       if (savedId) {
         await store.updateDocument(savedId, { text: content, title: docTitle });
@@ -114,7 +118,7 @@ export function WriteScreen({ mode, initialText }: { mode: WriteMode; initialTex
         setSavedId(saved.id);
       }
       bumpVersion();
-      if (response.fallbackNote) setNotice('내장 엔진으로 작성했어요.');
+      if (response.fallbackNote) setNotice('연결이 늦어 제가 바로 써드렸어요.');
     } catch (caught) {
       setNotice(caught instanceof Error ? caught.message : '글을 만들지 못했어요.');
     } finally {
@@ -125,6 +129,7 @@ export function WriteScreen({ mode, initialText }: { mode: WriteMode; initialTex
   const copy = async () => {
     if (!result) return;
     await Clipboard.setStringAsync(result);
+    setCopied(true);
     setNotice('복사했어요. 붙여넣어 쓰세요.');
   };
 
@@ -181,6 +186,8 @@ export function WriteScreen({ mode, initialText }: { mode: WriteMode; initialTex
           )}
         </Pressable>
 
+        {busy ? <DirectorLoading message="잠깐만 기다려요. 내가 쓰고 있어요." /> : null}
+
         {notice ? <Text style={styles.notice}>{notice}</Text> : null}
 
         {result ? (
@@ -188,22 +195,27 @@ export function WriteScreen({ mode, initialText }: { mode: WriteMode; initialTex
             <Text style={styles.resultText} selectable>
               {result}
             </Text>
-            <View style={styles.actions}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => void copy()}
-                style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-              >
-                <Text style={styles.actionLabel}>복사</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => void shareText(result, title)}
-                style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-              >
-                <Text style={styles.actionLabel}>공유</Text>
-              </Pressable>
-            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="결과 복사하기"
+              onPress={() => void copy()}
+              style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
+            >
+              <Ionicons
+                name={copied ? 'checkmark-circle' : 'copy-outline'}
+                size={24}
+                color={colors.onAccent}
+              />
+              <Text style={styles.copyLabel}>{copied ? '복사했어요' : '복사하기'}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="결과 공유하기"
+              onPress={() => void shareText(result, title)}
+              style={({ pressed }) => [styles.action, pressed && styles.pressed]}
+            >
+              <Text style={styles.actionLabel}>공유하기</Text>
+            </Pressable>
             <Text style={styles.savedHint}>보관함에 저장됐어요.</Text>
           </View>
         ) : null}
@@ -226,7 +238,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   chipSelected: { backgroundColor: colors.accent, borderColor: colors.accent },
-  chipLabel: { fontSize: 16, fontWeight: '600', color: colors.text },
+  chipLabel: { fontSize: 17, fontWeight: '600', color: colors.text },
   chipLabelSelected: { color: colors.onAccent },
   label: { fontSize: 17, fontWeight: '700', color: colors.text },
   input: {
@@ -259,9 +271,17 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   resultText: { fontSize: 17, lineHeight: 27, color: colors.text },
-  actions: { flexDirection: 'row', gap: spacing.sm },
+  copyButton: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    minHeight: 62,
+    borderRadius: radius.md,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  copyLabel: { fontSize: 18, fontWeight: '700', color: colors.onAccent },
   action: {
-    flex: 1,
     minHeight: 52,
     borderRadius: radius.md,
     borderWidth: 1,
@@ -269,7 +289,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  actionLabel: { fontSize: 16, fontWeight: '700', color: colors.text },
+  actionLabel: { fontSize: 17, fontWeight: '700', color: colors.text },
   savedHint: { fontSize: 14, color: colors.textFaint },
   pressed: { opacity: 0.65 },
 });

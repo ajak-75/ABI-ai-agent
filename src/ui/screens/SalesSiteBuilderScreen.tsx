@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -23,8 +24,8 @@ import { generateSalesSite } from '../../docs/salesSite';
 import { publishHomepage, shareHomepageLink } from '../../homepage/api';
 import { syncAccountBackup } from '../../account/api';
 import { AccountLinkCard } from '../components/AccountLinkCard';
-import { heroPaletteFor } from '../../homepage/hero';
-import type { HeroMode, HeroPalette } from '../../homepage/hero';
+import { homepageThemeFor } from '../../homepage/hero';
+import type { HeroMode, HomepageTheme } from '../../homepage/hero';
 import { buildHomepagePayload } from '../../homepage/model';
 import { homepagePhotoDataUrl, keepHomepagePhoto } from '../../homepage/photo';
 import { getStore } from '../../store';
@@ -32,6 +33,7 @@ import type { DocumentMeta, SalesTone } from '../../store/types';
 import { colors, radius, spacing } from '../../theme';
 import { useApp } from '../AppContext';
 import { BackHeader } from '../components/BackHeader';
+import { DirectorLoading } from '../components/DirectorLoading';
 import { noFocusRing } from '../inputStyles';
 import { useAppNav } from '../navigation';
 
@@ -40,7 +42,7 @@ interface SavedHomepage {
   input: SalesSiteInput;
   copy: SalesCopy;
   heroMode: HeroMode;
-  palette: HeroPalette;
+  palette: HomepageTheme;
 }
 
 interface LinkResult {
@@ -84,6 +86,8 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<SavedHomepage | null>(null);
   const [result, setResult] = useState<LinkResult | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!siteId) return;
@@ -123,7 +127,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
   const busy = busyStage !== null;
   const palette = useMemo(
     () =>
-      heroPaletteFor({
+      homepageThemeFor({
         businessName: name,
         tagline,
         strengths,
@@ -225,6 +229,8 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
       setExistingMeta(nextMeta);
     }
     bumpVersion();
+    setCopied(false);
+    setCopyError(null);
     setResult({ docId: homepage.docId, slug: published.slug, url: published.url });
     setBusyStage(null);
     // 묶어둔 계정이 있으면 최신 홈페이지까지 보관한다. 실패해도 흐름은 계속.
@@ -337,6 +343,18 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
     });
   };
 
+  const copyLink = async () => {
+    if (!result) return;
+    try {
+      await Clipboard.setStringAsync(result.url);
+      setCopyError(null);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+      setCopyError('복사가 안 됐어요. 위 링크를 길게 눌러 복사해주세요.');
+    }
+  };
+
   if (result) {
     return (
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
@@ -364,12 +382,34 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
 
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel="링크 복사하기"
+            onPress={() => void copyLink()}
+            style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
+          >
+            <Ionicons
+              name={copied ? 'checkmark-circle' : 'copy-outline'}
+              size={26}
+              color={colors.onAccent}
+            />
+            <Text style={styles.copyButtonText}>
+              {copied ? '복사했어요' : '링크 복사하기'}
+            </Text>
+          </Pressable>
+          {copied ? (
+            <Text style={styles.copiedNote}>
+              카카오톡 대화창에 길게 눌러 붙여넣으시면 됩니다.
+            </Text>
+          ) : null}
+          {copyError ? <Text style={styles.copyError}>{copyError}</Text> : null}
+
+          <Pressable
+            accessibilityRole="button"
             accessibilityLabel="카카오톡으로 링크 보내기"
             onPress={() => void shareAgain()}
-            style={({ pressed }) => [styles.primary, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
           >
-            <Ionicons name="chatbubble-ellipses" size={22} color={colors.onAccent} />
-            <Text style={styles.primaryText}>카카오톡으로 링크 보내기</Text>
+            <Ionicons name="chatbubble-ellipses" size={22} color={colors.text} />
+            <Text style={styles.secondaryText}>카카오톡으로 링크 보내기</Text>
           </Pressable>
 
           <Pressable
@@ -411,8 +451,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="small" color={colors.text} />
-          <Text style={styles.loadingText}>저장된 내용을 불러오고 있어요…</Text>
+          <DirectorLoading message="저장된 내용을 불러오고 있어요." />
         </View>
       ) : (
         <KeyboardAvoidingView
@@ -429,21 +468,143 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
             </Text>
 
             {heroMode === 'photo' && photoUri ? (
-              <View style={styles.photoButton}>
+              <View
+                style={[
+                  styles.photoCard,
+                  { borderRadius: palette.radius, backgroundColor: palette.paper },
+                ]}
+              >
                 <Image source={{ uri: photoUri }} style={styles.photoPreview} resizeMode="cover" />
+                <View
+                  style={[
+                    styles.photoBand,
+                    palette.align === 'center' && styles.heroCenter,
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.heroRule,
+                      { backgroundColor: palette.accent },
+                      palette.align === 'center' && styles.heroRuleCenter,
+                    ]}
+                  />
+                  <Text style={[styles.heroKicker, { color: palette.accentInk }]}>
+                    {palette.kicker}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.heroName,
+                      {
+                        color: palette.ink,
+                        fontWeight: palette.nameWeight === 800 ? '800' : '700',
+                        fontFamily:
+                          palette.display === 'serif'
+                            ? Platform.OS === 'ios'
+                              ? 'AppleMyungjo'
+                              : 'serif'
+                            : undefined,
+                        textAlign: palette.align,
+                      },
+                    ]}
+                  >
+                    {clean(name) || '가게 이름'}
+                  </Text>
+                  {clean(tagline) ? (
+                    <Text
+                      style={[
+                        styles.heroTagline,
+                        { color: palette.muted, textAlign: palette.align },
+                      ]}
+                    >
+                      {clean(tagline)}
+                    </Text>
+                  ) : null}
+                </View>
               </View>
             ) : (
               <View
                 style={[
                   styles.heroCard,
-                  { backgroundColor: palette.soft, borderTopColor: palette.accent },
+                  {
+                    backgroundColor: palette.heroBg,
+                    borderRadius: palette.radius,
+                  },
+                  palette.align === 'center' && styles.heroCenter,
                 ]}
               >
-                <Text style={[styles.heroKicker, { color: palette.accentInk }]}>
-                  {directorName ? `${directorName} 본부장` : '영업 본부장'}
+                <Text
+                  aria-hidden
+                  style={[
+                    styles.heroMark,
+                    {
+                      color: palette.heroMark,
+                      fontFamily:
+                        palette.display === 'serif'
+                          ? Platform.OS === 'ios'
+                            ? 'AppleMyungjo'
+                            : 'serif'
+                          : undefined,
+                    },
+                  ]}
+                >
+                  {Array.from(clean(name) || '가')[0]}
                 </Text>
-                <Text style={styles.heroName}>{clean(name) || '가게 이름'}</Text>
-                {clean(tagline) ? <Text style={styles.heroTagline}>{clean(tagline)}</Text> : null}
+                <View
+                  style={[
+                    styles.heroRule,
+                    {
+                      backgroundColor:
+                        palette.layout === 'poster' ? palette.heroInk : palette.accent,
+                    },
+                    palette.align === 'center' && styles.heroRuleCenter,
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.heroKicker,
+                    {
+                      color:
+                        palette.layout === 'poster'
+                          ? palette.heroMuted
+                          : palette.accentInk,
+                    },
+                  ]}
+                >
+                  {palette.kicker}
+                </Text>
+                <Text
+                  style={[
+                    styles.heroName,
+                    {
+                      color: palette.heroInk,
+                      fontWeight: palette.nameWeight === 800 ? '800' : '700',
+                      fontFamily:
+                        palette.display === 'serif'
+                          ? Platform.OS === 'ios'
+                            ? 'AppleMyungjo'
+                            : 'serif'
+                          : undefined,
+                      textAlign: palette.align,
+                    },
+                  ]}
+                >
+                  {clean(name) || '가게 이름'}
+                </Text>
+                {clean(tagline) ? (
+                  <Text
+                    style={[
+                      styles.heroTagline,
+                      { color: palette.heroMuted, textAlign: palette.align },
+                    ]}
+                  >
+                    {clean(tagline)}
+                  </Text>
+                ) : null}
+                {directorName ? (
+                  <Text style={[styles.heroDirector, { color: palette.heroMuted }]}>
+                    {directorName} 본부장
+                  </Text>
+                ) : null}
               </View>
             )}
 
@@ -547,6 +708,8 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
               </View>
             ) : null}
 
+            {busy ? <DirectorLoading message={busyStage ?? '잠깐만 기다려요. 내가 만들고 있어요.'} /> : null}
+
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="만들고 링크 보내기"
@@ -585,33 +748,42 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
-  loadingText: { fontSize: 15, color: colors.textMuted },
+  loadingText: { fontSize: 17, color: colors.textMuted },
   content: {
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.lg,
     paddingBottom: spacing.xxl,
   },
-  lede: { fontSize: 17, lineHeight: 26, color: colors.text, marginBottom: spacing.lg },
-  photoButton: {
-    minHeight: 190,
-    borderRadius: radius.lg,
+  lede: { fontSize: 18, lineHeight: 27, color: colors.text, marginBottom: spacing.lg },
+  photoCard: {
     overflow: 'hidden',
-    backgroundColor: colors.surfaceMuted,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  photoPreview: { width: '100%', height: 220 },
+  photoPreview: { width: '100%', height: 240 },
+  photoBand: { padding: spacing.xl, gap: spacing.sm },
   heroCard: {
-    minHeight: 190,
-    borderRadius: radius.lg,
-    borderTopWidth: 10,
+    minHeight: 230,
     justifyContent: 'center',
     padding: spacing.xl,
     gap: spacing.sm,
+    overflow: 'hidden',
   },
-  heroKicker: { fontSize: 15, fontWeight: '700', letterSpacing: 1 },
-  heroName: { fontSize: 32, lineHeight: 40, fontWeight: '700', color: colors.text },
-  heroTagline: { fontSize: 17, lineHeight: 25, color: colors.textMuted },
+  heroCenter: { alignItems: 'center' },
+  heroMark: {
+    position: 'absolute',
+    right: -12,
+    top: 18,
+    fontSize: 150,
+    lineHeight: 160,
+    fontWeight: '700',
+  },
+  heroRule: { width: 36, height: 3, marginBottom: spacing.xs },
+  heroRuleCenter: { alignSelf: 'center' },
+  heroKicker: { fontSize: 14, fontWeight: '700', letterSpacing: 2.4 },
+  heroName: { fontSize: 34, lineHeight: 42, fontWeight: '700', color: colors.text },
+  heroTagline: { fontSize: 17, lineHeight: 26, color: colors.textMuted },
+  heroDirector: { fontSize: 14, fontWeight: '700', letterSpacing: 1.2, marginTop: spacing.sm },
   heroActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   heroActionButton: {
     flex: 1,
@@ -624,7 +796,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.sm,
   },
-  heroActionText: { fontSize: 16, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  heroActionText: { fontSize: 17, fontWeight: '700', color: colors.text, textAlign: 'center' },
   photoPickButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -640,8 +812,8 @@ const styles = StyleSheet.create({
   photoPickText: { fontSize: 17, fontWeight: '700', color: colors.text },
   heroNote: {
     marginTop: spacing.sm,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 17,
+    lineHeight: 25,
     color: colors.textMuted,
     textAlign: 'center',
   },
@@ -669,7 +841,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.dangerSoft,
     gap: spacing.md,
   },
-  error: { fontSize: 15, lineHeight: 22, color: colors.danger },
+  error: { fontSize: 17, lineHeight: 25, color: colors.danger },
   retryButton: {
     minHeight: 50,
     borderRadius: radius.md,
@@ -677,7 +849,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  retryText: { fontSize: 16, fontWeight: '700', color: colors.text },
+  retryText: { fontSize: 17, fontWeight: '700', color: colors.text },
   primary: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -706,8 +878,8 @@ const styles = StyleSheet.create({
   secondaryText: { fontSize: 17, fontWeight: '700', color: colors.text },
   footerNote: {
     marginTop: spacing.md,
-    fontSize: 14,
-    lineHeight: 21,
+    fontSize: 17,
+    lineHeight: 25,
     color: colors.textMuted,
     textAlign: 'center',
   },
@@ -733,14 +905,40 @@ const styles = StyleSheet.create({
     color: colors.text,
     textAlign: 'center',
   },
-  resultBody: { fontSize: 16, lineHeight: 24, color: colors.textMuted, textAlign: 'center' },
-  resultUrl: { fontSize: 14, lineHeight: 20, color: colors.text, textAlign: 'center' },
+  resultBody: { fontSize: 17, lineHeight: 26, color: colors.textMuted, textAlign: 'center' },
+  resultUrl: { fontSize: 16, lineHeight: 23, color: colors.text, textAlign: 'center' },
   textActions: {
     flexDirection: 'row',
     justifyContent: 'center',
     gap: spacing.xxl,
     marginTop: spacing.xl,
   },
-  textAction: { fontSize: 15, fontWeight: '700', color: colors.textMuted },
+  textAction: { fontSize: 17, fontWeight: '700', color: colors.textMuted, paddingVertical: spacing.sm },
+  copyButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.xl,
+    minHeight: 68,
+    borderRadius: radius.md,
+    backgroundColor: colors.accent,
+    paddingHorizontal: spacing.lg,
+  },
+  copyButtonText: { fontSize: 19, fontWeight: '800', color: colors.onAccent },
+  copiedNote: {
+    marginTop: spacing.md,
+    fontSize: 17,
+    lineHeight: 25,
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  copyError: {
+    marginTop: spacing.md,
+    fontSize: 17,
+    lineHeight: 25,
+    color: colors.danger,
+    textAlign: 'center',
+  },
   pressed: { opacity: 0.65 },
 });

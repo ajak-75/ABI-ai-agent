@@ -9,6 +9,7 @@ import type { VaultDocument } from '../../store/types';
 import { DOCUMENT_KIND_SHORT } from '../../store/types';
 import { colors, radius, spacing } from '../../theme';
 import { useApp } from '../AppContext';
+import { DirectorCharacter } from '../components/DirectorCharacter';
 import { Screen } from '../components/Screen';
 import { noFocusRing } from '../inputStyles';
 import { useAppNav } from '../navigation';
@@ -107,6 +108,9 @@ export function HomeScreen() {
   return (
     <Screen title="오늘 일, 맡겨주세요">
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={{ alignItems: 'center', paddingVertical: spacing.sm }}>
+          <DirectorCharacter size={132} accessibilityLabel={`${directorName || '영업'} 본부장 캐릭터`} />
+        </View>
         {!shopName ? (
           <Pressable
             accessibilityRole="button"
@@ -158,22 +162,17 @@ export function HomeScreen() {
               : homepage
                 ? '홈페이지 링크 만들기'
                 : '홈페이지 만들고 링크 보내기',
-            homepage?.meta.publishedUrl
-              ? '카카오톡 카드로 바로 보냅니다'
-              : '가게 소개 페이지를 만들어드려요. 카카오톡으로 보낼 수 있어요',
+            '가게 소개 페이지를 만들고, 카카오톡으로 보낼 수 있어요.',
             () =>
               homepage?.meta.publishedUrl
                 ? nav.push({ name: 'salesSite', siteId: homepage.id })
                 : nav.push({ name: 'salesBuilder', siteId: homepage?.id })
           )}
-          {bigButton('create-outline', 'SNS 글 써주세요', '인스타그램·스레드에 올릴 글을 써드려요', () =>
+          {bigButton('create-outline', '인스타·스레드 글 써주세요', '인스타그램·스레드에 올릴 글을 써드려요', () =>
             nav.push({ name: 'write', mode: 'sns' })
           )}
           {bigButton('chatbubble-ellipses-outline', '고객 답장 써주세요', '손님이 보낸 문자를 붙여넣으면 답장을 써드려요', () =>
             nav.push({ name: 'write', mode: 'cs' })
-          )}
-          {bigButton('receipt-outline', '견적서 만들어주세요', '물건 이름이랑 개수, 가격만 적어주세요', () =>
-            nav.push({ name: 'quote' })
           )}
         </View>
 
@@ -241,8 +240,8 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.xs,
   },
-  infoTitle: { fontSize: 16, fontWeight: '600', color: colors.text },
-  infoBody: { fontSize: 14, lineHeight: 21, color: colors.textMuted },
+  infoTitle: { fontSize: 17, fontWeight: '600', color: colors.text },
+  infoBody: { fontSize: 17, lineHeight: 24, color: colors.textMuted },
   reservationCard: {
     minHeight: 76,
     flexDirection: 'row',
@@ -288,9 +287,9 @@ const styles = StyleSheet.create({
   },
   bigText: { flex: 1, gap: 2 },
   bigTitle: { fontSize: 19, fontWeight: '700', color: colors.text },
-  bigCaption: { fontSize: 14, color: colors.textMuted },
+  bigCaption: { fontSize: 15, lineHeight: 21, color: colors.textMuted },
   recent: { gap: spacing.sm },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
+  sectionTitle: { fontSize: 17, fontWeight: '700', color: colors.text },
   recentRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -300,7 +299,7 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.divider,
   },
   recentKind: { fontSize: 14, fontWeight: '700', color: colors.textMuted, minWidth: 52 },
-  recentTitle: { flex: 1, fontSize: 16, color: colors.text },
+  recentTitle: { flex: 1, fontSize: 17, color: colors.text },
   recentTime: { fontSize: 14, color: colors.textFaint },
   composer: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
   input: {
@@ -323,7 +322,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sendDisabled: { opacity: 0.35 },
-  sendLabel: { fontSize: 16, fontWeight: '700', color: colors.onAccent },
+  sendLabel: { fontSize: 17, fontWeight: '700', color: colors.onAccent },
   legacyHint: { fontSize: 14, color: colors.textFaint, textAlign: 'center' },
   pressed: { opacity: 0.65 },
 });

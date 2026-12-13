@@ -5,7 +5,7 @@ import type { WebViewMessageEvent } from 'react-native-webview';
 import { sharePngDataUrl } from './export';
 import type { ExportResult } from './export';
 import { salesCardCanvasScript, salesCardData } from './salesTemplate';
-import type { HeroPalette, SalesCopy, SalesSiteInput } from './salesTemplate';
+import type { HomepageTheme, SalesCopy, SalesSiteInput } from './salesTemplate';
 
 /**
  * 대표 이미지 카드(PNG) 캡처 (발견 9).
@@ -29,7 +29,7 @@ import type { HeroPalette, SalesCopy, SalesSiteInput } from './salesTemplate';
 
 export interface SalesCardCaptureHandle {
   /** PNG data URL을 만든다. 실패하면 reject. */
-  capture: (input: SalesSiteInput, copy?: SalesCopy, palette?: HeroPalette) => Promise<string>;
+  capture: (input: SalesSiteInput, copy?: SalesCopy, palette?: HomepageTheme) => Promise<string>;
   /** 만들어서 바로 사진으로 공유한다. */
   captureAndShare: (input: SalesSiteInput, copy?: SalesCopy) => Promise<ExportResult>;
 }
@@ -54,7 +54,7 @@ export const SalesCardCapture = forwardRef<SalesCardCaptureHandle>(
     const runCapture = (
       input: SalesSiteInput,
       copy?: SalesCopy,
-      palette?: HeroPalette
+      palette?: HomepageTheme
     ): Promise<string> =>
       new Promise<string>((resolve, reject) => {
         if (pendingRef.current) {
@@ -78,7 +78,7 @@ export const SalesCardCapture = forwardRef<SalesCardCaptureHandle>(
     const capture = (
       input: SalesSiteInput,
       copy?: SalesCopy,
-      palette?: HeroPalette
+      palette?: HomepageTheme
     ): Promise<string> => {
       if (readyRef.current) return runCapture(input, copy, palette);
       return new Promise<string>((resolve, reject) => {

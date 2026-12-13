@@ -124,6 +124,7 @@ export function normalizeSalesInput(input: SalesSiteInput): SalesSiteInput {
     publicUrl: input.publicUrl?.trim() || undefined,
     reservationEndpoint: input.reservationEndpoint?.trim() || undefined,
     directorName: input.directorName?.trim().slice(0, 20) || undefined,
+    heroPalette: input.heroPalette,
   };
 }
 

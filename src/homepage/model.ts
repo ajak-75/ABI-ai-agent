@@ -1,9 +1,14 @@
 import type { SalesCopy, SalesSiteInput } from '../docs/salesTemplate';
-import { heroPaletteFor } from './hero';
-import type { HeroPalette } from './hero';
+import { designTokensOf, heroPaletteFor, isHomepageTheme } from './hero';
+import type { HomepageDesignTokens, HomepageTheme } from './hero';
 
-export { heroPaletteFor } from './hero';
-export type { HeroMode, HeroPalette } from './hero';
+export { heroPaletteFor, homepageThemeFor } from './hero';
+export type {
+  HeroMode,
+  HeroPalette,
+  HomepageDesignTokens,
+  HomepageTheme,
+} from './hero';
 
 /** 링크 홈페이지 서버의 공개 주소. 비밀키는 앱에 넣지 않는다. */
 export const ABI_HOME_FUNCTION_URL =
@@ -21,10 +26,18 @@ export interface HomepagePayload {
   naver: string;
   tone: SalesSiteInput['tone'];
   directorName: string;
-  /** 자동 히어로 디자인 카드 색. 사진이 없을 때 서버가 이 색으로 히어로를 그린다. */
+  /**
+   * 구서버용 히어로 색. 구서버는 design을 모르므로 이 세 색으로 그린다.
+   * 테마 강조색·히어로 바탕색을 실어 구서버에서도 업종 결이 산다.
+   */
   heroAccent: string;
   heroAccentInk: string;
   heroSoft: string;
+  /**
+   * 디자인 토큰 전체 (v5.5). 신서버는 이 값으로 앱 미리보기·로컬 HTML과
+   * 똑같은 페이지를 그린다. 구서버는 모르는 필드를 무시하므로 깨지지 않는다.
+   */
+  design: HomepageDesignTokens;
 }
 
 export interface PublishedHomepage {
@@ -57,13 +70,21 @@ export function buildHomepagePayload(
   input: SalesSiteInput,
   copy: SalesCopy,
   directorName: string,
-  palette: HeroPalette = heroPaletteFor({
+  palette: HomepageTheme = heroPaletteFor({
     businessName: input.businessName,
     tagline: copy.tagline || input.tagline,
     strengths: input.strengths,
     tone: input.tone,
   })
 ): HomepagePayload {
+  const theme = isHomepageTheme(palette)
+    ? palette
+    : heroPaletteFor({
+        businessName: input.businessName,
+        tagline: copy.tagline || input.tagline,
+        strengths: input.strengths,
+        tone: input.tone,
+      });
   return {
     businessName: clean(input.businessName, 40),
     headline: clean(copy.headline || input.businessName, 60),
@@ -79,9 +100,10 @@ export function buildHomepagePayload(
     naver: clean(input.naver, 200),
     tone: input.tone,
     directorName: clean(directorName, 20),
-    heroAccent: palette.accent,
-    heroAccentInk: palette.accentInk,
-    heroSoft: palette.soft,
+    heroAccent: theme.accent,
+    heroAccentInk: theme.accentInk,
+    heroSoft: theme.heroBg,
+    design: designTokensOf(theme),
   };
 }
 

@@ -48,6 +48,10 @@ const PROVIDER_SHORT: Record<BrainProvider, string> = {
 const APP_NAME = 'ABI';
 const APP_VERSION = Constants.expoConfig?.version ?? '5.1.0';
 
+/**
+ * 내 가게 — 사장님이 볼 것만 크게, 기술적인 건 맨 아래 "본부장 점검"으로 접어둔다.
+ * 말은 짧게, 챙길 건 다 챙긴다.
+ */
 export function SettingsScreen() {
   const { profile, staff, director, brandTitle, version, updateProfile, reload, bumpVersion, restartFromOnboarding } = useApp();
   const [companyName, setCompanyName] = useState(profile.companyName);
@@ -69,6 +73,8 @@ export function SettingsScreen() {
   const [counts, setCounts] = useState({ tasks: 0, done: 0, messages: 0, documents: 0, miniApps: 0 });
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [promiseOpen, setPromiseOpen] = useState(false);
+  const [checkOpen, setCheckOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [pinging, setPinging] = useState(false);
   const [pingMessage, setPingMessage] = useState<string | null>(null);
@@ -161,7 +167,7 @@ export function SettingsScreen() {
   const saveBrand = async () => {
     if (!brandDraft.trim()) return;
     await updateProfile({ brandTitle: brandDraft });
-    setNotice(`회사 이름을 "${brandDraft.trim()}"(으)로 바꿨습니다.`);
+    setNotice(`이름을 "${brandDraft.trim()}"(으)로 바꿨습니다.`);
   };
 
   const changeProvider = async (provider: BrainProvider) => {
@@ -175,18 +181,18 @@ export function SettingsScreen() {
       setKeyStored(false);
       setKeyHint(null);
       setPingMessage(null);
-      setNotice('기본 AI 두뇌로 전환했습니다. 키 없이 실제 LLM으로 동작합니다.');
+      setNotice('기본 연결로 바꿨습니다. 그냥 맡기시면 됩니다.');
     } else if (provider === 'local') {
       setKeyStored(false);
       setKeyHint(null);
-      setNotice('내장 로컬 엔진으로 전환했습니다. 네트워크 없이 0원으로 동작합니다.');
+      setNotice('폰 안에서만 일하게 바꿨습니다.');
     } else {
       setKeyStored(await hasBrainKey(provider));
       setKeyHint(await brainKeyHint(provider));
       setNotice(
         (await hasBrainKey(provider))
-          ? `${BRAIN_PROVIDER_LABELS[provider]}로 전환했습니다.`
-          : `${BRAIN_PROVIDER_LABELS[provider]} 키를 저장하면 사용할 수 있습니다. 없으면 내장 엔진이 답합니다.`
+          ? `${BRAIN_PROVIDER_LABELS[provider]}로 바꿨습니다.`
+          : `${BRAIN_PROVIDER_LABELS[provider]} 키를 저장하면 쓸 수 있습니다. 없으면 제가 바로 답합니다.`
       );
     }
   };
@@ -201,8 +207,8 @@ export function SettingsScreen() {
     } catch (caught) {
       setPingMessage(
         caught instanceof Error
-          ? `연결 실패: ${caught.message.slice(0, 90)} — 내장 엔진으로 자동 전환됩니다.`
-          : '연결 실패 — 내장 엔진으로 자동 전환됩니다.'
+          ? `연결이 안 됐어요: ${caught.message.slice(0, 90)} — 제가 바로 이어서 일합니다.`
+          : '연결이 안 됐어요 — 제가 바로 이어서 일합니다.'
       );
     } finally {
       setPinging(false);
@@ -217,9 +223,9 @@ export function SettingsScreen() {
     if (saved) {
       const store = await getStore();
       await store.recordAudit('brain.key_saved', brain.provider);
-      setNotice('키를 기기 보안 저장소에 저장했습니다. 화면에는 다시 표시되지 않습니다.');
+      setNotice('키를 안전하게 저장했습니다. 화면에는 다시 보이지 않습니다.');
     } else {
-      setNotice('이 기기에서는 보안 저장소를 사용할 수 없습니다.');
+      setNotice('이 폰에서는 키를 안전하게 저장할 수 없습니다.');
     }
     await refresh();
   };
@@ -228,16 +234,16 @@ export function SettingsScreen() {
     if (brain.provider === 'local') return;
     confirmAction(
       {
-        title: 'API 키를 삭제할까요?',
-        message: '키만 지우고 다른 데이터는 그대로 둡니다.',
-        confirmLabel: '삭제',
+        title: '키를 지울까요?',
+        message: '키만 지우고 다른 자료는 그대로 둡니다.',
+        confirmLabel: '지우기',
       },
       () => {
         void (async () => {
           await deleteBrainKey(brain.provider);
           const store = await getStore();
           await store.recordAudit('brain.key_deleted', brain.provider);
-          setNotice('API 키를 삭제했습니다.');
+          setNotice('키를 지웠습니다.');
           await refresh();
         })();
       }
@@ -270,7 +276,7 @@ export function SettingsScreen() {
     };
     await Clipboard.setStringAsync(JSON.stringify(payload, null, 2));
     setNotice(
-      `백업 JSON을 복사했습니다. 직원 ${staff.length}명 · 문서 ${documents.length}건 · 미니앱 ${miniApps.length}개`
+      `자료를 복사했습니다. 메모장에 붙여넣어 보관하세요. (직원 ${staff.length}명 · 만든 것 ${documents.length}건 · 미니앱 ${miniApps.length}개)`
     );
   };
 
@@ -278,7 +284,7 @@ export function SettingsScreen() {
     confirmAction(
       {
         title: '대화 기록을 모두 지울까요?',
-        message: '대화 기록만 삭제됩니다. 가게 정보와 결과물은 남습니다.',
+        message: '대화 기록만 지워집니다. 가게 정보와 만든 것은 남습니다.',
         confirmLabel: '지우기',
       },
       () => {
@@ -296,9 +302,9 @@ export function SettingsScreen() {
   const resetToWelcome = () => {
     confirmAction(
       {
-        title: '초기 화면(신규 회원)으로 리셋할까요?',
+        title: '전부 지우고 처음부터 할까요?',
         message: '본부장·대화·가게 정보가 모두 지워지고, 첫 설정 화면부터 다시 시작합니다.',
-        confirmLabel: '리셋',
+        confirmLabel: '전부 지우기',
       },
       () => {
         void (async () => {
@@ -311,23 +317,34 @@ export function SettingsScreen() {
   const resetAll = () => {
     confirmAction(
       {
-        title: '전체 초기화할까요?',
-        message: '가게 정보와 자료가 사라집니다. 본부장 이름은 그대로 이어집니다.',
-        confirmLabel: '초기화',
+        title: '전부 지우고 처음부터 할까요?',
+        message: '가게 정보와 만든 자료가 사라집니다. 본부장 이름은 그대로 이어집니다.',
+        confirmLabel: '전부 지우기',
       },
       () => {
         void (async () => {
           await factoryReset();
           await reload();
           bumpVersion();
-          setNotice('초기화했습니다. 본부장은 그대로 출근해 있습니다.');
+          setNotice('전부 지웠습니다. 본부장은 그대로 출근해 있습니다.');
         })();
       }
     );
   };
 
+  const smallAction = (label: string, onPress: () => void, danger = false) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.smallAction, pressed && styles.pressed]}
+    >
+      <Text style={[styles.smallActionLabel, danger && styles.smallActionDanger]}>{label}</Text>
+    </Pressable>
+  );
+
   return (
-    <Screen title="내 가게" subtitle="가게 정보 · 본부장 · AI 연결 · 데이터">
+    <Screen title="내 가게">
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -339,7 +356,7 @@ export function SettingsScreen() {
         >
           {notice ? (
             <View style={styles.notice}>
-              <Ionicons name="information-circle-outline" size={15} color={colors.accent} />
+              <Ionicons name="information-circle-outline" size={18} color={colors.accent} />
               <Text style={styles.noticeText}>{notice}</Text>
             </View>
           ) : null}
@@ -376,7 +393,7 @@ export function SettingsScreen() {
               placeholderTextColor={colors.textFaint}
             />
 
-            <Text style={styles.label}>대표자명</Text>
+            <Text style={styles.label}>사장님 이름</Text>
             <TextInput
               style={styles.input}
               value={ownerName}
@@ -385,12 +402,12 @@ export function SettingsScreen() {
               placeholderTextColor={colors.textFaint}
             />
 
-            <Text style={styles.label}>주력 업종</Text>
+            <Text style={styles.label}>무슨 가게인가요</Text>
             <TextInput
               style={styles.input}
               value={industry}
               onChangeText={setIndustry}
-              placeholder="예: 생활용품 소싱·스마트스토어·콘텐츠"
+              placeholder="예: 빵집, 옷가게"
               placeholderTextColor={colors.textFaint}
             />
 
@@ -403,7 +420,7 @@ export function SettingsScreen() {
               placeholderTextColor={colors.textFaint}
             />
 
-            <Text style={styles.label}>강점 3가지 (한 줄에 하나)</Text>
+            <Text style={styles.label}>자랑할 점 세 가지 (한 줄에 하나)</Text>
             <TextInput
               style={[styles.input, styles.multiline]}
               value={strengthsText}
@@ -428,7 +445,7 @@ export function SettingsScreen() {
               style={styles.input}
               value={kakao}
               onChangeText={setKakao}
-              placeholder="카톡 아이디 또는 오픈채팅 링크"
+              placeholder="카카오톡 아이디 (있으면 적어주세요)"
               placeholderTextColor={colors.textFaint}
             />
 
@@ -437,7 +454,7 @@ export function SettingsScreen() {
               style={styles.input}
               value={naver}
               onChangeText={setNaver}
-              placeholder="네이버 플레이스·블로그·스토어 링크"
+              placeholder="네이버 주소 (있으면 적어주세요)"
               placeholderTextColor={colors.textFaint}
             />
 
@@ -445,12 +462,12 @@ export function SettingsScreen() {
               전화·카카오톡·네이버는 홈페이지에 나옵니다. 예약은 홈페이지에서 바로 받습니다.
             </Text>
 
-            <Text style={styles.label}>본부장에게 지킬 규칙</Text>
+            <Text style={styles.label}>본부장에게 꼭 지킬 것</Text>
             <TextInput
               style={[styles.input, styles.multiline]}
               value={rules}
               onChangeText={setRules}
-              placeholder="예: 저가 상품에 지친 구매자를 위한 상품만 다룬다. 샘플 확인 뒤 등록한다. 과장 표현 금지."
+              placeholder="예: 과장 표현은 쓰지 마세요. 가격은 확인하고 적어주세요."
               placeholderTextColor={colors.textFaint}
               multiline
             />
@@ -466,147 +483,49 @@ export function SettingsScreen() {
           <SectionHeader title="구글 계정" caption="폰을 바꿔도 가게 정보 되찾기" />
           <AccountLinkCard mode="settings" />
 
-          <SectionHeader title="AI 두뇌" caption="설치 직후 자동 연결 · 키 입력 없음" />
-          <Card style={styles.formCard}>
-            <View style={styles.brainStatus}>
-              <View style={[styles.statusDot, brain.provider === 'auto' && styles.statusDotOn]} />
-              <Text style={styles.brainStatusText}>
-                {brain.provider === 'auto' ? AUTO_BRAIN_LABEL : BRAIN_PROVIDER_LABELS[brain.provider]}
-              </Text>
-            </View>
-            <Text style={styles.hint}>
-              {brain.provider === 'auto'
-                ? '무료 공용 AI 두뇌에 자동으로 연결됩니다. 홈페이지·SNS 글·고객 답장 문구를 실제 AI가 씁니다. 연결이 지연되면 내장 엔진이 이어받습니다. 연락처는 AI에게 보내지 않지만, 주민번호·계좌번호 같은 민감한 정보는 넣지 마세요.'
-                : brain.provider === 'local'
-                  ? '네트워크 없이 내장 규칙으로 답합니다. 문서·미니앱 틀은 그대로 동작합니다.'
-                  : `${BRAIN_PROVIDER_LABELS[brain.provider]} · 호출이 실패하면 내장 엔진으로 자동 전환합니다.`}
-            </Text>
-
-            {brain.provider === 'auto' ? (
-              <View style={styles.pingRow}>
-                <PrimaryButton
-                  label={pinging ? '확인 중…' : '연결 확인'}
-                  variant="secondary"
-                  small
-                  onPress={() => void pingBrain()}
-                  loading={pinging}
-                />
-                {pingMessage ? <Text style={[styles.hint, styles.pingMessage]}>{pingMessage}</Text> : null}
-              </View>
-            ) : null}
-
+          {/* 본부장이 꼭 지키는 약속 — 한 줄만 보이고 자세한 내용은 접어둔다 */}
+          <Card style={styles.foldCard}>
             <Pressable
-              accessibilityLabel="고급 설정"
-              onPress={() => setAdvancedOpen((value) => !value)}
-              style={styles.advancedToggle}
+              accessibilityRole="button"
+              accessibilityLabel="본부장이 꼭 지키는 약속 자세히 보기"
+              accessibilityState={{ expanded: promiseOpen }}
+              onPress={() => setPromiseOpen((value) => !value)}
+              style={({ pressed }) => [styles.foldHeader, pressed && styles.pressed]}
             >
-              <Text style={styles.advancedLabel}>고급 설정 (선택)</Text>
+              <View style={styles.foldText}>
+                <Text style={styles.foldTitle}>본부장이 꼭 지키는 약속</Text>
+                <Text style={styles.foldCaption}>모르는 건 지어내지 않겠습니다.</Text>
+              </View>
               <Ionicons
-                name={advancedOpen ? 'chevron-up' : 'chevron-down'}
-                size={14}
+                name={promiseOpen ? 'chevron-up' : 'chevron-down'}
+                size={22}
                 color={colors.textFaint}
               />
             </Pressable>
-
-            {advancedOpen ? (
-              <>
-                <Text style={styles.hint}>
-                  직접 발급한 키가 있으면 바꿀 수 있습니다. 기본값은 자동 연결이라 아무것도 넣지 않아도 됩니다.
-                </Text>
-                <View style={styles.providerRow}>
-                  {PROVIDERS.map((provider) => {
-                    const active = provider === brain.provider;
-                    return (
-                      <Pressable
-                        key={provider}
-                        onPress={() => void changeProvider(provider)}
-                        style={[styles.providerButton, active && styles.providerButtonActive]}
-                      >
-                        <Text style={[styles.providerLabel, active && styles.providerLabelActive]}>
-                          {PROVIDER_SHORT[provider]}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
+            {promiseOpen ? (
+              <View style={styles.foldBody}>
+                <View style={styles.policyHeader}>
+                  <View style={styles.lockBadge}>
+                    <Ionicons name="lock-closed" size={14} color={colors.warning} />
+                    <Text style={styles.lockText}>항상 지킵니다</Text>
+                  </View>
+                  <Chip label="확인하고, 거짓 없이" tone="warning" />
                 </View>
-
-                {brain.provider === 'groq' || brain.provider === 'gemini' ? (
-                  <>
-                    <View style={styles.keyStatusRow}>
-                      <Text style={styles.keyStatus}>
-                        {keyStored ? `키 저장됨 ${keyHint ?? ''}` : '저장된 키 없음'}
-                      </Text>
-                      {keyStored ? (
-                        <Pressable onPress={removeKey}>
-                          <Text style={styles.keyDelete}>삭제</Text>
-                        </Pressable>
-                      ) : null}
+                <Text style={styles.policySummary}>{NO_HALLUCINATION_SUMMARY}</Text>
+                {LOCKED_POLICY.map((rule) => (
+                  <View key={rule.title} style={styles.ruleRow}>
+                    <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+                    <View style={styles.ruleText}>
+                      <Text style={styles.ruleTitle}>{rule.title}</Text>
+                      <Text style={styles.ruleDetail}>{rule.detail}</Text>
                     </View>
-                    <View style={styles.inlineRow}>
-                      <TextInput
-                        style={[styles.input, styles.inlineInput]}
-                        value={keyDraft}
-                        onChangeText={setKeyDraft}
-                        placeholder="선택 사항 · 내 키 입력"
-                        placeholderTextColor={colors.textFaint}
-                        secureTextEntry
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                      />
-                      <PrimaryButton
-                        label="저장"
-                        small
-                        onPress={() => void saveKey()}
-                        disabled={!keyDraft.trim()}
-                      />
-                    </View>
-                    <Text style={styles.hint}>
-                      {Platform.OS === 'web'
-                        ? '웹 미리보기에서는 브라우저 저장소(localStorage)에만 저장됩니다. Android 앱에서는 Keystore에 저장됩니다.'
-                        : '키는 Android Keystore(expo-secure-store)에만 저장되고, 앱 화면·로그·SQLite에는 남지 않습니다.'}
-                    </Text>
-
-                    {brain.provider === 'gemini' ? (
-                      <View style={styles.switchRow}>
-                        <View style={styles.switchText}>
-                          <Text style={styles.switchTitle}>Google Search Grounding</Text>
-                          <Text style={styles.hint}>Gemini가 실제 구글 검색 결과를 인용하게 합니다.</Text>
-                        </View>
-                        <MiniSwitch
-                          value={brain.searchGrounding}
-                          onValueChange={(value) => void toggleGrounding(value)}
-                          accessibilityLabel="Google Search Grounding"
-                        />
-                      </View>
-                    ) : null}
-                  </>
-                ) : null}
-              </>
+                  </View>
+                ))}
+              </View>
             ) : null}
           </Card>
 
-          <SectionHeader title="본부장 절대 원칙" caption="잠금 · 사용자가 끌 수 없음" />
-          <Card style={styles.policyCard}>
-            <View style={styles.policyHeader}>
-              <View style={styles.lockBadge}>
-                <Ionicons name="lock-closed" size={12} color={colors.warning} />
-                <Text style={styles.lockText}>잠금</Text>
-              </View>
-              <Chip label="서치 필수 · 거짓 금지" tone="warning" />
-            </View>
-            <Text style={styles.policySummary}>{NO_HALLUCINATION_SUMMARY}</Text>
-            {LOCKED_POLICY.map((rule) => (
-              <View key={rule.title} style={styles.ruleRow}>
-                <Ionicons name="checkmark-circle" size={14} color={colors.success} />
-                <View style={styles.ruleText}>
-                  <Text style={styles.ruleTitle}>{rule.title}</Text>
-                  <Text style={styles.ruleDetail}>{rule.detail}</Text>
-                </View>
-              </View>
-            ))}
-          </Card>
-
-          <SectionHeader title="데이터" caption="기기 안에만 저장됩니다" />
+          <SectionHeader title="자료" caption="이 폰 안에 저장됩니다" />
           <Card style={styles.formCard}>
             <View style={styles.dataRow}>
               <Text style={styles.dataLabel}>직원</Text>
@@ -619,7 +538,7 @@ export function SettingsScreen() {
               </Text>
             </View>
             <View style={styles.dataRow}>
-              <Text style={styles.dataLabel}>문서</Text>
+              <Text style={styles.dataLabel}>만든 것</Text>
               <Text style={styles.dataValue}>{counts.documents}건</Text>
             </View>
             <View style={styles.dataRow}>
@@ -628,30 +547,165 @@ export function SettingsScreen() {
             </View>
             <View style={styles.dataRow}>
               <Text style={styles.dataLabel}>저장 위치</Text>
-              <Text style={styles.dataValue}>가게 자료는 기기 안에, 홈페이지와 예약은 링크 서버에</Text>
+              <Text style={[styles.dataValue, styles.dataValueSmall]}>
+                가게 자료는 이 폰 안에, 홈페이지와 예약은 링크 서버에
+              </Text>
             </View>
-
-            <View style={styles.buttonRow}>
-              <PrimaryButton label="백업 JSON 복사" variant="secondary" small onPress={() => void backup()} style={styles.halfButton} />
-              <PrimaryButton label="대화만 지우기" variant="secondary" small onPress={clearConversations} style={styles.halfButton} />
-            </View>
-            <PrimaryButton label="전체 초기화 (본부장과 가게 정보까지 지워집니다)" variant="secondary" small onPress={resetAll} style={styles.resetButton} />
           </Card>
 
-          <SectionHeader title="처음부터 다시" caption="신규 회원처럼 첫 설정 화면부터 테스트합니다" />
-          <Card style={styles.formCard}>
-            <Text style={styles.resetNote}>
-              처음부터 다시 시작하고 싶을 때 쓰세요. 본부장·대화·결과물·가게 정보가 모두
-              지워지고 초기 회원의 환영 화면으로 돌아갑니다.
+          {/* 본부장 점검 — AI 연결 같은 기술 부분은 맨 아래로 접어둔다 */}
+          <Card style={styles.foldCard}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="본부장 점검 열기"
+              accessibilityState={{ expanded: checkOpen }}
+              onPress={() => setCheckOpen((value) => !value)}
+              style={({ pressed }) => [styles.foldHeader, pressed && styles.pressed]}
+            >
+              <View style={styles.foldText}>
+                <Text style={styles.foldTitle}>본부장 점검</Text>
+                <Text style={styles.foldCaption}>사장님은 안 보셔도 돼요. 제가 알아서 합니다.</Text>
+              </View>
+              <Ionicons
+                name={checkOpen ? 'chevron-up' : 'chevron-down'}
+                size={22}
+                color={colors.textFaint}
+              />
+            </Pressable>
+
+            {checkOpen ? (
+              <View style={styles.foldBody}>
+                <View style={styles.brainStatus}>
+                  <View style={[styles.statusDot, brain.provider === 'auto' && styles.statusDotOn]} />
+                  <Text style={styles.brainStatusText}>
+                    {brain.provider === 'auto' ? AUTO_BRAIN_LABEL : BRAIN_PROVIDER_LABELS[brain.provider]}
+                  </Text>
+                </View>
+                <Text style={styles.hint}>
+                  {brain.provider === 'auto'
+                    ? '무료 공용 AI 두뇌에 자동으로 연결됩니다. 홈페이지·인스타·스레드 글·고객 답장 문구를 실제 AI가 씁니다. 연결이 지연되면 내장 엔진이 이어받습니다. 연락처는 AI에게 보내지 않지만, 주민번호·계좌번호 같은 민감한 정보는 넣지 마세요.'
+                    : brain.provider === 'local'
+                      ? '네트워크 없이 내장 규칙으로 답합니다. 문서·미니앱 틀은 그대로 동작합니다.'
+                      : `${BRAIN_PROVIDER_LABELS[brain.provider]} · 호출이 실패하면 내장 엔진으로 자동 전환합니다.`}
+                </Text>
+
+                {brain.provider === 'auto' ? (
+                  <View style={styles.pingRow}>
+                    <PrimaryButton
+                      label={pinging ? '확인 중…' : '연결 확인'}
+                      variant="secondary"
+                      small
+                      onPress={() => void pingBrain()}
+                      loading={pinging}
+                    />
+                    {pingMessage ? <Text style={[styles.hint, styles.pingMessage]}>{pingMessage}</Text> : null}
+                  </View>
+                ) : null}
+
+                <Pressable
+                  accessibilityLabel="고급 설정"
+                  accessibilityState={{ expanded: advancedOpen }}
+                  onPress={() => setAdvancedOpen((value) => !value)}
+                  style={styles.advancedToggle}
+                >
+                  <Text style={styles.advancedLabel}>고급 설정 (선택)</Text>
+                  <Ionicons
+                    name={advancedOpen ? 'chevron-up' : 'chevron-down'}
+                    size={18}
+                    color={colors.textFaint}
+                  />
+                </Pressable>
+
+                {advancedOpen ? (
+                  <>
+                    <Text style={styles.hint}>
+                      직접 발급한 키가 있으면 바꿀 수 있습니다. 기본값은 자동 연결이라 아무것도 넣지 않아도 됩니다.
+                    </Text>
+                    <View style={styles.providerRow}>
+                      {PROVIDERS.map((provider) => {
+                        const active = provider === brain.provider;
+                        return (
+                          <Pressable
+                            key={provider}
+                            onPress={() => void changeProvider(provider)}
+                            style={[styles.providerButton, active && styles.providerButtonActive]}
+                          >
+                            <Text style={[styles.providerLabel, active && styles.providerLabelActive]}>
+                              {PROVIDER_SHORT[provider]}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+
+                    {brain.provider === 'groq' || brain.provider === 'gemini' ? (
+                      <>
+                        <View style={styles.keyStatusRow}>
+                          <Text style={styles.keyStatus}>
+                            {keyStored ? `키 저장됨 ${keyHint ?? ''}` : '저장된 키 없음'}
+                          </Text>
+                          {keyStored ? (
+                            <Pressable onPress={removeKey}>
+                              <Text style={styles.keyDelete}>삭제</Text>
+                            </Pressable>
+                          ) : null}
+                        </View>
+                        <View style={styles.inlineRow}>
+                          <TextInput
+                            style={[styles.input, styles.inlineInput]}
+                            value={keyDraft}
+                            onChangeText={setKeyDraft}
+                            placeholder="선택 사항 · 내 키 입력"
+                            placeholderTextColor={colors.textFaint}
+                            secureTextEntry
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                          />
+                          <PrimaryButton
+                            label="저장"
+                            small
+                            onPress={() => void saveKey()}
+                            disabled={!keyDraft.trim()}
+                          />
+                        </View>
+                        <Text style={styles.hint}>
+                          {Platform.OS === 'web'
+                            ? '웹 미리보기에서는 브라우저 저장소(localStorage)에만 저장됩니다. Android 앱에서는 Keystore에 저장됩니다.'
+                            : '키는 Android Keystore(expo-secure-store)에만 저장되고, 앱 화면·로그·SQLite에는 남지 않습니다.'}
+                        </Text>
+
+                        {brain.provider === 'gemini' ? (
+                          <View style={styles.switchRow}>
+                            <View style={styles.switchText}>
+                              <Text style={styles.switchTitle}>Google Search Grounding</Text>
+                              <Text style={styles.hint}>Gemini가 실제 구글 검색 결과를 인용하게 합니다.</Text>
+                            </View>
+                            <MiniSwitch
+                              value={brain.searchGrounding}
+                              onValueChange={(value) => void toggleGrounding(value)}
+                              accessibilityLabel="Google Search Grounding"
+                            />
+                          </View>
+                        ) : null}
+                      </>
+                    ) : null}
+                  </>
+                ) : null}
+              </View>
+            ) : null}
+          </Card>
+
+          {/* 맨 아래 작은 글씨 — 백업·지우기·앱 정보 */}
+          <View style={styles.bottomSmall}>
+            {smallAction('자료 복사해 두기', () => void backup())}
+            {smallAction('대화만 지우기', clearConversations)}
+            {smallAction('전부 지우고 처음부터', resetAll, true)}
+            {smallAction('전부 지우고 첫 화면부터 다시', resetToWelcome, true)}
+            <Text style={styles.bottomNote}>
+              전부 지우면 가게 정보와 만든 자료가 사라집니다. 첫 화면부터 다시는 본부장 이름까지
+              지워집니다.
             </Text>
-            <PrimaryButton
-              label="초기 화면(신규 회원)으로 리셋"
-              variant="secondary"
-              small
-              onPress={resetToWelcome}
-              style={styles.resetButton}
-            />
-          </Card>
+          </View>
 
           <View style={styles.appInfo}>
             <Text style={styles.appName}>{brandTitle}</Text>
@@ -672,35 +726,46 @@ const styles = StyleSheet.create({
   notice: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: spacing.sm,
     padding: spacing.md,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceMuted,
     marginBottom: spacing.md,
   },
-  noticeText: { flex: 1, fontSize: 14, lineHeight: 17, color: colors.text, letterSpacing: 0.1 },
+  noticeText: { flex: 1, fontSize: 15, lineHeight: 21, color: colors.text },
   formCard: { gap: spacing.xs },
   label: {
-    fontSize: 14,
-    fontWeight: '600',
-    letterSpacing: 0.6,
-    color: colors.textMuted,
+    fontSize: 17,
+    fontWeight: '700',
+    color: colors.text,
     marginTop: spacing.md,
   },
   input: {
-    height: 46,
+    height: 54,
     ...noFocusRing,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceMuted,
     paddingHorizontal: spacing.md,
-    fontSize: 15,
+    fontSize: 17,
     color: colors.text,
   },
-  multiline: { height: 88, paddingTop: spacing.md, textAlignVertical: 'top' },
+  multiline: { height: 96, paddingTop: spacing.md, textAlignVertical: 'top' },
   inlineRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   inlineInput: { flex: 1 },
-  hint: { fontSize: 14, lineHeight: 16, letterSpacing: 0.1, color: colors.textFaint, marginTop: 4 },
+  hint: { fontSize: 15, lineHeight: 21, color: colors.textFaint, marginTop: 4 },
   saveButton: { marginTop: spacing.lg },
+  foldCard: { marginTop: spacing.xl },
+  foldHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    minHeight: 52,
+  },
+  foldText: { flex: 1, gap: 2 },
+  foldTitle: { fontSize: 17, fontWeight: '700', color: colors.text },
+  foldCaption: { fontSize: 15, lineHeight: 21, color: colors.textMuted },
+  foldBody: { gap: spacing.sm, marginTop: spacing.md },
   brainStatus: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -714,23 +779,25 @@ const styles = StyleSheet.create({
     backgroundColor: colors.textFaint,
   },
   statusDotOn: { backgroundColor: colors.success },
-  brainStatusText: { fontSize: 15.5, fontWeight: '700', letterSpacing: -0.2, color: colors.text },
+  brainStatusText: { fontSize: 17, fontWeight: '700', color: colors.text },
   pingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: spacing.sm },
   pingMessage: { flex: 1, marginTop: 0 },
   advancedToggle: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: spacing.lg,
+    minHeight: 48,
+    marginTop: spacing.md,
     paddingTop: spacing.md,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.divider,
   },
-  advancedLabel: { fontSize: 14, fontWeight: '600', letterSpacing: 0.4, color: colors.textMuted },
+  advancedLabel: { fontSize: 15, fontWeight: '600', color: colors.textMuted },
   providerRow: { flexDirection: 'row', gap: 6, marginTop: spacing.xs },
   providerButton: {
     flex: 1,
-    paddingVertical: spacing.sm + 1,
+    minHeight: 48,
+    justifyContent: 'center',
     borderRadius: radius.sm,
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
@@ -738,7 +805,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   providerButtonActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  providerLabel: { fontSize: 14, fontWeight: '600', letterSpacing: 0.2, color: colors.textMuted },
+  providerLabel: { fontSize: 15, fontWeight: '600', color: colors.textMuted },
   providerLabelActive: { color: colors.onAccent },
   keyStatusRow: {
     flexDirection: 'row',
@@ -746,8 +813,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: spacing.sm,
   },
-  keyStatus: { fontSize: 14, fontWeight: '700', color: colors.textMuted },
-  keyDelete: { fontSize: 14, fontWeight: '800', color: colors.danger },
+  keyStatus: { fontSize: 15, fontWeight: '700', color: colors.textMuted },
+  keyDelete: { fontSize: 15, fontWeight: '800', color: colors.danger },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -758,8 +825,7 @@ const styles = StyleSheet.create({
     borderTopColor: colors.border,
   },
   switchText: { flex: 1, gap: 2 },
-  switchTitle: { fontSize: 14.5, fontWeight: '700', color: colors.text },
-  policyCard: { gap: spacing.sm },
+  switchTitle: { fontSize: 17, fontWeight: '700', color: colors.text },
   policyHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   lockBadge: {
     flexDirection: 'row',
@@ -771,24 +837,28 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   lockText: { fontSize: 14, fontWeight: '800', color: colors.warning },
-  policySummary: { fontSize: 14.5, lineHeight: 18, fontWeight: '700', color: colors.text },
+  policySummary: { fontSize: 17, lineHeight: 24, fontWeight: '700', color: colors.text },
   ruleRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
   ruleText: { flex: 1, gap: 1 },
-  ruleTitle: { fontSize: 14.5, fontWeight: '700', color: colors.text },
-  ruleDetail: { fontSize: 14, lineHeight: 16, color: colors.textMuted },
-  dataRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 3 },
-  dataLabel: { fontSize: 14.5, color: colors.textMuted, fontWeight: '600' },
-  dataValue: { fontSize: 14.5, color: colors.text, fontWeight: '700' },
-  buttonRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
-  halfButton: { flex: 1 },
-  resetButton: { marginTop: spacing.md },
-  resetNote: {
-    fontSize: 14,
-    lineHeight: 18,
-    letterSpacing: 0.1,
-    color: colors.textMuted,
+  ruleTitle: { fontSize: 17, fontWeight: '700', color: colors.text },
+  ruleDetail: { fontSize: 15, lineHeight: 21, color: colors.textMuted },
+  dataRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.xs,
   },
+  dataLabel: { fontSize: 17, color: colors.textMuted, fontWeight: '600' },
+  dataValue: { fontSize: 17, color: colors.text, fontWeight: '700', textAlign: 'right' },
+  dataValueSmall: { flex: 1, fontSize: 15, lineHeight: 21, fontWeight: '600' },
+  bottomSmall: { marginTop: spacing.xxl, gap: spacing.xs },
+  smallAction: { minHeight: 44, justifyContent: 'center' },
+  smallActionLabel: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
+  smallActionDanger: { color: colors.danger },
+  bottomNote: { fontSize: 14, lineHeight: 20, color: colors.textFaint, marginTop: spacing.sm },
   appInfo: { alignItems: 'center', gap: 3, marginTop: spacing.xxl, marginBottom: spacing.lg },
-  appName: { fontSize: 14.5, fontWeight: '600', letterSpacing: 0.2, color: colors.text },
-  appMeta: { fontSize: 14, letterSpacing: 0.2, color: colors.textFaint },
+  appName: { fontSize: 15, fontWeight: '600', color: colors.text },
+  appMeta: { fontSize: 14, color: colors.textFaint, textAlign: 'center' },
+  pressed: { opacity: 0.65 },
 });

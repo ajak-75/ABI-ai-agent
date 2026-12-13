@@ -60,5 +60,11 @@ npx tsc src/account/model.ts src/store/types.ts \
   --skipLibCheck --moduleResolution node --ignoreDeprecations 6.0
 node scripts/v54_test.js
 
+echo "== 11/11 v5.5 홈페이지 디자인·쉬운 말 =="
+npx tsc src/homepage/hero.ts src/homepage/model.ts src/docs/salesTemplate.ts src/store/types.ts src/docs/templates.ts \
+  --ignoreConfig --outDir "$SCRATCH" --module commonjs --target es2020 \
+  --skipLibCheck --moduleResolution node --ignoreDeprecations 6.0
+node scripts/v55_test.js
+
 echo
 echo "ALL TESTS PASSED"

@@ -21,6 +21,31 @@ interface HomepagePayload {
   heroAccent: string;
   heroAccentInk: string;
   heroSoft: string;
+  /** 디자인 토큰 (v5.5). 앱이 실어 보내고, 없으면 업종 낱말로 유도한다. */
+  design: DesignTokens;
+}
+
+interface DesignTokens {
+  theme: string;
+  kicker: string;
+  paper: string;
+  outer: string;
+  ink: string;
+  muted: string;
+  line: string;
+  accent: string;
+  accentInk: string;
+  onAccent: string;
+  heroBg: string;
+  heroInk: string;
+  heroMuted: string;
+  heroMark: string;
+  display: string;
+  align: string;
+  layout: string;
+  radius: number;
+  buttonRadius: number;
+  nameWeight: number;
 }
 
 interface SiteRow {
@@ -102,6 +127,347 @@ function heroColor(value: unknown, fallback: string): string {
   return typeof value === 'string' && /^#[0-9A-Fa-f]{6}$/.test(value) ? value : fallback;
 }
 
+
+/**
+ * 업종 테마 표 (v5.5). 앱 src/homepage/hero.ts와 같은 값이다 — 고치면 양쪽 다 고친다.
+ * payload.design이 있으면 그 토큰으로, 없으면(옛 게시물) 가게 이름·소개·자랑할 점의
+ * 업종 낱말로 테마를 유도해 앱 미리보기·로컬 HTML과 같은 페이지를 그린다.
+ */
+const THEMES: Record<string, DesignTokens> = {
+  "oven": {
+    "theme": "oven",
+    "kicker": "빵 · 커피",
+    "paper": "#FBF7EF",
+    "outer": "#EFE5D5",
+    "ink": "#2E2118",
+    "muted": "#6F5D4E",
+    "line": "#E4D6C1",
+    "accent": "#8C4A2F",
+    "accentInk": "#8C4A2F",
+    "onAccent": "#FFF8F0",
+    "heroBg": "#F3E7D3",
+    "heroInk": "#2E2118",
+    "heroMuted": "#6F5D4E",
+    "heroMark": "#E7D3B4",
+    "display": "serif",
+    "align": "left",
+    "layout": "editorial",
+    "radius": 4,
+    "buttonRadius": 4,
+    "nameWeight": 700
+  },
+  "table": {
+    "theme": "table",
+    "kicker": "음식점",
+    "paper": "#FFFCF6",
+    "outer": "#F0E7DA",
+    "ink": "#26221E",
+    "muted": "#6E6257",
+    "line": "#E7DAC8",
+    "accent": "#9E3B26",
+    "accentInk": "#9E3B26",
+    "onAccent": "#FFF7F0",
+    "heroBg": "#F8EEE1",
+    "heroInk": "#26221E",
+    "heroMuted": "#6E6257",
+    "heroMark": "#ECDCC4",
+    "display": "serif",
+    "align": "center",
+    "layout": "signboard",
+    "radius": 2,
+    "buttonRadius": 2,
+    "nameWeight": 700
+  },
+  "auto": {
+    "theme": "auto",
+    "kicker": "세차 · 자동차",
+    "paper": "#F7F8F6",
+    "outer": "#E3E8E4",
+    "ink": "#16211F",
+    "muted": "#5A6B66",
+    "line": "#D9E1DC",
+    "accent": "#0E6B5C",
+    "accentInk": "#0E6B5C",
+    "onAccent": "#F2FAF7",
+    "heroBg": "#14201E",
+    "heroInk": "#F2F5F3",
+    "heroMuted": "#B9C8C2",
+    "heroMark": "#22332F",
+    "display": "sans",
+    "align": "left",
+    "layout": "poster",
+    "radius": 6,
+    "buttonRadius": 6,
+    "nameWeight": 800
+  },
+  "salon": {
+    "theme": "salon",
+    "kicker": "미용 · 뷰티",
+    "paper": "#FDF9F6",
+    "outer": "#F1E6DF",
+    "ink": "#33272A",
+    "muted": "#7A666B",
+    "line": "#EBDCD4",
+    "accent": "#8A5A5E",
+    "accentInk": "#8A5A5E",
+    "onAccent": "#FFF7F4",
+    "heroBg": "#F6E9E2",
+    "heroInk": "#33272A",
+    "heroMuted": "#7A666B",
+    "heroMark": "#ECD8CC",
+    "display": "serif",
+    "align": "center",
+    "layout": "editorial",
+    "radius": 18,
+    "buttonRadius": 999,
+    "nameWeight": 700
+  },
+  "study": {
+    "theme": "study",
+    "kicker": "학원 · 수업",
+    "paper": "#FCFBF7",
+    "outer": "#E8EAF0",
+    "ink": "#1D2A44",
+    "muted": "#5D6B84",
+    "line": "#DCE1EC",
+    "accent": "#27437A",
+    "accentInk": "#27437A",
+    "onAccent": "#F4F7FF",
+    "heroBg": "#EEF1F7",
+    "heroInk": "#1D2A44",
+    "heroMuted": "#5D6B84",
+    "heroMark": "#D8E0EE",
+    "display": "sans",
+    "align": "left",
+    "layout": "index",
+    "radius": 8,
+    "buttonRadius": 8,
+    "nameWeight": 800
+  },
+  "boutique": {
+    "theme": "boutique",
+    "kicker": "의류 · 패션",
+    "paper": "#FFFFFF",
+    "outer": "#E9E9E7",
+    "ink": "#111111",
+    "muted": "#5F5F5F",
+    "line": "#E2E2E0",
+    "accent": "#111111",
+    "accentInk": "#111111",
+    "onAccent": "#FFFFFF",
+    "heroBg": "#111111",
+    "heroInk": "#FFFFFF",
+    "heroMuted": "#C9C9C9",
+    "heroMark": "#2A2A2A",
+    "display": "sans",
+    "align": "left",
+    "layout": "poster",
+    "radius": 0,
+    "buttonRadius": 0,
+    "nameWeight": 800
+  },
+  "garden": {
+    "theme": "garden",
+    "kicker": "꽃 · 건강",
+    "paper": "#F9FAF3",
+    "outer": "#E6EBD8",
+    "ink": "#22301F",
+    "muted": "#5F7057",
+    "line": "#DDE5CC",
+    "accent": "#49663C",
+    "accentInk": "#49663C",
+    "onAccent": "#F6FAEF",
+    "heroBg": "#EAF0DC",
+    "heroInk": "#22301F",
+    "heroMuted": "#5F7057",
+    "heroMark": "#D5E0BE",
+    "display": "serif",
+    "align": "left",
+    "layout": "editorial",
+    "radius": 18,
+    "buttonRadius": 999,
+    "nameWeight": 700
+  },
+  "kids": {
+    "theme": "kids",
+    "kicker": "아이 · 가족",
+    "paper": "#FFF9EC",
+    "outer": "#F3E7CB",
+    "ink": "#33302A",
+    "muted": "#756A55",
+    "line": "#EDDFBC",
+    "accent": "#C75B26",
+    "accentInk": "#C75B26",
+    "onAccent": "#FFF6EA",
+    "heroBg": "#FDEBC6",
+    "heroInk": "#33302A",
+    "heroMuted": "#756A55",
+    "heroMark": "#F6D99B",
+    "display": "sans",
+    "align": "left",
+    "layout": "editorial",
+    "radius": 20,
+    "buttonRadius": 999,
+    "nameWeight": 800
+  },
+  "clinic": {
+    "theme": "clinic",
+    "kicker": "병원 · 약국",
+    "paper": "#FFFFFF",
+    "outer": "#E4EBEC",
+    "ink": "#1B2B30",
+    "muted": "#5B6F74",
+    "line": "#D8E3E5",
+    "accent": "#2E6B73",
+    "accentInk": "#2E6B73",
+    "onAccent": "#F2FAFA",
+    "heroBg": "#EAF2F2",
+    "heroInk": "#1B2B30",
+    "heroMuted": "#5B6F74",
+    "heroMark": "#CFE0E1",
+    "display": "sans",
+    "align": "left",
+    "layout": "index",
+    "radius": 12,
+    "buttonRadius": 12,
+    "nameWeight": 800
+  },
+  "office": {
+    "theme": "office",
+    "kicker": "전문직 · 상담",
+    "paper": "#FFFFFF",
+    "outer": "#E7EAEE",
+    "ink": "#1C2530",
+    "muted": "#5C6875",
+    "line": "#DDE3EA",
+    "accent": "#31556E",
+    "accentInk": "#31556E",
+    "onAccent": "#F3F8FB",
+    "heroBg": "#EDF2F5",
+    "heroInk": "#1C2530",
+    "heroMuted": "#5C6875",
+    "heroMark": "#D3DFE7",
+    "display": "sans",
+    "align": "left",
+    "layout": "index",
+    "radius": 4,
+    "buttonRadius": 4,
+    "nameWeight": 800
+  },
+  "clean": {
+    "theme": "clean",
+    "kicker": "청소 · 생활 서비스",
+    "paper": "#FBFCFB",
+    "outer": "#E2ECEA",
+    "ink": "#1D2E2B",
+    "muted": "#5A706B",
+    "line": "#D9E6E2",
+    "accent": "#177E70",
+    "accentInk": "#177E70",
+    "onAccent": "#F0FAF7",
+    "heroBg": "#E7F2EF",
+    "heroInk": "#1D2E2B",
+    "heroMuted": "#5A706B",
+    "heroMark": "#CBE3DC",
+    "display": "sans",
+    "align": "left",
+    "layout": "editorial",
+    "radius": 12,
+    "buttonRadius": 999,
+    "nameWeight": 800
+  },
+  "neighborhood": {
+    "theme": "neighborhood",
+    "kicker": "동네 가게",
+    "paper": "#FBF9F3",
+    "outer": "#ECE5D6",
+    "ink": "#25221C",
+    "muted": "#6B6455",
+    "line": "#E3DAC7",
+    "accent": "#3F5D4C",
+    "accentInk": "#3F5D4C",
+    "onAccent": "#F5FAF3",
+    "heroBg": "#EFE9DA",
+    "heroInk": "#25221C",
+    "heroMuted": "#6B6455",
+    "heroMark": "#DFD2B6",
+    "display": "serif",
+    "align": "left",
+    "layout": "editorial",
+    "radius": 10,
+    "buttonRadius": 10,
+    "nameWeight": 700
+  }
+};
+
+const KEYWORD_RULES: Array<{ words: string[]; theme: string }> = [
+  { words: ['병원', '치과', '의원', '약국', '안경', '한의원', '동물병원'], theme: 'clinic' },
+  { words: ['옷', '의류', '패션', '신발', '가방', '주얼리', '향수', '드레스', '부티크', '편집샵', '사진관', '스튜디오'], theme: 'boutique' },
+  { words: ['학원', '교육', '수업', '강의', '과외', '영어', '수학', '피아노', '독서실', '공부방', '미술교습', '태권도', '검도'], theme: 'study' },
+  { words: ['세차', '자동차', '정비', '타이어', '카센터', '오토바이', '자전거'], theme: 'auto' },
+  { words: ['미용', '헤어', '네일', '피부', '뷰티', '화장품', '메이크업', '속눈썹', '웨딩', '바버', '이발'], theme: 'salon' },
+  { words: ['빵', '베이커리', '카페', '커피', '브런치', '디저트', '케이크', '떡집', '떡방', '도넛', '베이글'], theme: 'oven' },
+  { words: ['음식', '식당', '국밥', '고기', '치킨', '피자', '분식', '반찬', '맛집', '요리', '한식', '양식', '중식', '일식', '초밥', '횟집', '포차', '술집', '김밥', '냉면', '삼겹살', '족발', '보쌈', '찌개', '면옥'], theme: 'table' },
+  { words: ['꽃', '플라워', '채소', '과일', '건강', '요가', '필라테스', '헬스', '운동', '농장', '텃밭', '한약', '마사지', '펜션', '숙소', '반려', '펫'], theme: 'garden' },
+  { words: ['아이', '키즈', '장난감', '문구', '어린이', '유치원', '놀이'], theme: 'kids' },
+  { words: ['청소', '세탁', '이사', '수리', '설비', '인테리어', '가구', '목공', '전기공사', '배관'], theme: 'clean' },
+  { words: ['상담', '법무', '세무', '회계', '부동산', '공인중개', '변호사', '노무'], theme: 'office' },
+];
+
+const TONE_FALLBACK: Record<string, string> = {
+  store: 'neighborhood',
+  teacher: 'study',
+  b2b: 'office',
+  pro: 'office',
+};
+
+function deriveTheme(haystack: string, tone: string): DesignTokens {
+  const text = haystack.toLowerCase();
+  for (const rule of KEYWORD_RULES) {
+    if (rule.words.some((word) => text.includes(word))) return THEMES[rule.theme];
+  }
+  return THEMES[TONE_FALLBACK[tone] ?? 'neighborhood'];
+}
+
+function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(max, Math.max(min, Math.round(value)))
+    : fallback;
+}
+
+/** 앱이 보낸 디자인 토큰을 검증한다. 색은 hex, 나머지는 허용 목록만 통과한다. */
+function sanitizeDesign(raw: unknown, fallback: DesignTokens): DesignTokens {
+  if (!raw || typeof raw !== 'object') return fallback;
+  const data = raw as JsonRecord;
+  const base = typeof data.theme === 'string' && THEMES[data.theme] ? THEMES[data.theme] : fallback;
+  const pick = (key: string, allowed: string[], fallbackValue: string): string =>
+    typeof data[key] === 'string' && allowed.includes(data[key] as string)
+      ? (data[key] as string)
+      : fallbackValue;
+  return {
+    theme: base.theme,
+    kicker: clean(data.kicker, 30) || base.kicker,
+    paper: heroColor(data.paper, base.paper),
+    outer: heroColor(data.outer, base.outer),
+    ink: heroColor(data.ink, base.ink),
+    muted: heroColor(data.muted, base.muted),
+    line: heroColor(data.line, base.line),
+    accent: heroColor(data.accent, base.accent),
+    accentInk: heroColor(data.accentInk, base.accentInk),
+    onAccent: heroColor(data.onAccent, base.onAccent),
+    heroBg: heroColor(data.heroBg, base.heroBg),
+    heroInk: heroColor(data.heroInk, base.heroInk),
+    heroMuted: heroColor(data.heroMuted, base.heroMuted),
+    heroMark: heroColor(data.heroMark, base.heroMark),
+    display: pick('display', ['serif', 'sans'], base.display),
+    align: pick('align', ['left', 'center'], base.align),
+    layout: pick('layout', ['editorial', 'signboard', 'poster', 'index'], base.layout),
+    radius: clampNumber(data.radius, 0, 24, base.radius),
+    buttonRadius: clampNumber(data.buttonRadius, 0, 999, base.buttonRadius),
+    nameWeight: clampNumber(data.nameWeight, 400, 900, base.nameWeight),
+  };
+}
+
 function sanitizePayload(raw: unknown): HomepagePayload | null {
   if (!raw || typeof raw !== 'object') return null;
   const data = raw as JsonRecord;
@@ -116,22 +482,29 @@ function sanitizePayload(raw: unknown): HomepagePayload | null {
     })
     .filter((item) => item.title)
     .slice(0, 3);
-  const tone = clean(data.tone, 20);
+  const tone = TONES.has(clean(data.tone, 20)) ? clean(data.tone, 20) : 'store';
+  const tagline = clean(data.tagline, 100);
+  const fallbackTheme = deriveTheme(
+    [businessName, tagline, ...strengths.map((item) => item.title)].join(' '),
+    tone
+  );
+  const design = sanitizeDesign(data.design, fallbackTheme);
   return {
     businessName,
     headline: clean(data.headline, 60) || businessName,
-    tagline: clean(data.tagline, 100),
+    tagline,
     intro: clean(data.intro, 240),
     strengths,
     closing: clean(data.closing, 120),
     phone: clean(data.phone, 30),
     kakao: clean(data.kakao, 160),
     naver: clean(data.naver, 200),
-    tone: TONES.has(tone) ? tone : 'store',
+    tone,
     directorName: clean(data.directorName, 20),
-    heroAccent: heroColor(data.heroAccent, '#F0C4B8'),
-    heroAccentInk: heroColor(data.heroAccentInk, '#7A3B2E'),
-    heroSoft: heroColor(data.heroSoft, '#FDF1EC'),
+    heroAccent: design.accent,
+    heroAccentInk: design.accentInk,
+    heroSoft: design.heroBg,
+    design,
   };
 }
 
@@ -196,6 +569,212 @@ async function ownerSite(req: Request, admin: any, slug: string): Promise<SiteRo
   return (await sha256Hex(token)) === site.owner_token_hash ? site : null;
 }
 
+const SERIF_FONT =
+  "'Noto Serif KR', 'Nanum Myeongjo', 'AppleMyungjo', Batang, Georgia, serif";
+const SANS_FONT =
+  "'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif";
+
+/** 테마 토큰을 CSS 변수로. 앱 로컬 템플릿(salesTemplate)도 같은 변수 이름을 쓴다. */
+function themeCssVars(theme: DesignTokens): string {
+  const vars: Array<[string, string]> = [
+    ['--paper', theme.paper],
+    ['--outer', theme.outer],
+    ['--ink', theme.ink],
+    ['--muted', theme.muted],
+    ['--line', theme.line],
+    ['--accent', theme.accent],
+    ['--accent-ink', theme.accentInk],
+    ['--on-accent', theme.onAccent],
+    ['--hero-bg', theme.heroBg],
+    ['--hero-ink', theme.heroInk],
+    ['--hero-muted', theme.heroMuted],
+    ['--hero-mark', theme.heroMark],
+    ['--radius', `${theme.radius}px`],
+    ['--btn-radius', `${theme.buttonRadius}px`],
+    ['--input-radius', `${Math.min(theme.radius, 12)}px`],
+    ['--name-weight', String(theme.nameWeight)],
+    ['--display-font', theme.display === 'serif' ? SERIF_FONT : SANS_FONT],
+  ];
+  return vars.map(([key, value]) => `${key}:${value}`).join(';');
+}
+
+/**
+ * 페이지 CSS. 앱 로컬 템플릿의 SALES_PAGE_CSS와 같은 내용이다 — 고치면 양쪽 다 고친다.
+ * 글씨는 본문 17px 이상, 가장 작은 표시도 14px 아래로 내려가지 않는다.
+ */
+const PAGE_CSS = `
+  * { box-sizing: border-box; -webkit-text-size-adjust: 100%; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
+    background: var(--outer, #ECE5D6);
+    color: var(--ink, #25221C);
+    font-size: 17px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { background: var(--paper); max-width: 720px; margin: 0 auto; min-height: 100vh; }
+  @media (min-width: 761px) {
+    .page { margin: 36px auto; min-height: calc(100vh - 72px); box-shadow: 0 24px 60px rgba(30, 25, 18, 0.16); }
+  }
+  .photo { margin: 0; overflow: hidden; background: var(--hero-bg); }
+  .photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .photo-full { aspect-ratio: 4 / 3; }
+  .photo-frame { aspect-ratio: 4 / 3; margin: 0 28px; border-radius: var(--radius); }
+  @media (min-width: 641px) { .photo-full { aspect-ratio: 16 / 9; } }
+  .hero { position: relative; overflow: hidden; padding: 56px 28px 48px; color: var(--ink); }
+  .hero-auto, .hero-poster { background: var(--hero-bg); color: var(--hero-ink); }
+  .hero-auto { padding: 68px 28px 60px; }
+  .hero-poster { padding: 64px 28px 56px; }
+  .hero-sign { margin: 22px 22px 0; border: 1px solid var(--line); padding: 52px 30px 46px; }
+  .hero-sign:before { content: ''; position: absolute; inset: 7px; border: 1px solid var(--line); pointer-events: none; }
+  .hero-sign.hero-auto { margin: 0; border: 0; padding: 72px 30px 64px; }
+  .mark {
+    position: absolute; right: -14px; top: 50%; transform: translateY(-54%);
+    font-family: var(--display-font); font-size: 210px; line-height: 1; font-weight: 700;
+    color: var(--hero-mark); pointer-events: none; user-select: none;
+  }
+  .hero-inner { position: relative; z-index: 1; }
+  .align-center .hero, .align-center section, .align-center .closing-block { text-align: center; }
+  .kicker {
+    display: flex; align-items: center; gap: 12px; margin: 0;
+    font-size: 14px; letter-spacing: 2.6px; font-weight: 700; color: var(--accent-ink);
+  }
+  .kicker-rule { flex: none; width: 34px; height: 2px; background: var(--accent); }
+  .align-center .kicker { justify-content: center; }
+  .align-center .kicker:after { content: ''; flex: none; width: 34px; height: 2px; background: var(--accent); }
+  .hero-poster .kicker { color: var(--hero-muted); }
+  .hero-poster .kicker-rule, .align-center .hero-poster .kicker:after { background: var(--hero-ink); opacity: 0.55; }
+  h1 {
+    font-family: var(--display-font);
+    font-size: clamp(37px, 9vw, 58px); line-height: 1.16;
+    letter-spacing: -1px; font-weight: var(--name-weight);
+    margin: 24px 0 18px; word-break: keep-all;
+  }
+  .display-serif h1 { letter-spacing: -0.5px; }
+  [data-theme="boutique"] h1 { font-size: clamp(42px, 11vw, 68px); letter-spacing: -2.5px; }
+  .tagline { font-size: 18px; line-height: 1.72; color: var(--muted); margin: 0; max-width: 26em; word-break: keep-all; }
+  .hero-auto .tagline, .hero-poster .tagline { color: var(--hero-muted); }
+  .align-center .tagline { margin-left: auto; margin-right: auto; }
+  .director { margin: 22px 0 0; font-size: 14px; letter-spacing: 1.4px; font-weight: 700; color: var(--muted); }
+  .hero-auto .director, .hero-poster .director { color: var(--hero-muted); }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 34px; }
+  .align-center .actions { justify-content: center; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 56px; padding: 0 28px; border-radius: var(--btn-radius);
+    background: var(--accent); color: var(--on-accent);
+    font-size: 17px; font-weight: 700; text-decoration: none;
+  }
+  .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .hero-auto .btn.ghost { color: var(--hero-ink); border-color: var(--hero-mark); }
+  .hero-poster .btn { background: var(--hero-ink); color: var(--hero-bg); }
+  .hero-poster .btn.ghost { background: transparent; color: var(--hero-ink); border-color: var(--hero-muted); }
+  section { padding: 48px 28px; border-top: 1px solid var(--line); }
+  .photo-frame + section, .hero-sign + .photo-frame { margin-top: 40px; }
+  .label {
+    display: flex; align-items: center; gap: 12px;
+    font-size: 14px; letter-spacing: 2.6px; font-weight: 700;
+    color: var(--accent-ink); margin-bottom: 26px;
+  }
+  .label:before { content: ''; flex: none; width: 24px; height: 2px; background: var(--accent); }
+  .align-center .label { justify-content: center; }
+  .align-center .label:after { content: ''; flex: none; width: 24px; height: 2px; background: var(--accent); }
+  .intro { font-size: 18px; line-height: 1.85; color: var(--ink); margin: 0; max-width: 30em; word-break: keep-all; }
+  .display-serif .intro { font-family: var(--display-font); font-size: 20px; }
+  .align-center .intro { margin-left: auto; margin-right: auto; }
+  .item { display: grid; grid-template-columns: 46px 1fr; gap: 14px; padding: 24px 0; border-top: 1px solid var(--line); text-align: left; }
+  .item:first-child { border-top: 0; padding-top: 0; }
+  .item:last-child { padding-bottom: 0; }
+  .item .n { font-family: var(--display-font); font-size: 20px; font-weight: 700; color: var(--accent-ink); padding-top: 3px; }
+  .layout-index .item { grid-template-columns: 58px 1fr; }
+  .layout-index .item .n { font-size: 30px; line-height: 1.2; padding-top: 0; }
+  .layout-signboard .item { display: block; text-align: center; }
+  .layout-signboard .item .n { font-size: 14px; letter-spacing: 2px; padding: 0 0 8px; }
+  .item h3 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.3px; line-height: 1.5; word-break: keep-all; }
+  .item p { margin: 7px 0 0; font-size: 17px; line-height: 1.75; color: var(--muted); word-break: keep-all; }
+  .reserve-wrap { border-top: 0; padding: 8px 28px 52px; }
+  .reserve-panel { background: var(--hero-bg); color: var(--hero-ink); border-radius: var(--radius); padding: 36px 28px 32px; }
+  .reserve-panel .label { color: var(--accent-ink); }
+  .layout-poster .reserve-panel .label { color: var(--hero-muted); }
+  .layout-poster .reserve-panel .label:before, .layout-poster .reserve-panel .label:after { background: var(--hero-ink); opacity: 0.55; }
+  .reserve-lede { font-size: 17px; line-height: 1.72; color: var(--hero-muted); margin: 0 0 26px; word-break: keep-all; }
+  #reserve-form { display: grid; gap: 18px; text-align: left; }
+  #reserve-form label { display: grid; gap: 8px; font-size: 17px; font-weight: 700; color: var(--hero-ink); }
+  #reserve-form input, #reserve-form textarea {
+    width: 100%; min-height: 56px; border: 1px solid var(--line); border-radius: var(--input-radius);
+    background: #FFFFFF; padding: 14px 16px; font: inherit; font-size: 17px; color: #1C1C1E;
+  }
+  #reserve-form input:focus, #reserve-form textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+  #reserve-form textarea { min-height: 96px; resize: vertical; }
+  .reserve-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .reserve-button {
+    min-height: 60px; border: 0; border-radius: var(--btn-radius);
+    background: var(--accent); color: var(--on-accent);
+    font: inherit; font-size: 18px; font-weight: 700; cursor: pointer;
+  }
+  .layout-poster .reserve-button { background: var(--hero-ink); color: var(--hero-bg); }
+  .reserve-button:disabled { opacity: 0.45; }
+  .reserve-status { min-height: 28px; margin: 0; font-size: 17px; font-weight: 700; color: var(--accent-ink); }
+  .layout-poster .reserve-status { color: var(--hero-ink); }
+  .reserve-status.error { color: #9B2C1F; }
+  .layout-poster .reserve-status.error { color: #FFB4A2; }
+  .hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+  .crow { display: flex; align-items: center; gap: 14px; padding: 19px 0; border-top: 1px solid var(--line); text-decoration: none; color: inherit; text-align: left; }
+  .crow:first-child { border-top: 0; padding-top: 0; }
+  .crow:last-child { padding-bottom: 0; }
+  .crow .k { flex: none; width: 84px; font-size: 14px; letter-spacing: 1.4px; font-weight: 700; color: var(--muted); }
+  .crow .v { flex: 1; font-size: 17px; font-weight: 700; text-align: right; word-break: break-all; }
+  .crow .arrow { flex: none; color: var(--muted); font-size: 17px; }
+  .copy {
+    flex: none; min-height: 46px; padding: 0 18px; border: 1px solid var(--line);
+    background: transparent; color: var(--ink); font-family: inherit;
+    font-size: 15px; font-weight: 700; border-radius: var(--btn-radius); cursor: pointer;
+  }
+  .closing-block { padding: 58px 28px; }
+  .closing-rule { width: 38px; height: 2px; background: var(--accent); margin-bottom: 24px; }
+  .align-center .closing-rule { margin-left: auto; margin-right: auto; }
+  .closing { margin: 0; font-family: var(--display-font); font-size: 21px; line-height: 1.8; color: var(--ink); word-break: keep-all; }
+  .foot {
+    padding: 28px 28px 44px; border-top: 1px solid var(--line);
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px;
+    font-size: 14px; color: var(--muted);
+  }
+  .bar { display: none; }
+  @media (max-width: 640px) {
+    .hero { padding: 46px 24px 40px; }
+    .hero-auto { padding: 58px 24px 52px; }
+    .hero-poster { padding: 54px 24px 48px; }
+    .hero-sign { margin: 16px 16px 0; padding: 44px 24px 40px; }
+    .hero-sign.hero-auto { padding: 60px 24px 54px; }
+    .photo-frame { margin-left: 24px; margin-right: 24px; }
+    section { padding: 42px 24px; }
+    .reserve-wrap { padding: 4px 24px 46px; }
+    .reserve-panel { padding: 32px 22px 28px; }
+    .reserve-row { grid-template-columns: 1fr; }
+    .actions .btn { flex: 1 1 auto; }
+    .foot { padding-bottom: 104px; }
+    .bar {
+      display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+      align-items: center; justify-content: space-between; gap: 14px;
+      padding: 12px 18px calc(12px + env(safe-area-inset-bottom));
+      background: var(--paper); border-top: 1px solid var(--line);
+    }
+    .bar .who { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar .call {
+      flex: none; display: inline-flex; align-items: center; min-height: 50px; padding: 0 24px;
+      border-radius: var(--btn-radius); background: var(--accent); color: var(--on-accent);
+      font-size: 17px; font-weight: 700; text-decoration: none;
+    }
+  }
+  @media print {
+    body { background: #FFFFFF; }
+    .bar { display: none !important; }
+    .page { max-width: none; margin: 0; box-shadow: none; }
+    section { break-inside: avoid; }
+  }
+`;
+
 function renderHomepage(site: SiteRow, base: string): string {
   const payload = sanitizePayload(site.payload) ?? {
     businessName: '내 가게',
@@ -209,10 +788,12 @@ function renderHomepage(site: SiteRow, base: string): string {
     naver: '',
     tone: 'store',
     directorName: '',
-    heroAccent: '#F0C4B8',
-    heroAccentInk: '#7A3B2E',
-    heroSoft: '#FDF1EC',
+    heroAccent: THEMES.neighborhood.accent,
+    heroAccentInk: THEMES.neighborhood.accentInk,
+    heroSoft: THEMES.neighborhood.heroBg,
+    design: THEMES.neighborhood,
   };
+  const theme = payload.design;
   const title = payload.tagline
     ? `${payload.businessName} — ${payload.tagline}`
     : payload.businessName;
@@ -238,29 +819,61 @@ function renderHomepage(site: SiteRow, base: string): string {
   if (payload.phone) {
     contacts.push(
       phoneHref
-        ? `<a class="crow" href="${esc(phoneHref)}"><span class="k">전화</span><span class="v">${esc(payload.phone)}</span><span>↗</span></a>`
+        ? `<a class="crow" href="${esc(phoneHref)}"><span class="k">전화</span><span class="v">${esc(payload.phone)}</span><span class="arrow" aria-hidden="true">↗</span></a>`
         : `<div class="crow"><span class="k">전화</span><span class="v">${esc(payload.phone)}</span></div>`
     );
   }
   if (payload.kakao) {
     contacts.push(
       kakaoHref
-        ? `<a class="crow" href="${esc(kakaoHref)}" target="_blank" rel="noopener"><span class="k">카카오톡</span><span class="v">상담하기</span><span>↗</span></a>`
-        : `<div class="crow"><span class="k">카카오톡</span><span class="v">${esc(payload.kakao)}</span></div>`
+        ? `<a class="crow" href="${esc(kakaoHref)}" target="_blank" rel="noopener"><span class="k">카카오톡</span><span class="v">상담하기</span><span class="arrow" aria-hidden="true">↗</span></a>`
+        : `<div class="crow"><span class="k">카카오톡</span><span class="v">${esc(payload.kakao)}</span><button type="button" class="copy" data-copy="${esc(payload.kakao)}">복사</button></div>`
     );
   }
   if (payload.naver) {
     contacts.push(
       naverHref
-        ? `<a class="crow" href="${esc(naverHref)}" target="_blank" rel="noopener"><span class="k">네이버</span><span class="v">보기</span><span>↗</span></a>`
+        ? `<a class="crow" href="${esc(naverHref)}" target="_blank" rel="noopener"><span class="k">네이버</span><span class="v">보기</span><span class="arrow" aria-hidden="true">↗</span></a>`
         : `<div class="crow"><span class="k">네이버</span><span class="v">${esc(payload.naver)}</span></div>`
     );
+  }
+
+  const actions = `<div class="actions">
+        <a class="btn" href="#reserve">예약하기</a>
+        ${phoneHref ? `<a class="btn ghost" href="${esc(phoneHref)}">전화하기</a>` : ''}
+      </div>`;
+  const mark = Array.from(payload.headline || payload.businessName || '가')[0] ?? '가';
+  const heroInner = `<div class="hero-inner">
+      <p class="kicker"><span class="kicker-rule" aria-hidden="true"></span>${esc(theme.kicker)}</p>
+      <h1>${esc(payload.headline)}</h1>
+      ${payload.tagline ? `<p class="tagline">${esc(payload.tagline)}</p>` : ''}
+      ${payload.directorName ? `<p class="director">${esc(payload.directorName)} 본부장</p>` : ''}
+      ${actions}
+    </div>`;
+  const photoFigure = (framed: boolean) =>
+    site.photo_url
+      ? `<figure class="photo ${framed ? 'photo-frame' : 'photo-full'}"><img class="hero-photo" src="${esc(site.photo_url)}" alt="${esc(payload.businessName)} 대표 사진" /></figure>`
+      : '';
+
+  let heroBlock: string;
+  if (!site.photo_url) {
+    const sign = theme.layout === 'signboard' ? ' hero-sign' : '';
+    const poster = theme.layout === 'poster' ? ' hero-poster' : '';
+    heroBlock = `<header class="hero hero-auto${sign}${poster}"><span class="mark" aria-hidden="true">${esc(mark)}</span>${heroInner}</header>`;
+  } else if (theme.layout === 'editorial') {
+    heroBlock = `${photoFigure(false)}<header class="hero">${heroInner}</header>`;
+  } else if (theme.layout === 'signboard') {
+    heroBlock = `<header class="hero hero-sign">${heroInner}</header>${photoFigure(true)}`;
+  } else if (theme.layout === 'poster') {
+    heroBlock = `<header class="hero hero-poster">${heroInner}</header>${photoFigure(false)}`;
+  } else {
+    heroBlock = `<header class="hero">${heroInner}</header>${photoFigure(true)}`;
   }
 
   return `<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="theme-color" content="#FFFFFF" />
+<meta name="theme-color" content="${esc(theme.paper)}" />
 <meta name="description" content="${esc(description)}" />
 <meta property="og:type" content="website" />
 <meta property="og:title" content="${esc(title)}" />
@@ -268,93 +881,67 @@ function renderHomepage(site: SiteRow, base: string): string {
 <meta property="og:url" content="${esc(publicUrl)}" />
 ${ogImage ? `<meta property="og:image" content="${esc(ogImage)}" />\n<meta name="twitter:card" content="summary_large_image" />` : ''}
 <title>${esc(title)}</title>
-<style>
-  * { box-sizing: border-box; -webkit-text-size-adjust: 100%; }
-  html, body { margin: 0; padding: 0; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; background: #F4F3F0; color: #111111; font-size: 16px; line-height: 1.7; }
-  .page { background: #FFFFFF; max-width: 760px; margin: 0 auto; min-height: 100vh; }
-  .hero-photo { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #F4F3F0; }
-  .hero { padding: 54px 26px 42px; }
-  .hero-auto { background: ${payload.heroSoft}; border-top: 10px solid ${payload.heroAccent}; }
-  .hero-auto .kicker { color: ${payload.heroAccentInk}; }
-  .kicker { font-size: 14px; letter-spacing: 1.6px; font-weight: 700; color: #71717A; }
-  h1 { font-size: clamp(34px, 8vw, 54px); line-height: 1.14; letter-spacing: -1.4px; margin: 18px 0 14px; word-break: keep-all; }
-  .tagline { font-size: 18px; line-height: 1.65; color: #3A3A40; margin: 0; word-break: keep-all; }
-  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
-  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 0 26px; border-radius: 12px; background: #111111; color: #FFFFFF; font-size: 17px; font-weight: 700; text-decoration: none; }
-  .btn.ghost { background: #FFFFFF; color: #111111; border: 1px solid #DCDCD6; }
-  section { padding: 40px 26px; border-top: 1px solid #EFEFEB; }
-  .label { font-size: 14px; letter-spacing: 1.6px; font-weight: 700; color: #71717A; margin-bottom: 22px; }
-  .intro { font-size: 17px; line-height: 1.85; color: #2C2C32; margin: 0; word-break: keep-all; }
-  .item { display: grid; grid-template-columns: 38px 1fr; gap: 12px; padding: 20px 0; border-top: 1px solid #F2F1EE; }
-  .item:first-child { border-top: 0; padding-top: 0; }
-  .item .n { font-size: 14px; font-weight: 700; color: #A1A1AA; padding-top: 5px; }
-  .item h3 { margin: 0; font-size: 18px; line-height: 1.45; word-break: keep-all; }
-  .item p { margin: 6px 0 0; font-size: 15px; line-height: 1.75; color: #71717A; word-break: keep-all; }
-  .reserve-lede { font-size: 16px; line-height: 1.7; color: #3A3A40; margin: 0 0 22px; word-break: keep-all; }
-  #reserve-form { display: grid; gap: 16px; }
-  #reserve-form label { display: grid; gap: 7px; font-size: 15px; font-weight: 700; }
-  #reserve-form input, #reserve-form textarea { width: 100%; min-height: 54px; border: 1px solid #DCDCD6; border-radius: 12px; background: #F7F7F5; padding: 13px 15px; font: inherit; font-size: 17px; color: #111111; }
-  #reserve-form textarea { min-height: 92px; resize: vertical; }
-  .reserve-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .reserve-button { min-height: 58px; border: 0; border-radius: 12px; background: #111111; color: #FFFFFF; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; }
-  .reserve-button:disabled { opacity: 0.45; }
-  .reserve-status { min-height: 26px; margin: 0; font-size: 16px; font-weight: 700; color: #15803D; }
-  .reserve-status.error { color: #9B2C1F; }
-  .hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
-  .crow { display: flex; align-items: center; gap: 14px; padding: 16px 0; border-top: 1px solid #F2F1EE; text-decoration: none; color: inherit; }
-  .crow:first-child { border-top: 0; }
-  .crow .k { flex: none; width: 76px; font-size: 14px; color: #71717A; }
-  .crow .v { flex: 1; font-size: 16px; font-weight: 700; text-align: right; word-break: break-all; }
-  .closing { margin: 0; font-size: 16px; line-height: 1.8; color: #2C2C32; word-break: keep-all; }
-  .foot { padding: 26px 26px 96px; border-top: 1px solid #EFEFEB; display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: #A1A1AA; }
-  .bar { display: none; }
-  @media (max-width: 640px) {
-    .hero { padding: 42px 22px 34px; }
-    section { padding: 34px 22px; }
-    .actions .btn { flex: 1 1 auto; }
-    .reserve-row { grid-template-columns: 1fr; }
-    .bar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 18px calc(10px + env(safe-area-inset-bottom)); background: rgba(255,255,255,0.97); border-top: 1px solid #EFEFEB; }
-    .bar .who { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .bar .call { flex: none; display: inline-flex; align-items: center; min-height: 46px; padding: 0 22px; border-radius: 10px; background: #111111; color: #FFFFFF; font-size: 16px; font-weight: 700; text-decoration: none; }
-  }
-</style></head>
-<body><div class="page">
-  ${site.photo_url ? `<img class="hero-photo" src="${esc(site.photo_url)}" alt="${esc(payload.businessName)} 대표 사진" />` : ''}
-  <div class="hero${site.photo_url ? '' : ' hero-auto'}">
-    <div class="kicker">${payload.directorName ? `${esc(payload.directorName)} 본부장` : 'ABI 홈페이지'}</div>
-    <h1>${esc(payload.headline)}</h1>
-    ${payload.tagline ? `<p class="tagline">${esc(payload.tagline)}</p>` : ''}
-    <div class="actions">
-      <a class="btn" href="#reserve">예약하기</a>
-      ${phoneHref ? `<a class="btn ghost" href="${esc(phoneHref)}">전화하기</a>` : ''}
-    </div>
-  </div>
+<style>${PAGE_CSS}</style></head>
+<body style="${esc(themeCssVars(theme))}"><div class="page layout-${esc(theme.layout)} align-${esc(theme.align)} display-${esc(theme.display)}" data-theme="${esc(theme.theme)}">
+  ${heroBlock}
   ${payload.intro ? `<section><div class="label">소개</div><p class="intro">${esc(payload.intro)}</p></section>` : ''}
   ${strengths}
-  <section id="reserve">
-    <div class="label">예약하기</div>
-    <p class="reserve-lede">이름과 연락처, 오실 날짜와 시간만 적어주세요. 가게에서 확인 후 연락드리겠습니다.</p>
-    <form id="reserve-form" data-endpoint="${esc(reservationEndpoint)}">
-      <label>이름<input name="customerName" autocomplete="name" required maxlength="40" placeholder="이름을 적어주세요" /></label>
-      <label>연락처<input name="phone" autocomplete="tel" inputmode="tel" required maxlength="30" placeholder="010-0000-0000" /></label>
-      <div class="reserve-row">
-        <label>날짜<input name="date" type="date" required /></label>
-        <label>시간<input name="time" type="time" required /></label>
-      </div>
-      <label>요청사항 (선택)<textarea name="note" rows="3" maxlength="500" placeholder="미리 알려주실 내용이 있으면 적어주세요"></textarea></label>
-      <input class="hp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true" />
-      <button class="reserve-button" type="submit">예약 보내기</button>
-      <p class="reserve-status" role="status" aria-live="polite"></p>
-    </form>
+  <section id="reserve" class="reserve-wrap">
+    <div class="reserve-panel">
+      <div class="label">예약하기</div>
+      <p class="reserve-lede">이름과 연락처, 오실 날짜와 시간만 적어주세요. 가게에서 확인 후 연락드리겠습니다.</p>
+      <form id="reserve-form" data-endpoint="${esc(reservationEndpoint)}">
+        <label>이름<input name="customerName" autocomplete="name" required maxlength="40" placeholder="이름을 적어주세요" /></label>
+        <label>연락처<input name="phone" autocomplete="tel" inputmode="tel" required maxlength="30" placeholder="010-0000-0000" /></label>
+        <div class="reserve-row">
+          <label>날짜<input name="date" type="date" required /></label>
+          <label>시간<input name="time" type="time" required /></label>
+        </div>
+        <label>요청사항 (선택)<textarea name="note" rows="3" maxlength="500" placeholder="미리 알려주실 내용이 있으면 적어주세요"></textarea></label>
+        <input class="hp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true" />
+        <button class="reserve-button" type="submit">예약 보내기</button>
+        <p class="reserve-status" role="status" aria-live="polite"></p>
+      </form>
+    </div>
   </section>
-  ${contacts.length ? `<section><div class="label">연락처</div>${contacts.join('')}</section>` : ''}
-  ${payload.closing ? `<section><p class="closing">${esc(payload.closing)}</p></section>` : ''}
+  ${contacts.length ? `<section><div class="label">연락처</div><div class="contact">${contacts.join('')}</div></section>` : ''}
+  ${payload.closing ? `<section class="closing-block"><div class="closing-rule" aria-hidden="true"></div><p class="closing">${esc(payload.closing)}</p></section>` : ''}
   <div class="foot"><span>© ${new Date().getFullYear()} ${esc(payload.businessName)}</span><span>${payload.directorName ? `${esc(payload.directorName)} 본부장이 만들었습니다` : 'ABI 홈페이지'}</span></div>
   <div class="bar"><span class="who">${esc(payload.businessName)}</span><a class="call" href="#reserve">예약하기</a></div>
 </div>
 <script>
   (function () {
+    function copyText(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text);
+      }
+      return new Promise(function (resolve, reject) {
+        try {
+          var area = document.createElement('textarea');
+          area.value = text;
+          area.setAttribute('readonly', 'readonly');
+          area.style.position = 'fixed';
+          area.style.opacity = '0';
+          document.body.appendChild(area);
+          area.select();
+          var ok = document.execCommand('copy');
+          document.body.removeChild(area);
+          ok ? resolve() : reject(new Error('copy failed'));
+        } catch (error) {
+          reject(error);
+        }
+      });
+    }
+    document.addEventListener('click', function (event) {
+      var button = event.target && event.target.closest ? event.target.closest('.copy') : null;
+      if (!button) return;
+      copyText(button.getAttribute('data-copy') || '').then(function () {
+        button.textContent = '복사했어요';
+        setTimeout(function () { button.textContent = '복사'; }, 1800);
+      }).catch(function () {
+        button.textContent = '길게 눌러 복사';
+      });
+    });
     var form = document.getElementById('reserve-form');
     var dateInput = form.querySelector('input[name="date"]');
     var today = new Date();

@@ -117,22 +117,24 @@ check('booking link becomes the main call to action', () => {
   assert.ok(withoutBooking.includes('전화 주문 · 문의'), 'falls back to the tone CTA');
 });
 
-check('white luxury shell: paper white, one hairline system', () => {
+check('bakery theme: cream paper, serif signboard, no gradient', () => {
   const html = renderSalesSite(baseInput, localSalesCopy(baseInput));
-  assert.ok(html.includes('background: #FFFFFF'));
-  assert.ok(html.includes('#EFEFEB'), 'hairline rules');
+  assert.ok(html.includes('data-theme="oven"'), '빵집은 oven 테마');
+  assert.ok(html.includes('--paper:#FBF7EF'), 'cream paper token');
+  assert.ok(html.includes('display-serif'), 'serif headline');
   assert.ok(!/linear-gradient/i.test(html), 'no glossy gradient');
+  assert.ok(!html.includes('class="card"'), 'no three-card row');
 });
 
-check('industry tone changes the accent colour only', () => {
-  const store = renderSalesSite(baseInput, localSalesCopy(baseInput));
-  const b2b = renderSalesSite(
-    { ...baseInput, tone: 'b2b' },
-    localSalesCopy({ ...baseInput, tone: 'b2b' })
-  );
-  assert.ok(store.includes('#FADCD9'), 'store = peach');
-  assert.ok(b2b.includes('#D5EFE3'), 'b2b = mint');
-  assert.ok(!b2b.includes('#FADCD9'), 'no leftover peach in b2b');
+check('industry changes the whole design, not only colour', () => {
+  const bakery = renderSalesSite(baseInput, localSalesCopy(baseInput));
+  const carwashInput = { ...baseInput, businessName: '반짝 세차장', tagline: '손세차 전문' };
+  const carwash = renderSalesSite(carwashInput, localSalesCopy(carwashInput));
+  assert.ok(bakery.includes('data-theme="oven"'));
+  assert.ok(carwash.includes('data-theme="auto"'));
+  assert.ok(carwash.includes('layout-poster'), '세차장은 어두운 간판 구성');
+  assert.ok(carwash.includes('display-sans'));
+  assert.ok(!carwash.includes('--paper:#FBF7EF'), 'no leftover bakery paper');
 });
 
 check('owner input is escaped, never executed', () => {
@@ -168,8 +170,8 @@ check('empty page still renders without broken sections', () => {
 check('plain text version carries the essentials', () => {
   const text = salesPlainText(baseInput, localSalesCopy(baseInput));
   assert.ok(text.includes('모모네 빵집'));
-  assert.ok(text.includes('■ 핵심 강점'));
-  assert.ok(text.includes('■ 연락처'));
+  assert.ok(text.includes('자랑할 점'));
+  assert.ok(text.includes('연락처'));
   assert.ok(text.includes('전화 010-1234-5678'));
 });
 
