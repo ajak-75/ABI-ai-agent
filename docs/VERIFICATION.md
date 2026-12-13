@@ -272,3 +272,37 @@ cd android && ./gradlew assembleDebug   # 6번 (JDK·SDK 필요)
 Playwright 390×844 **45/45** (첫 탭 영업본부장 → 4칸 입력 → 실제 링크 POST→GET 200 →
 OG·커버 이미지 → 인사말 복사 → 카드 생성 → 수정 PUT 같은 주소 유지 → 콘솔 오류 0).
 스크린샷: `downloads/abi-v42-*.png`, `downloads/abi-v58-icon-before-after.png`.
+
+## v5.9.0 → v5.9.4 — 네 가지만 남기고, 큰 글씨, 네 버튼, 업종별 홈페이지 (2026-12-14)
+
+대표님 지시가 이어진 하루입니다: "글자가 너무 작아! … 심플하게 아까 내가 적어준 네가지만
+하는거야! 그 전꺼는 지워줘!" → "아비타 다시 넣어줘" → "첫 화면에 4가지 기능 버튼으로 놓기"
+→ "매장 홈페이지를 진짜 고급스럽게 AI티 안나게" → "홈페이지 글씨체도 네가지 스타일로".
+
+| 버전 | 무엇이 바뀌었나 |
+| --- | --- |
+| **5.9.0** (`93f241c`, versionCode 28) | 하단 탭 5개·온보딩을 걷어내고 아비 영업본부장 한 흐름만. 큰 글씨 스케일(제목 29 · 섹션 19 · 본문 17.5 · 설명 15.5 · 버튼 18/62 · 칩 16), 흐린 회색 `#A1A1AA` 폐기. 발송 키트에서 HTML 파일·코드·PDF 버튼 제거 |
+| **5.9.1** (`4d7146a`, versionCode 29) | v5.5의 본부장 아바타(`DirectorCharacter`)·노트북 로딩(`DirectorLoading`) 복원 |
+| **5.9.2** (`125dbfb`, versionCode 30) | 첫 화면을 **네 개의 큰 버튼**으로 (매장 홈페이지 만들기 / 매장 링크 문자·카톡 보내기 / SNS 글 써 드릴게요 / 고객 답장 써 드릴게요) + 지금 보는 매장 칩. 새 화면 `SnsWriterScreen`·`CustomerReplyScreen`, 홈페이지를 에디토리얼 럭셔리로 전면 재작성. 아바타 배경을 순백으로 치환 |
+| **5.9.3** (`8061c14`, versionCode 31) | 사진이 없을 때 업종별 히어로 카드 — 얇은 안쪽 프레임, 카테고리 라인, 명조 상호명, 첫 글자 워터마크(opacity 0.06), 나란한 버튼 2개. 매장 크림 `#F5EBDC`+에스프레소 `#6D3F27` / 전문직 로즈 베이지 `#F3E6E2`+로즈 브라운 `#7B5459`(가운데 정렬·필 버튼) / 강사 아이보리 `#F6F3EC`+포레스트 `#2E4235` / B2B 딥 블랙 `#111111`+화이트 직각 버튼 |
+| **5.9.4** (`90b6d5f`, versionCode 32) | 업종별 **네 가지 서체** — Noto Serif KR 700 / Gowun Batang 400 / Gowun Dodum 400 / Noto Sans KR 900(tight). 발송 키트 02번을 `[인사말 + 링크 복사]`·`[인사말 + 링크 보내기 (카톡·문자)]` 두 버튼으로 정리, 링크 옆은 `[링크만 복사]`·`[열어보기]`만 작게 |
+
+검증(최종 5.9.4)
+- `npx tsc --noEmit` 0건 · `npm test` 9단계 통과 — 사이트 18 · 발송 키트 10 · SNS/답장 15 checks.
+- Playwright 390×844 **42/42** (`scripts/verify_v594_web.py`): 네 버튼 실제 클릭 → 매장 없이 02번 안내 →
+  01번 입력 → 실제 `https://abi-sites.songa5785.workers.dev/...` GET 200 → 링크만 복사 값 일치 →
+  인사말+링크 복사 → 카드 1080×1350 → 02번이 같은 링크를 바로 열기 → SNS 4채널·글·복사 →
+  답장 상황 칩·글·복사 → 콘솔 오류 0.
+- APK `ABI-v5.9.4-standalone.apk` · 30,252,313 bytes · GitHub Actions run `49155470200` success.
+  Hermes 번들에 `매장 홈페이지 만들기`·`SNS 글 써 드릴게요`·`인사말 + 링크 복사`·`Gowun Batang`·
+  `Gowun Dodum` 포함, `AndroidManifest` versionName **5.9.4** 확인.
+- Google Drive 비공개(소유자 1명 · k.culture75@gmail.com): id `1pu1yGdtdeSBP_yepYYi7dfNxC4JVvp9R`
+  https://drive.google.com/file/d/1pu1yGdtdeSBP_yepYYi7dfNxC4JVvp9R/view?usp=drivesdk
+- v5.9.1 APK도 지시대로 먼저 올렸다: id `15Z3pw9kNoBzbMxXNAFEy8sqVcad60xNF` (30,199,057 bytes).
+- 참고: `8061c14`(5.9.3) 첫 빌드가 Gradle 플러그인(`foojay-resolver-convention`) 일시 오류로 실패해
+  재실행(run `49153318766`)으로 성공했다 — 코드 문제가 아니었다.
+
+스크린샷: `downloads/abi-v594-home.png`, `abi-v594-builder.png`, `abi-v594-sendkit.png`,
+`abi-v594-sendkit-actions.png`, `abi-v594-sns.png`, `abi-v594-reply.png`, `abi-v594-loading.png`,
+`abi-v594-published-site.png`(상단+하단), `abi-v594-published-top.png` / `-bottom.png`,
+`abi-v594-hero-tones.png`(네 업종 서체·색 비교), `abi-v593-hero-tones.png`.
