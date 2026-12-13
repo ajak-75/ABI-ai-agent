@@ -94,12 +94,12 @@ const styles = StyleSheet.create({
     opacity: 0.32,
   },
   label: {
-    fontSize: 16,
+    fontSize: 14.5,
     fontWeight: '600',
     letterSpacing: 0.2,
   },
   smallLabel: {
-    fontSize: 15,
+    fontSize: 12.5,
     fontWeight: '600',
     letterSpacing: 0.2,
   },

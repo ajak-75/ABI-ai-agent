@@ -2,7 +2,7 @@
   "expo": {
     "name": "ABI",
     "slug": "android-ai-agent",
-    "version": "5.7.6",
+    "version": "5.8.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "ajakagent",
@@ -13,16 +13,13 @@
     },
     "android": {
       "package": "com.ajak75.androidaiagent",
-      "versionCode": 25,
+      "versionCode": 27,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#F3F0EB",
+        "backgroundColor": "#FAF7F2",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false,
-      "permissions": [
-        "android.permission.SEND_SMS"
-      ]
+      "predictiveBackGestureEnabled": false
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -36,18 +33,19 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 220,
           "resizeMode": "contain",
-          "backgroundColor": "#F3F0EB"
+          "backgroundColor": "#FAF7F2"
         }
       ],
       "expo-dev-client",
       "expo-font",
       "expo-sharing",
+      "expo-image-picker",
       [
-        "expo-image-picker",
+        "expo-media-library",
         {
-          "photosPermission": "홈페이지 대표 사진을 고르기 위해 사진 접근이 필요합니다.",
-          "cameraPermission": false,
-          "microphonePermission": false
+          "photosPermission": "가게 홍보 카드를 사진첩에 저장합니다.",
+          "savePhotosPermission": "가게 홍보 카드를 사진첩에 저장합니다.",
+          "isAccessMediaLocationEnabled": false
         }
       ]
     ],

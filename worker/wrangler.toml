@@ -1,0 +1,8 @@
+name = "abi-sites"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+# KV: ABI 앱이 만든 가게 홈페이지와 대표 이미지
+# (id는 `npx wrangler kv namespace create SITES` 로 만든 뒤 채웁니다)
+kv_namespaces = [{ binding = "SITES", id = "b1207758270846da8ce7bb47b1e2fb79" }]

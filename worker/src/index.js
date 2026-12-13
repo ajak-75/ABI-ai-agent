@@ -1,0 +1,331 @@
+/**
+ * ABI 영업 사이트 호스팅 (Cloudflare Worker + KV)
+ *
+ * ABI 앱이 만든 1페이지 가게 홈페이지를 실제 https 주소로 띄운다.
+ *
+ *   POST /api/site          { html, cover? }            → { ok, id, url, key }
+ *   PUT  /api/site/{id}     { html, cover?, key }       → { ok, id, url }
+ *   GET  /api/site/{id}                                 → { ok, id, url, updatedAt, title }
+ *   GET  /{id}                                          → 손님에게 보이는 가게 홈페이지
+ *   GET  /{id}/cover                                    → 카톡·문자 미리보기 이미지
+ *   GET  /                                              → 안내 페이지
+ *
+ * - 첫 발급 때 돌려준 key를 가진 쪽만 같은 주소의 내용을 고칠 수 있다 (key는 해시로만 보관).
+ * - og:title·og:description은 앱이 만든 HTML에 이미 있고, 여기서 og:url·og:image를 덧붙인다.
+ * - 카톡·문자에 링크를 붙이면 가게 이름·소개·대표 이미지가 뜬다.
+ */
+
+const MAX_HTML_BYTES = 900 * 1024;
+const MAX_COVER_BYTES = 1_500 * 1024;
+const DAILY_PUBLISH_LIMIT = 120;
+
+const ID_ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz';
+const ID_LENGTH = 8;
+
+function json(body, status = 200, extra = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'access-control-allow-origin': '*',
+      'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
+      'access-control-allow-headers': 'content-type',
+      'cache-control': 'no-store',
+      ...extra,
+    },
+  });
+}
+
+function fail(code, message, status = 400) {
+  return json({ ok: false, code, message }, status);
+}
+
+function randomId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(ID_LENGTH));
+  let out = '';
+  for (const byte of bytes) out += ID_ALPHABET[byte % ID_ALPHABET.length];
+  return out;
+}
+
+function randomKey() {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+async function sha256(text) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function originOf(request) {
+  const url = new URL(request.url);
+  return `${url.protocol}//${url.host}`;
+}
+
+function titleOf(html, fallback) {
+  const match = html.match(/<title[^>]*>([\s\S]{0,200}?)<\/title>/i);
+  const title = match ? match[1].replace(/\s+/g, ' ').trim() : '';
+  return title || fallback;
+}
+
+/** A cover data URL ("data:image/jpeg;base64,...") → { base64, mime, extension }. */
+function parseDataUrl(value) {
+  if (typeof value !== 'string') return null;
+  const match = value.match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/);
+  if (!match) return null;
+  const mime = match[1] === 'image/jpg' ? 'image/jpeg' : match[1];
+  const base64 = match[2].replace(/\s+/g, '');
+  return { mime, base64, extension: mime.split('/')[1] === 'jpeg' ? 'jpg' : mime.split('/')[1] };
+}
+
+/**
+ * The shop page the owner already produced, plus the tags a link preview needs.
+ * Only og:url / og:image / twitter:* are added; nothing the owner wrote is edited.
+ */
+function decorate(html, id, origin, hasCover, coverExtension) {
+  const pageUrl = `${origin}/${id}`;
+  const coverSuffix = coverExtension || 'jpg';
+  const extra = [
+    `<meta property="og:url" content="${pageUrl}" />`,
+    hasCover ? `<meta property="og:image" content="${pageUrl}/cover.${coverSuffix}" />` : '',
+    hasCover ? '<meta property="og:image:width" content="1080" />' : '',
+    hasCover ? '<meta property="og:image:height" content="1350" />' : '',
+    hasCover ? '<meta name="twitter:card" content="summary_large_image" />' : '',
+    hasCover ? `<meta name="twitter:image" content="${pageUrl}/cover.${coverSuffix}" />` : '',
+    `<link rel="canonical" href="${pageUrl}" />`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  if (/<\/head>/i.test(html)) return html.replace(/<\/head>/i, `${extra}\n</head>`);
+  if (/<body[^>]*>/i.test(html)) return html.replace(/<body[^>]*>/i, (tag) => `${extra}\n${tag}`);
+  return `${extra}\n${html}`;
+}
+
+async function readRecord(env, id) {
+  const raw = await env.SITES.get(`site:${id}`);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+async function writeRecord(env, id, record) {
+  // A shop page never changes on its own; 5 years is effectively permanent.
+  await env.SITES.put(`site:${id}`, JSON.stringify(record), {
+    metadata: { title: record.title, updatedAt: record.updatedAt },
+  });
+}
+
+function todayKey(date) {
+  return date.toISOString().slice(0, 10);
+}
+
+/** Coarse guard so one client cannot fill the free KV quota in an afternoon. */
+async function withinDailyLimit(env, request, ctx) {
+  const ip = request.headers.get('cf-connecting-ip') || 'unknown';
+  const key = `rl:${ip}:${todayKey(new Date())}`;
+  const current = Number((await env.SITES.get(key)) || '0');
+  if (current >= DAILY_PUBLISH_LIMIT) return false;
+  ctx.waitUntil(env.SITES.put(key, String(current + 1), { expirationTtl: 60 * 60 * 24 * 2 }));
+  return true;
+}
+
+function landingPage(origin) {
+  return `<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>ABI — 1페이지 영업 사이트</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #F7F7F5;
+    color: #111; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; }
+  .card { background: #fff; border: 1px solid #EAEAE4; border-radius: 18px; padding: 40px 34px; max-width: 460px; margin: 24px; }
+  .kicker { font-size: 9.5px; letter-spacing: 2.2px; font-weight: 700; color: #9A9AA0; }
+  h1 { font-size: 26px; letter-spacing: -0.6px; margin: 14px 0 10px; }
+  p { font-size: 14px; line-height: 1.8; color: #55555C; margin: 0; word-break: keep-all; }
+  .line { height: 1px; background: #EFEFEB; margin: 22px 0; }
+  code { font-size: 12px; color: #71717A; }
+</style></head>
+<body><div class="card">
+  <div class="kicker">ABI · SALES SITE</div>
+  <h1>가게 홈페이지 호스팅</h1>
+  <p>ABI 앱의 영업본부장이 만든 1페이지 가게 홈페이지가 이 주소에서 열립니다.<br />
+     손님께 보낸 링크는 이 화면이 아니라 <code>${origin}/{id}</code> 형태의 가게 페이지입니다.</p>
+  <div class="line"></div>
+  <p>문의: ABI 앱 → 영업사이트</p>
+</div></body></html>`;
+}
+
+async function handlePublish(request, env, ctx, id, isUpdate) {
+  if (!(await withinDailyLimit(env, request, ctx))) {
+    return fail('rate_limited', '오늘 발급 가능한 링크 수를 넘었습니다. 내일 다시 시도해 주세요.', 429);
+  }
+
+  let payload;
+  try {
+    payload = await request.json();
+  } catch {
+    return fail('bad_json', '요청을 읽지 못했습니다.');
+  }
+
+  const html = typeof payload?.html === 'string' ? payload.html : '';
+  if (!html || html.length < 80 || !/<html|<body/i.test(html)) {
+    return fail('bad_html', '홈페이지 내용이 비어 있습니다.');
+  }
+  if (new TextEncoder().encode(html).length > MAX_HTML_BYTES) {
+    return fail('too_large', '홈페이지가 너무 큽니다. 사진을 줄여 다시 시도해 주세요.');
+  }
+
+  const cover = payload?.cover ? parseDataUrl(payload.cover) : null;
+  if (payload?.cover && !cover) {
+    return fail('bad_cover', '대표 이미지 형식을 읽지 못했습니다.');
+  }
+  if (cover && Math.ceil((cover.base64.length * 3) / 4) > MAX_COVER_BYTES) {
+    return fail('cover_too_large', '대표 이미지가 너무 큽니다.');
+  }
+
+  const origin = originOf(request);
+  const now = Date.now();
+  const title = titleOf(html, 'ABI 영업 사이트');
+
+  if (isUpdate) {
+    const record = await readRecord(env, id);
+    if (!record) return fail('not_found', '이미지를 찾지 못했습니다.', 404);
+    const key = typeof payload?.key === 'string' ? payload.key : '';
+    if (!key || (await sha256(key)) !== record.keyHash) {
+      return fail('forbidden', '이 링크를 고칠 권한이 없습니다.', 403);
+    }
+    const next = {
+      ...record,
+      html,
+      title,
+      updatedAt: now,
+      hasCover: cover ? true : record.hasCover,
+      coverMime: cover ? cover.mime : record.coverMime,
+      coverExtension: cover ? cover.extension : record.coverExtension,
+    };
+    await writeRecord(env, id, next);
+    if (cover) await env.SITES.put(`cover:${id}`, cover.base64);
+    return json({ ok: true, id, url: `${origin}/${id}`, title, updatedAt: now });
+  }
+
+  let newId = randomId();
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    if (!(await readRecord(env, newId))) break;
+    newId = randomId();
+  }
+  const key = randomKey();
+  const record = {
+    html,
+    title,
+    createdAt: now,
+    updatedAt: now,
+    keyHash: await sha256(key),
+    hasCover: Boolean(cover),
+    coverMime: cover ? cover.mime : null,
+    coverExtension: cover ? cover.extension : null,
+  };
+  await writeRecord(env, newId, record);
+  if (cover) await env.SITES.put(`cover:${newId}`, cover.base64, { metadata: { mime: cover.mime } });
+
+  return json({ ok: true, id: newId, url: `${origin}/${newId}`, key, title, createdAt: now });
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/\/+$/, '') || '/';
+
+    if (request.method === 'OPTIONS') {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          'access-control-allow-origin': '*',
+          'access-control-allow-methods': 'GET, POST, PUT, OPTIONS',
+          'access-control-allow-headers': 'content-type',
+          'access-control-max-age': '86400',
+        },
+      });
+    }
+
+    try {
+      if (path === '/') {
+        return new Response(landingPage(originOf(request)), {
+          headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' },
+        });
+      }
+
+      if (path === '/robots.txt') {
+        return new Response('User-agent: *\nAllow: /\n', {
+          headers: { 'content-type': 'text/plain; charset=utf-8' },
+        });
+      }
+
+      if (path === '/api/site') {
+        if (request.method !== 'POST') return fail('method', 'POST만 받습니다.', 405);
+        return await handlePublish(request, env, ctx, null, false);
+      }
+
+      const apiMatch = path.match(/^\/api\/site\/([a-z0-9]{6,16})$/);
+      if (apiMatch) {
+        const id = apiMatch[1];
+        if (request.method === 'PUT') return await handlePublish(request, env, ctx, id, true);
+        if (request.method !== 'GET') return fail('method', '지원하지 않는 요청입니다.', 405);
+        const record = await readRecord(env, id);
+        if (!record) return json({ ok: false, code: 'not_found' }, 404);
+        return json({
+          ok: true,
+          id,
+          url: `${originOf(request)}/${id}`,
+          title: record.title,
+          hasCover: Boolean(record.hasCover),
+          updatedAt: record.updatedAt,
+        });
+      }
+
+      const coverMatch = path.match(/^\/([a-z0-9]{6,16})\/cover(?:\.(?:jpg|png|webp))?$/);
+      if (coverMatch) {
+        const id = coverMatch[1];
+        const base64 = await env.SITES.get(`cover:${id}`);
+        const record = await readRecord(env, id);
+        if (!base64 || !record) return new Response('not found', { status: 404 });
+        const binary = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+        return new Response(binary, {
+          headers: {
+            'content-type': record.coverMime || 'image/jpeg',
+            'cache-control': 'public, max-age=86400, immutable',
+            'x-content-type-options': 'nosniff',
+          },
+        });
+      }
+
+      const pageMatch = path.match(/^\/([a-z0-9]{6,16})$/);
+      if (pageMatch) {
+        const id = pageMatch[1];
+        const record = await readRecord(env, id);
+        if (!record) {
+          return new Response(
+            '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8" /><title>페이지를 찾을 수 없습니다</title></head><body style="font-family:sans-serif;padding:40px;text-align:center;color:#111"><h1 style="font-size:18px">페이지를 찾을 수 없습니다</h1><p style="color:#777;font-size:14px">주소가 바뀌었거나 삭제된 홈페이지입니다.</p></body></html>',
+            { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } }
+          );
+        }
+        const html = decorate(record.html, id, originOf(request), record.hasCover, record.coverExtension || 'jpg');
+        return new Response(html, {
+          headers: {
+            'content-type': 'text/html; charset=utf-8',
+            'cache-control': 'public, max-age=120, s-maxage=300',
+            'x-content-type-options': 'nosniff',
+          },
+        });
+      }
+
+      return fail('not_found', '주소를 찾지 못했습니다.', 404);
+    } catch (error) {
+      return fail('server', error instanceof Error ? error.message : '호스팅 오류', 500);
+    }
+  },
+};

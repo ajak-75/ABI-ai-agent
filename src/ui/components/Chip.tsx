@@ -37,7 +37,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   label: {
-    fontSize: 14,
+    fontSize: 10.5,
     fontWeight: '600',
     letterSpacing: 0.2,
   },

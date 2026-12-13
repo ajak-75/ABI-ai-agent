@@ -1,5 +1,5 @@
 /**
- * ABI domain model — 한 가게, 한 회사의 영업 본부장.
+ * ABI domain model — 1인 사업자의 AI 직원 사령부.
  *
  * Every record here is stored on the device only: expo-sqlite on Android,
  * a localStorage adapter in the web preview. Nothing is uploaded.
@@ -162,11 +162,7 @@ export type DocumentKind =
   | 'detail_page'
   | 'card_news'
   | 'deck'
-  | 'sales_page'
-  /** SNS 글 한 편 (영업 본부장 개편). */
-  | 'sns_post'
-  /** 고객 문의에 보낼 답장 한 개 (영업 본부장 개편). */
-  | 'cs_reply';
+  | 'sales_page';
 
 export const DOCUMENT_KIND_LABELS: Record<DocumentKind, string> = {
   quote: '견적서',
@@ -179,9 +175,7 @@ export const DOCUMENT_KIND_LABELS: Record<DocumentKind, string> = {
   detail_page: '상세페이지',
   card_news: '카드뉴스',
   deck: 'PPT 발표자료',
-  sales_page: '한장 홈페이지',
-  sns_post: 'SNS 글',
-  cs_reply: '고객 답장',
+  sales_page: '1페이지 영업 사이트',
 };
 
 /** Short label used on chips and list rows. */
@@ -197,8 +191,6 @@ export const DOCUMENT_KIND_SHORT: Record<DocumentKind, string> = {
   card_news: '카드뉴스',
   deck: 'PPT',
   sales_page: '영업',
-  sns_post: 'SNS',
-  cs_reply: '답장',
 };
 
 export type DocumentGroup = 'office' | 'marketing';
@@ -226,7 +218,7 @@ export const DOCUMENT_GROUPS: DocumentGroupInfo[] = [
 ];
 
 export function isMarketingKind(kind: DocumentKind): boolean {
-  return kind === 'detail_page' || kind === 'card_news' || kind === 'deck' || kind === 'sns_post';
+  return kind === 'detail_page' || kind === 'card_news' || kind === 'deck';
 }
 
 /** 업종 톤 — the four voices the 1-page sales site can speak in. */
@@ -246,35 +238,7 @@ export const SALES_TONE_HINTS: Record<SalesTone, string> = {
   pro: '상담으로 이어지는 전문적인 첫 페이지',
 };
 
-/** SNS 글 종류 칩 — 홈 "SNS 글 쓰기" 흐름에서 고른다. */
-export type SnsPostKind = 'new_product' | 'event' | 'daily' | 'review';
-
-export const SNS_POST_KIND_LABELS: Record<SnsPostKind, string> = {
-  new_product: '신상품',
-  event: '행사',
-  daily: '일상',
-  review: '후기',
-};
-
-/** 고객 답장 상황 칩 — 홈 "고객 답장 쓰기" 흐름에서 고른다. */
-export type CsReplySituation = 'delivery' | 'exchange_refund' | 'price' | 'booking';
-
-export const CS_REPLY_SITUATION_LABELS: Record<CsReplySituation, string> = {
-  delivery: '배송',
-  exchange_refund: '교환·환불',
-  price: '가격 문의',
-  booking: '예약',
-};
-
 /** Structured values captured in the composer; kept with the document. */
-export interface SalesCopyMeta {
-  headline: string;
-  tagline: string;
-  intro: string;
-  strengths: Array<{ title: string; body: string }>;
-  closing: string;
-}
-
 export interface DocumentMeta {
   topic: string;
   client?: string;
@@ -297,25 +261,32 @@ export interface DocumentMeta {
   naver?: string;
   booking?: string;
   tone?: SalesTone;
-  /** 대표 사진의 기기 안 주소. 웹에서는 data URL일 수 있다. */
-  photoUri?: string;
-  /** 히어로 방식. auto면 본부장이 만든 디자인 카드, photo면 사장님 사진. */
-  heroMode?: 'auto' | 'photo';
-  /** 서버에 올린 대표 사진 주소. */
-  photoUrl?: string;
-  /** AI가 다듬은 홈페이지 문구. 링크를 다시 만들 때 그대로 쓴다. */
-  salesCopy?: SalesCopyMeta;
-  /** 게시된 홈페이지 주소 조각과 전체 링크. */
-  publishedSlug?: string;
-  publishedUrl?: string;
+
+  /* 실제 발급 링크와 발송 키트 (v4.2) */
+  /** 손님에게 보이는 진짜 https 주소 */
+  siteUrl?: string;
+  /** 호스팅 쪽 짧은 id — 같은 주소를 고칠 때 쓴다 */
+  hostId?: string;
+  /** 첫 발급 때만 오는 수정 키 (해시로만 서버에 저장) */
+  hostKey?: string;
+  /** 내용이 바뀌어 링크를 다시 올려야 함 */
+  needsPublish?: boolean;
   publishedAt?: number;
-
-  /* SNS 글 (sns_post) — 무엇을 알리는 글인지. topic에 알릴 내용을 담는다. */
-  snsKind?: SnsPostKind;
-
-  /* 고객 답장 (cs_reply) — 상황과 고객이 보낸 문의 원문. */
-  csSituation?: CsReplySituation;
-  inquiry?: string;
+  /** 이 값이 바뀌면 카톡 미리보기 이미지를 다시 올린다 */
+  coverStamp?: string;
+  /** 손님 문자·카톡용 인사말 */
+  greeting?: string;
+  greetingSource?: 'local' | 'auto';
+  /** 홈페이지에 실제로 들어간 문구 — 인사말·카드를 다시 만들 때 쓴다 */
+  salesCopy?: {
+    headline: string;
+    tagline: string;
+    intro: string;
+    strengths: Array<{ title: string; body: string }>;
+    closing: string;
+  };
+  /** 가게 대표 사진 (data URL) — 있으면 홍보 카드 상단에 들어간다 */
+  photo?: string;
 }
 
 export interface VaultDocument {
@@ -432,35 +403,12 @@ export const MINI_APP_TEMPLATES: MiniAppTemplate[] = [
   },
 ];
 
-/**
- * 가게 정보 — 한 번 입력하면 영업 사이트·SNS 글·고객 답장·견적서가
- * 모두 재사용한다. 저장은 settings key-value 키 추가만으로 한다
- * (테이블 변경 없음). 연락처(phone/kakao/naver/booking)는 기기 안에서
- * 템플릿에만 끼워 넣고, AI 게이트웨이 프롬프트에는 보내지 않는다.
- */
 export interface CompanyProfile {
   brandTitle: string;
-  /** 가게 이름 (영업 사이트 상호와 같은 값으로 통일). */
   companyName: string;
   ownerName: string;
   industry: string;
   rules: string;
-  /** 한 줄 소개. */
-  tagline: string;
-  /** 강점 (보통 3가지). settings에는 JSON 배열 문자열로 저장한다. */
-  strengths: string[];
-  /** 연락처 — 전화번호. */
-  phone: string;
-  /** 연락처 — 카카오톡 채널/오픈채팅 링크 또는 ID. */
-  kakao: string;
-  /** 연락처 — 네이버 플레이스/스마트스토어 등 링크. */
-  naver: string;
-  /** 연락처 — 예약 링크. */
-  booking: string;
-  /** 대표 사진의 기기 안 주소. 홈페이지 만들 때 한 번 고르면 기억한다. */
-  photoUri: string;
-  /** 업종 톤 (영업 사이트 meta의 tone과 같은 값). */
-  tone: SalesTone;
 }
 
 export const DEFAULT_BRAND_TITLE = 'ABI';
@@ -474,14 +422,6 @@ export const DEFAULT_COMPANY_PROFILE: CompanyProfile = {
   ownerName: '',
   industry: '',
   rules: '',
-  tagline: '',
-  strengths: [],
-  phone: '',
-  kakao: '',
-  naver: '',
-  booking: '',
-  photoUri: '',
-  tone: 'store',
 };
 
 export type BrainProvider = 'auto' | 'local' | 'groq' | 'gemini';
@@ -567,46 +507,14 @@ export const SETTING_KEYS = {
   ownerName: 'owner_name',
   industry: 'industry',
   rules: 'company_rules',
-  /** 가게 정보 확장 (영업 본부장 개편) — 한 줄 소개. */
-  tagline: 'company_tagline',
-  /** 가게 강점 — JSON 배열 문자열 (예: '["강점1","강점2"]'). */
-  strengths: 'company_strengths',
-  /** 연락처 — 전화번호. */
-  phone: 'company_phone',
-  /** 연락처 — 카카오톡 채널/오픈채팅. */
-  kakao: 'company_kakao',
-  /** 연락처 — 네이버 링크. */
-  naver: 'company_naver',
-  /** 연락처 — 예약 링크. */
-  booking: 'company_booking',
-  /** 업종 톤 — SalesTone 값 ('store' | 'teacher' | 'b2b' | 'pro'). */
-  tone: 'company_tone',
   brainProvider: 'brain_provider',
   searchGrounding: 'search_grounding',
   seeded: 'staff_seeded_v1',
   /** '1' once the owner has finished the welcome screen. */
   onboardingDone: 'onboarding_done',
-  /** 영업 본부장인 staff 행의 id. 이름이 바뀌어도 본부장을 잃지 않는다. */
-  directorStaffId: 'director_staff_id',
-  /** 사장님이 직접 붙인 본부장 이름. 행이 사라져도 같은 이름으로 다시 출근한다. */
-  directorName: 'director_name',
-  /** 홈페이지 대표 사진의 기기 안 주소. */
-  photoUri: 'company_photo_uri',
-  /** '1' once the legacy starter row has been checked for the director rename. */
-  directorMigrated: 'director_migrated_v1',
-  /** '1' once the latest sales site meta has been copied into empty shop fields. */
-  profileSalesMetaImported: 'profile_sales_meta_imported_v1',
-  /** '1'이면 구글 계정 묶기 카드를 다시 조르지 않는다(내 가게에서만 가능). */
-  accountLinkDismissed: 'account_link_dismissed_v1',
-  /** 묶은 구글 계정 이메일 표시용. 세션 자체는 SecureStore에 둔다. */
-  accountLinkedEmail: 'account_linked_email',
 } as const;
 
-/**
- * @deprecated 영업 본부장 개편으로 시작 방식 선택이 사라졌다. 기존 호출
- * 호환을 위해 타입만 남긴다 — completeOnboarding은 mode를 무시하고
- * 본부장 한 명으로 시작한다.
- */
+/** How a brand-new owner starts: an empty desk, or the four-person starter team. */
 export type StartMode = 'empty' | 'starter';
 
 export const START_MODE_LABELS: Record<StartMode, string> = {

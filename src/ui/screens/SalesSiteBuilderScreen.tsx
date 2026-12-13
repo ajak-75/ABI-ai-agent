@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -16,80 +16,75 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { renderSalesSite } from '../../docs/salesTemplate';
-import type { SalesCopy, SalesSiteInput } from '../../docs/salesTemplate';
-import { SalesCardCapture } from '../../docs/salesCard';
-import type { SalesCardCaptureHandle } from '../../docs/salesCard';
 import { generateSalesSite } from '../../docs/salesSite';
-import { copyHomepageLinkForKakao, publishHomepage } from '../../homepage/api';
-import { sendHomepageSms } from '../../homepage/sms';
-import { syncAccountBackup } from '../../account/api';
-import { AccountLinkCard } from '../components/AccountLinkCard';
-import { homepageThemeFor } from '../../homepage/hero';
-import type { HeroMode, HomepageTheme } from '../../homepage/hero';
-import { buildHomepagePayload } from '../../homepage/model';
-import { homepagePhotoDataUrl, keepHomepagePhoto } from '../../homepage/photo';
-import { getStore } from '../../store';
-import type { DocumentMeta, SalesTone } from '../../store/types';
+import type { SalesSiteInput } from '../../docs/salesTemplate';
+import { prettyUrl } from '../../docs/hosting';
+import { getStore, formatRelativeTime } from '../../store';
+import type { SalesTone, VaultDocument } from '../../store/types';
+import { SALES_TONE_HINTS, SALES_TONE_LABELS } from '../../store/types';
 import { colors, radius, spacing } from '../../theme';
 import { useApp } from '../AppContext';
-import { BackHeader } from '../components/BackHeader';
-import { DirectorLoading } from '../components/DirectorLoading';
 import { noFocusRing } from '../inputStyles';
+import { BackHeader } from '../components/BackHeader';
 import { useAppNav } from '../navigation';
 
-interface SavedHomepage {
-  docId: string;
-  input: SalesSiteInput;
-  copy: SalesCopy;
-  heroMode: HeroMode;
-  palette: HomepageTheme;
-}
+const TONES: SalesTone[] = ['store', 'teacher', 'b2b', 'pro'];
 
-interface LinkResult {
-  docId: string;
-  slug: string;
-  url: string;
-}
+const NAME_PLACEHOLDER: Record<SalesTone, string> = {
+  store: '예: 모모네 빵집',
+  teacher: '예: 다정 요가 클래스',
+  b2b: '예: 단짠살림 유통',
+  pro: '예: 서정일 세차 컨설팅',
+};
+
+const TAGLINE_PLACEHOLDER: Record<SalesTone, string> = {
+  store: '예: 매일 아침 굽는 무첨가 빵',
+  teacher: '예: 주 2회, 처음 시작하는 사람을 위한 수업',
+  b2b: '예: 중국 직소싱부터 국내 판매까지',
+  pro: '예: 세차장 창업 20년, 현장에서 답을 드립니다',
+};
+
+const STRENGTH_PLACEHOLDERS = [
+  '예: 매일 아침 직접 굽습니다',
+  '예: 주차·포장 편하게 준비했습니다',
+  '예: 예약 손님은 대기 없이 받습니다',
+];
 
 function clean(value: string): string {
   return value.trim();
 }
 
 /**
- * 홈페이지 만들기 — 히어로는 본부장이 먼저 자동으로 만들어 보여준다.
- * 마음에 안 들면 사장님이 자기 사진으로 바꿀 수 있다.
- * 큰 버튼 하나로 문구 작성, 예약 칸, 링크 발급까지만 한다.
- * 카카오톡으로 보내는 일은 홈의 따로 있는 버튼이 맡는다.
+ * 아비 영업본부장의 첫 화면 (v4.2).
+ *
+ * 앱을 열면 바로 이 화면이다 — 가게 이야기를 몇 칸 적으면 홈페이지가 만들어지고,
+ * 결과 화면에서 실제 링크·인사말·홍보 카드를 손님께 보낼 수 있다. 같은 화면을
+ * `salesBuilder` 경로로 열면 기존 사이트 수정 모드가 된다(뒤로 헤더 포함).
  */
-export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
+export function SalesSiteBuilderScreen({
+  siteId,
+  embedded = false,
+}: {
+  siteId?: string;
+  embedded?: boolean;
+}) {
   const nav = useAppNav();
-  const { bumpVersion, profile, director, updateProfile } = useApp();
-  const directorName = director?.name ?? '';
-  const cardRef = useRef<SalesCardCaptureHandle>(null);
+  const { bumpVersion, version } = useApp();
 
-  const [currentSiteId, setCurrentSiteId] = useState<string | undefined>(siteId);
-  const [existingMeta, setExistingMeta] = useState<DocumentMeta | null>(null);
   const [loading, setLoading] = useState(Boolean(siteId));
-  const [tone, setTone] = useState<SalesTone>(profile.tone ?? 'store');
-  const [name, setName] = useState(siteId ? '' : profile.companyName ?? '');
-  const [tagline, setTagline] = useState(siteId ? '' : profile.tagline ?? '');
-  const [strengths, setStrengths] = useState<string[]>(
-    siteId
-      ? ['', '', '']
-      : [profile.strengths?.[0] ?? '', profile.strengths?.[1] ?? '', profile.strengths?.[2] ?? '']
-  );
-  const [phone, setPhone] = useState(siteId ? '' : profile.phone ?? '');
-  const [heroMode, setHeroMode] = useState<HeroMode>('auto');
-  const [photoUri, setPhotoUri] = useState('');
-  const [photoBase64, setPhotoBase64] = useState<string | null>(null);
-  const [photoMime, setPhotoMime] = useState<string | null>(null);
-  const [busyStage, setBusyStage] = useState<string | null>(null);
+  const [tone, setTone] = useState<SalesTone>('store');
+  const [name, setName] = useState('');
+  const [tagline, setTagline] = useState('');
+  const [strengths, setStrengths] = useState<string[]>(['', '', '']);
+  const [phone, setPhone] = useState('');
+  const [kakao, setKakao] = useState('');
+  const [naver, setNaver] = useState('');
+  const [booking, setBooking] = useState('');
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<SavedHomepage | null>(null);
-  const [result, setResult] = useState<LinkResult | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [copyError, setCopyError] = useState<string | null>(null);
+  const [recent, setRecent] = useState<VaultDocument[]>([]);
+  const [host, setHost] = useState<{ siteUrl?: string; hostId?: string; hostKey?: string }>({});
 
   useEffect(() => {
     if (!siteId) return;
@@ -100,22 +95,24 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
         const found = await store.getDocument(siteId);
         if (cancelled) return;
         if (!found) {
-          setError('홈페이지를 찾지 못했어요. 보관함에서 지워졌을 수 있어요.');
+          setError('영업 사이트를 찾지 못했습니다. 보관함에서 지워졌을 수 있습니다.');
           return;
         }
         const meta = found.meta;
-        setExistingMeta(meta);
         setName(meta.businessName ?? found.title);
         setTagline(meta.tagline ?? '');
-        const savedStrengths = meta.strengths ?? [];
-        setStrengths([savedStrengths[0] ?? '', savedStrengths[1] ?? '', savedStrengths[2] ?? '']);
+        const saved = meta.strengths ?? [];
+        setStrengths([saved[0] ?? '', saved[1] ?? '', saved[2] ?? '']);
         setPhone(meta.phone ?? '');
-        setPhotoUri(meta.photoUri ?? '');
-        setHeroMode(meta.heroMode ?? (meta.photoUri ? 'photo' : 'auto'));
+        setKakao(meta.kakao ?? '');
+        setNaver(meta.naver ?? '');
+        setBooking(meta.booking ?? '');
         setTone(meta.tone ?? 'store');
+        setPhoto(meta.photo ?? null);
+        setHost({ siteUrl: meta.siteUrl, hostId: meta.hostId, hostKey: meta.hostKey });
       } catch (caught) {
         if (!cancelled) {
-          setError(caught instanceof Error ? caught.message : '내용을 불러오지 못했어요.');
+          setError(caught instanceof Error ? caught.message : '내용을 불러오지 못했습니다.');
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -126,20 +123,27 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
     };
   }, [siteId]);
 
-  const busy = busyStage !== null;
-  const palette = useMemo(
-    () =>
-      homepageThemeFor({
-        businessName: name,
-        tagline,
-        strengths,
-        tone,
-      }),
-    [name, tagline, strengths, tone]
+  const loadRecent = useCallback(async () => {
+    if (siteId) return;
+    const store = await getStore();
+    const documents = await store.listDocuments();
+    setRecent(documents.filter((document) => document.kind === 'sales_page').slice(0, 3));
+  }, [siteId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadRecent();
+    }, [loadRecent, version])
   );
-  const canBuild = useMemo(
-    () => !busy && !loading && clean(name).length > 0,
-    [busy, loading, name]
+
+  useEffect(() => {
+    if (siteId) return;
+    void loadRecent();
+  }, [loadRecent, version, siteId]);
+
+  const canGenerate = useMemo(
+    () => !generating && !loading && clean(name).length > 0,
+    [generating, loading, name]
   );
 
   const setStrength = (index: number, value: string) => {
@@ -147,343 +151,348 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
   };
 
   const pickPhoto = async () => {
-    if (busy) return;
-    setError(null);
     try {
-      const picked = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        quality: 0.55,
-        base64: true,
-      });
-      if (picked.canceled || !picked.assets[0]) return;
-      const asset = picked.assets[0];
-      if (asset.fileSize && asset.fileSize > 5_500_000) {
-        setError('사진이 너무 커요. 조금 작은 사진으로 골라주세요.');
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        setError('대표 사진을 넣으려면 사진 접근을 허용해 주세요. 사진 없이도 카드는 만들어집니다.');
         return;
       }
-      const kept = await keepHomepagePhoto({
-        uri: asset.uri,
-        base64: asset.base64,
-        mimeType: asset.mimeType,
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 0.7,
+        exif: false,
+        base64: true,
       });
-      setPhotoUri(kept);
-      setPhotoBase64(asset.base64 ?? null);
-      setPhotoMime(asset.mimeType ?? null);
-      setHeroMode('photo');
-    } catch {
-      setError('사진을 불러오지 못했어요. 다른 사진으로 다시 골라주세요.');
+      if (result.canceled) return;
+      const asset = result.assets?.[0];
+      if (!asset?.base64) {
+        setError('사진을 읽지 못했습니다. 다른 사진으로 다시 시도해 주세요.');
+        return;
+      }
+      const mime = asset.mimeType && asset.mimeType.startsWith('image/') ? asset.mimeType : 'image/jpeg';
+      setPhoto(`data:${mime};base64,${asset.base64}`);
+      setError(null);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : '사진을 불러오지 못했습니다.');
     }
-  };
-
-  const publishHomepageOnly = async (homepage: SavedHomepage) => {
-    setBusyStage('홈페이지 주소를 준비하고 있어요…');
-    const usePhoto = homepage.heroMode === 'photo';
-    const photoDataUrl = usePhoto
-      ? await homepagePhotoDataUrl(photoUri, photoBase64, photoMime)
-      : null;
-    let ogImageDataUrl: string | null = null;
-    if (!photoDataUrl) {
-      if (!cardRef.current) throw new Error('미리보기 카드를 준비하지 못했어요. 다시 눌러주세요.');
-      ogImageDataUrl = await cardRef.current.capture(
-        homepage.input,
-        homepage.copy,
-        homepage.palette
-      );
-    }
-
-    const published = await publishHomepage({
-      slug: existingMeta?.publishedSlug,
-      payload: buildHomepagePayload(
-        homepage.input,
-        homepage.copy,
-        directorName,
-        homepage.palette
-      ),
-      photoDataUrl,
-      ogImageDataUrl: photoDataUrl ? undefined : ogImageDataUrl,
-      clearPhoto: !usePhoto,
-    });
-
-    const store = await getStore();
-    const current = await store.getDocument(homepage.docId);
-    if (current?.meta) {
-      const publicInput: SalesSiteInput = {
-        ...homepage.input,
-        photoUrl: usePhoto
-          ? published.photoUrl || photoDataUrl || current.meta.photoUrl
-          : undefined,
-        publicUrl: published.url,
-        reservationEndpoint: published.reservationEndpoint,
-      };
-      const nextMeta: DocumentMeta = {
-        ...current.meta,
-        photoUri: usePhoto ? photoUri || undefined : current.meta.photoUri,
-        heroMode: homepage.heroMode,
-        photoUrl: usePhoto ? published.photoUrl || current.meta.photoUrl : undefined,
-        publishedSlug: published.slug,
-        publishedUrl: published.url,
-        publishedAt: Date.now(),
-      };
-      await store.updateDocument(homepage.docId, {
-        html: renderSalesSite(publicInput, homepage.copy),
-        meta: nextMeta,
-      });
-      setExistingMeta(nextMeta);
-    }
-    bumpVersion();
-    setCopied(false);
-    setCopyError(null);
-    setResult({ docId: homepage.docId, slug: published.slug, url: published.url });
-    setBusyStage(null);
-    // 묶어둔 계정이 있으면 최신 홈페이지까지 보관한다. 실패해도 흐름은 계속.
-    void syncAccountBackup();
-    // 카톡으로 보내는 일은 여기서 자동으로 열지 않는다.
-    // 결과 화면의 보내기 버튼이나 홈의 카톡 버튼으로 따로 보낸다.
   };
 
   const build = async () => {
-    if (!canBuild) return;
-    setBusyStage(`${directorName || '본부장'} 본부장이 홈페이지를 만들고 있어요…`);
+    if (!canGenerate) return;
+    setGenerating(true);
     setError(null);
-    setResult(null);
     try {
       const input: SalesSiteInput = {
         businessName: clean(name),
         tagline: clean(tagline),
         strengths: strengths.map(clean).filter(Boolean),
         phone: clean(phone),
-        kakao: existingMeta?.kakao ?? profile.kakao ?? '',
-        naver: existingMeta?.naver ?? profile.naver ?? '',
-        booking: existingMeta?.booking ?? profile.booking ?? '',
+        kakao: clean(kakao),
+        naver: clean(naver),
+        booking: clean(booking),
         tone,
-        photoUrl: heroMode === 'photo' ? photoUri || undefined : undefined,
-        heroPalette: palette,
-        directorName,
       };
       const generated = await generateSalesSite(input);
-      await updateProfile({
-        companyName: input.businessName,
-        tagline: input.tagline,
-        strengths: input.strengths,
-        phone: input.phone,
-        photoUri: heroMode === 'photo' ? photoUri : profile.photoUri,
-        tone: input.tone,
-      });
-
-      const store = await getStore();
-      const meta: DocumentMeta = {
-        ...existingMeta,
+      const meta = {
         ...generated.meta,
-        photoUri:
-          heroMode === 'photo' ? photoUri || undefined : existingMeta?.photoUri,
-        heroMode,
-        photoUrl: heroMode === 'photo' ? existingMeta?.photoUrl : undefined,
-        publishedSlug: existingMeta?.publishedSlug,
-        publishedUrl: existingMeta?.publishedUrl,
-        publishedAt: existingMeta?.publishedAt,
+        salesCopy: generated.copy,
+        photo: photo ?? undefined,
+        // 홈페이지 내용이 바뀌었으니 링크에 다시 올리고, 인사말도 새로 쓴다.
+        needsPublish: true,
+        greeting: undefined,
+        greetingSource: undefined,
+        coverStamp: undefined,
+        ...host,
       };
-      let docId = currentSiteId;
-      if (docId) {
-        const updated = await store.updateDocument(docId, {
+      const store = await getStore();
+      if (siteId) {
+        const updated = await store.updateDocument(siteId, {
           title: generated.title,
           text: generated.text,
           html: generated.html,
           meta,
         });
-        if (!updated) throw new Error('저장된 홈페이지를 찾지 못했어요.');
-      } else {
-        const created = await store.createDocument({
-          kind: 'sales_page',
-          title: generated.title,
-          text: generated.text,
-          html: generated.html,
-          staffId: director?.id ?? null,
-          staffName: director?.name ?? null,
-          meta,
-        });
-        docId = created.id;
-        setCurrentSiteId(created.id);
+        if (!updated) throw new Error('저장된 영업 사이트를 찾지 못했습니다.');
+        if (generated.aiNote) await store.recordAudit('sales_site.ai_fallback', generated.aiNote);
+        bumpVersion();
+        nav.replace({ name: 'salesSite', siteId: updated.id });
+        return;
       }
+      const saved = await store.createDocument({
+        kind: 'sales_page',
+        title: generated.title,
+        text: generated.text,
+        html: generated.html,
+        staffId: null,
+        staffName: null,
+        meta,
+      });
       if (generated.aiNote) await store.recordAudit('sales_site.ai_fallback', generated.aiNote);
       bumpVersion();
-
-      const homepage = { docId, input, copy: generated.copy, heroMode, palette };
-      setSaved(homepage);
-      await publishHomepageOnly(homepage);
+      nav.push({ name: 'salesSite', siteId: saved.id });
     } catch (caught) {
-      setBusyStage(null);
-      setError(
-        caught instanceof Error
-          ? caught.message
-          : '홈페이지는 만들었지만 홈페이지 주소를 준비하지 못했어요.'
-      );
-    }
-  };
-
-  const retryPublish = async () => {
-    if (!saved || busy) return;
-    setError(null);
-    try {
-      await publishHomepageOnly(saved);
-    } catch (caught) {
-      setBusyStage(null);
-      setError(caught instanceof Error ? caught.message : '홈페이지 주소를 준비하지 못했어요.');
-    }
-  };
-
-  // 카톡은 복사 기능이다. 인사말+홈페이지 링크를 복사하고 안내를 보여준다.
-  const copyForKakao = async () => {
-    if (!result) return;
-    try {
-      await copyHomepageLinkForKakao({
-        businessName: clean(name),
-        tagline: clean(tagline),
-        directorName,
-        url: result.url,
-      });
-      setCopyError(null);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-      setCopyError('복사가 안 됐어요. 위 홈페이지 주소를 길게 눌러 복사해주세요.');
-    }
-  };
-
-  const [sendingSms, setSendingSms] = useState(false);
-  const [smsNotice, setSmsNotice] = useState<string | null>(null);
-
-  /** 사진이랑 홈페이지 주소를 문자로 보낸다. 번호는 문자 화면에서 고른다. */
-  const sendSms = async () => {
-    if (!result || sendingSms) return;
-    setSendingSms(true);
-    setSmsNotice(null);
-    try {
-      let cardDataUrl: string | null = null;
-      if (heroMode !== 'photo' && !existingMeta?.photoUrl && saved && cardRef.current) {
-        cardDataUrl = await cardRef.current
-          .capture(saved.input, saved.copy)
-          .catch(() => null);
-      }
-      const smsResult = await sendHomepageSms({
-        businessName: clean(name) || profile.companyName,
-        url: result.url,
-        photoUri: heroMode === 'photo' ? photoUri || undefined : undefined,
-        photoUrl: existingMeta?.photoUrl,
-        cardDataUrl,
-      });
-      setSmsNotice(smsResult.message);
+      setError(caught instanceof Error ? caught.message : '영업 사이트를 만들지 못했습니다.');
     } finally {
-      setSendingSms(false);
+      setGenerating(false);
     }
   };
 
-  const copyLink = async () => {
-    if (!result) return;
-    try {
-      await Clipboard.setStringAsync(result.url);
-      setCopyError(null);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-      setCopyError('복사가 안 됐어요. 위 홈페이지 주소를 길게 눌러 복사해주세요.');
-    }
-  };
+  const field = (
+    label: string,
+    accessibilityLabel: string,
+    value: string,
+    onChangeText: (next: string) => void,
+    placeholder: string,
+    options: { keyboardType?: 'default' | 'phone-pad' | 'url'; maxLength?: number } = {}
+  ) => (
+    <View style={styles.fieldBlock}>
+      {label ? <Text style={styles.fieldLabel}>{label}</Text> : null}
+      <TextInput
+        style={styles.input}
+        accessibilityLabel={accessibilityLabel}
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.textFaint}
+        keyboardType={options.keyboardType ?? 'default'}
+        maxLength={options.maxLength ?? 60}
+        autoCapitalize="none"
+        autoCorrect={false}
+      />
+    </View>
+  );
 
-  if (result) {
-    return (
-      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
-        <BackHeader
-          title="홈페이지 완성했습니다"
-          subtitle={director ? `${directorName} 본부장` : '영업 본부장'}
-          onBack={nav.back}
-        />
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          <View style={styles.resultCard}>
-            <View style={styles.resultIcon}>
-              <Ionicons name="checkmark" size={30} color={colors.onAccent} />
-            </View>
-            <Text style={styles.resultTitle}>
-              {directorName || '본부장'} 본부장입니다.{'\n'}홈페이지 완성했습니다
+  const body = loading ? (
+    <View style={styles.center}>
+      <ActivityIndicator size="small" color={colors.text} />
+      <Text style={styles.loadingText}>저장된 내용을 불러오는 중…</Text>
+    </View>
+  ) : (
+    <KeyboardAvoidingView
+      style={styles.flex}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {embedded ? (
+          <View style={styles.intro}>
+            <Text style={styles.brandLine}>ABI · SALES DIRECTOR</Text>
+            <Text style={styles.display}>아비 영업본부장</Text>
+            <Text style={styles.lede}>
+              가게 이야기를 몇 줄 적어 주세요. 1페이지 홈페이지와 실제 링크, 손님께 보낼
+              인사말과 홍보 카드까지 한 번에 만들어 드립니다.
             </Text>
-            <Text style={styles.resultBody}>
-              카카오톡에 보내면 사진과 소개가 붙은 카드로 보입니다.
-              예약이 들어오면 홈에서 바로 확인하시면 됩니다.
-            </Text>
-            <View style={styles.linkRow}>
-              <Text selectable numberOfLines={1} ellipsizeMode="tail" style={styles.resultUrl}>
-                {result.url}
-              </Text>
+          </View>
+        ) : null}
+
+        <Text style={styles.eyebrowLine}>업종 톤</Text>
+        <View style={styles.toneGrid}>
+          {TONES.map((item) => {
+            const active = tone === item;
+            return (
               <Pressable
+                key={item}
                 accessibilityRole="button"
-                accessibilityLabel="복사하기"
-                onPress={() => void copyLink()}
-                style={({ pressed }) => [styles.linkCopyButton, pressed && styles.pressed]}
+                accessibilityLabel={`업종 톤 ${SALES_TONE_LABELS[item]}`}
+                accessibilityState={{ selected: active }}
+                onPress={() => setTone(item)}
+                style={({ pressed }) => [
+                  styles.toneCard,
+                  active && styles.toneCardActive,
+                  pressed && styles.pressed,
+                ]}
               >
-                <Ionicons
-                  name={copied ? 'checkmark-circle' : 'copy-outline'}
-                  size={24}
-                  color={colors.onAccent}
-                />
-                <Text style={styles.linkCopyLabel}>{copied ? '복사했어요' : '복사'}</Text>
+                <Text style={[styles.toneLabel, active && styles.toneLabelActive]}>
+                  {SALES_TONE_LABELS[item]}
+                </Text>
               </Pressable>
+            );
+          })}
+        </View>
+        <Text style={styles.toneHint}>{SALES_TONE_HINTS[tone]}</Text>
+
+        <View style={styles.rule} />
+
+        <Text style={styles.stepLabel}>
+          01 — 상호 · 이름 <Text style={styles.required}>필수</Text>
+        </Text>
+        {field('', '상호', name, setName, NAME_PLACEHOLDER[tone], {
+          maxLength: 40,
+        })}
+
+        <Text style={styles.stepLabel}>02 — 한 줄 소개</Text>
+        <Text style={styles.stepHint}>
+          고객이 처음 읽는 한 문장입니다. 비워 두면 AI가 강점으로 문장을 만듭니다.
+        </Text>
+        {field('', '한 줄 소개', tagline, setTagline, TAGLINE_PLACEHOLDER[tone], {
+          maxLength: 80,
+        })}
+
+        <Text style={styles.stepLabel}>03 — 핵심 강점 3가지</Text>
+        <Text style={styles.stepHint}>
+          짧은 말로 적어 주세요. 문장은 AI가 다듬고, 없으면 적은 그대로 씁니다.
+        </Text>
+        {strengths.map((value, index) => (
+          <View key={`strength-${index}`} style={styles.strengthRow}>
+            <Text style={styles.strengthNumber}>0{index + 1}</Text>
+            <TextInput
+              style={[styles.input, styles.strengthInput]}
+              accessibilityLabel={`강점 ${index + 1}`}
+              value={value}
+              onChangeText={(next) => setStrength(index, next)}
+              placeholder={STRENGTH_PLACEHOLDERS[index]}
+              placeholderTextColor={colors.textFaint}
+              maxLength={40}
+            />
+          </View>
+        ))}
+
+        <Text style={styles.stepLabel}>04 — 연락처</Text>
+        <Text style={styles.stepHint}>
+          손님이 누르면 바로 전화·카톡·예약으로 이어지도록 링크로 걸어 둡니다.
+        </Text>
+        <TextInput
+          style={styles.input}
+          testID="sales-phone-input"
+          accessibilityLabel="전화번호"
+          value={phone}
+          onChangeText={setPhone}
+          placeholder="예: 010-0000-0000"
+          placeholderTextColor={colors.textFaint}
+          keyboardType="phone-pad"
+          maxLength={30}
+        />
+        {field(
+          '카카오톡 ID · 오픈채팅 링크',
+          '카카오톡',
+          kakao,
+          setKakao,
+          '예: @momobakery 또는 open.kakao.com/o/...',
+          { keyboardType: 'url', maxLength: 120 }
+        )}
+        {field(
+          '네이버 플레이스 · 블로그',
+          '네이버',
+          naver,
+          setNaver,
+          '예: blog.naver.com/... 또는 가게 이름',
+          { keyboardType: 'url', maxLength: 160 }
+        )}
+        {field('예약 링크', '예약 링크', booking, setBooking, '예: 네이버 예약·구글 폼 주소', {
+          keyboardType: 'url',
+          maxLength: 200,
+        })}
+
+        <Text style={styles.stepLabel}>05 — 가게 대표 사진 (선택)</Text>
+        <Text style={styles.stepHint}>
+          넣으면 홍보 카드 위쪽에 들어갑니다. 없으면 글자만으로 고급스러운 카드를 그립니다.
+        </Text>
+        <View style={styles.photoRow}>
+          {photo ? (
+            <Image source={{ uri: photo }} style={styles.photoThumb} resizeMode="cover" />
+          ) : (
+            <View style={[styles.photoThumb, styles.photoEmpty]}>
+              <Ionicons name="image-outline" size={18} color={colors.textFaint} />
             </View>
-          </View>
-          {copied ? (
-            <Text style={styles.copiedNote}>
-              복사했어요. 카톡에 붙여넣어주세요.
-            </Text>
-          ) : null}
-          {copyError ? <Text style={styles.copyError}>{copyError}</Text> : null}
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="문자로 보내기"
-            disabled={sendingSms}
-            onPress={() => void sendSms()}
-            style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
-          >
-            {sendingSms ? (
-              <ActivityIndicator color={colors.text} />
-            ) : (
-              <Ionicons name="chatbubble-ellipses-outline" size={22} color={colors.text} />
-            )}
-            <Text style={styles.secondaryText}>문자로 보내기</Text>
-          </Pressable>
-          <Text style={styles.copiedNote}>사진·인사말·링크가 같이 가요</Text>
-          {smsNotice ? <Text style={styles.copiedNote}>{smsNotice}</Text> : null}
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="카카오톡으로 보내기"
-            onPress={() => void copyForKakao()}
-            style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
-          >
-            <Ionicons name="copy-outline" size={22} color={colors.text} />
-            <Text style={styles.secondaryText}>카카오톡으로 보내기</Text>
-          </Pressable>
-          <Text style={styles.copiedNote}>누르면 복사돼요. 카톡에 붙여넣으면 사진 카드로 떠요</Text>
-
-          <View style={styles.textActions}>
+          )}
+          <View style={styles.photoActions}>
             <Pressable
-              accessibilityRole="button"
-              onPress={() => nav.push({ name: 'reservations', siteId: result.docId })}
+              accessibilityLabel="대표 사진 고르기"
+              onPress={() => void pickPhoto()}
+              style={({ pressed }) => [styles.smallButton, pressed && styles.pressed]}
             >
-              <Text style={styles.textAction}>예약 확인하기</Text>
+              <Ionicons name="images-outline" size={13} color={colors.text} />
+              <Text style={styles.smallButtonLabel}>사진 고르기</Text>
             </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => nav.replace({ name: 'salesSite', siteId: result.docId })}
-            >
-              <Text style={styles.textAction}>홈페이지 보기</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => setResult(null)}>
-              <Text style={styles.textAction}>내용 고치기</Text>
-            </Pressable>
+            {photo ? (
+              <Pressable
+                accessibilityLabel="대표 사진 지우기"
+                onPress={() => setPhoto(null)}
+                style={({ pressed }) => [styles.smallButton, pressed && styles.pressed]}
+              >
+                <Text style={styles.smallButtonLabel}>지우기</Text>
+              </Pressable>
+            ) : null}
           </View>
+        </View>
 
-          <AccountLinkCard mode="prompt" />
-          <SalesCardCapture ref={cardRef} />
-        </ScrollView>
+        <View style={styles.aiNote}>
+          <Ionicons name="sparkles-outline" size={13} color={colors.textMuted} />
+          <Text style={styles.aiNoteText}>
+            기본 AI 두뇌가 소개 문구를 다듬고, 연결이 안 되면 적어 주신 말 그대로 단정한
+            1페이지를 만듭니다. 없는 실적·가격은 지어내지 않습니다. 무료 공용 AI를 거치므로
+            민감한 개인정보는 넣지 마세요.
+          </Text>
+        </View>
+
+        {error ? <Text style={styles.error}>{error}</Text> : null}
+
+        {generating ? (
+          <View style={styles.busyBox}>
+            <ActivityIndicator size="small" color={colors.text} />
+            <Text style={styles.busyText}>홈페이지를 만들고 있어요…</Text>
+          </View>
+        ) : null}
+
+        <Pressable
+          accessibilityLabel={siteId ? '다시 만들고 링크 갱신' : '홈페이지 만들고 링크 받기'}
+          onPress={() => void build()}
+          disabled={!canGenerate}
+          style={({ pressed }) => [
+            styles.primary,
+            pressed && styles.pressed,
+            !canGenerate && styles.primaryDisabled,
+          ]}
+        >
+          <Ionicons name="globe-outline" size={15} color={colors.onAccent} />
+          <Text style={styles.primaryText}>
+            {siteId ? '다시 만들고 링크 갱신' : '홈페이지 만들고 링크 받기'}
+          </Text>
+        </Pressable>
+
+        <Text style={styles.footerNote}>
+          만들면 실제 https 주소가 발급됩니다. 손님 문자·카톡에 그대로 붙여 넣을 수 있어요.
+        </Text>
+
+        {recent.length > 0 ? (
+          <View style={styles.recentBlock}>
+            <Text style={styles.recentTitle}>최근에 만든 홈페이지</Text>
+            {recent.map((document) => (
+              <Pressable
+                key={document.id}
+                accessibilityLabel={`최근 홈페이지 ${document.title}`}
+                onPress={() => nav.push({ name: 'salesSite', siteId: document.id })}
+                style={({ pressed }) => [styles.recentRow, pressed && styles.pressed]}
+              >
+                <View style={styles.recentText}>
+                  <Text style={styles.recentName} numberOfLines={1}>
+                    {document.title}
+                  </Text>
+                  <Text style={styles.recentMeta} numberOfLines={1}>
+                    {document.meta.siteUrl
+                      ? prettyUrl(document.meta.siteUrl)
+                      : `링크 미발급 · ${formatRelativeTime(document.updatedAt)}`}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={14} color={colors.textFaint} />
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+
+        <View style={{ height: spacing.xxl }} />
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+
+  if (embedded) {
+    return (
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+        {body}
       </SafeAreaView>
     );
   }
@@ -491,298 +500,12 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
       <BackHeader
-        title="홈페이지 만들기"
-        subtitle={director ? `${directorName} 본부장에게 맡겨주세요` : '본부장에게 맡겨주세요'}
+        eyebrow="SALES DIRECTOR"
+        title={siteId ? '영업 사이트 수정' : '내 가게 영업 사이트'}
+        subtitle={siteId ? '고치면 같은 링크에 바로 반영됩니다' : '4칸만 채우면 바로 완성됩니다'}
         onBack={nav.back}
       />
-      <SalesCardCapture ref={cardRef} />
-
-      {loading ? (
-        <View style={styles.center}>
-          <DirectorLoading message="저장된 내용을 불러오고 있어요." />
-        </View>
-      ) : (
-        <KeyboardAvoidingView
-          style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <ScrollView
-            contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
-            <Text style={styles.lede}>
-              맨 위 화면은 제가 먼저 만들어뒀습니다. 짧은 말만 주세요.
-            </Text>
-
-            {heroMode === 'photo' && photoUri ? (
-              <View
-                style={[
-                  styles.photoCard,
-                  { borderRadius: palette.radius, backgroundColor: palette.paper },
-                ]}
-              >
-                <Image source={{ uri: photoUri }} style={styles.photoPreview} resizeMode="cover" />
-                <View
-                  style={[
-                    styles.photoBand,
-                    palette.align === 'center' && styles.heroCenter,
-                  ]}
-                >
-                  <View
-                    style={[
-                      styles.heroRule,
-                      { backgroundColor: palette.accent },
-                      palette.align === 'center' && styles.heroRuleCenter,
-                    ]}
-                  />
-                  <Text style={[styles.heroKicker, { color: palette.accentInk }]}>
-                    {palette.kicker}
-                  </Text>
-                  <Text
-                    style={[
-                      styles.heroName,
-                      {
-                        color: palette.ink,
-                        fontWeight: palette.nameWeight === 800 ? '800' : '700',
-                        fontFamily:
-                          palette.display === 'serif'
-                            ? Platform.OS === 'ios'
-                              ? 'AppleMyungjo'
-                              : 'serif'
-                            : undefined,
-                        textAlign: palette.align,
-                      },
-                    ]}
-                  >
-                    {clean(name) || '가게 이름'}
-                  </Text>
-                  {clean(tagline) ? (
-                    <Text
-                      style={[
-                        styles.heroTagline,
-                        { color: palette.muted, textAlign: palette.align },
-                      ]}
-                    >
-                      {clean(tagline)}
-                    </Text>
-                  ) : null}
-                </View>
-              </View>
-            ) : (
-              <View
-                style={[
-                  styles.heroCard,
-                  {
-                    backgroundColor: palette.heroBg,
-                    borderRadius: palette.radius,
-                  },
-                  palette.align === 'center' && styles.heroCenter,
-                ]}
-              >
-                <Text
-                  aria-hidden
-                  style={[
-                    styles.heroMark,
-                    {
-                      color: palette.heroMark,
-                      fontFamily:
-                        palette.display === 'serif'
-                          ? Platform.OS === 'ios'
-                            ? 'AppleMyungjo'
-                            : 'serif'
-                          : undefined,
-                    },
-                  ]}
-                >
-                  {Array.from(clean(name) || '가')[0]}
-                </Text>
-                <View
-                  style={[
-                    styles.heroRule,
-                    {
-                      backgroundColor:
-                        palette.layout === 'poster' ? palette.heroInk : palette.accent,
-                    },
-                    palette.align === 'center' && styles.heroRuleCenter,
-                  ]}
-                />
-                <Text
-                  style={[
-                    styles.heroKicker,
-                    {
-                      color:
-                        palette.layout === 'poster'
-                          ? palette.heroMuted
-                          : palette.accentInk,
-                    },
-                  ]}
-                >
-                  {palette.kicker}
-                </Text>
-                <Text
-                  style={[
-                    styles.heroName,
-                    {
-                      color: palette.heroInk,
-                      fontWeight: palette.nameWeight === 800 ? '800' : '700',
-                      fontFamily:
-                        palette.display === 'serif'
-                          ? Platform.OS === 'ios'
-                            ? 'AppleMyungjo'
-                            : 'serif'
-                          : undefined,
-                      textAlign: palette.align,
-                    },
-                  ]}
-                >
-                  {clean(name) || '가게 이름'}
-                </Text>
-                {clean(tagline) ? (
-                  <Text
-                    style={[
-                      styles.heroTagline,
-                      { color: palette.heroMuted, textAlign: palette.align },
-                    ]}
-                  >
-                    {clean(tagline)}
-                  </Text>
-                ) : null}
-              </View>
-            )}
-
-            {heroMode === 'photo' && photoUri ? (
-              <View style={styles.heroActions}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="사진 바꾸기"
-                  onPress={() => void pickPhoto()}
-                  style={({ pressed }) => [styles.heroActionButton, pressed && styles.pressed]}
-                >
-                  <Text style={styles.heroActionText}>사진 바꾸기</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="자동 카드로 되돌리기"
-                  onPress={() => setHeroMode('auto')}
-                  style={({ pressed }) => [styles.heroActionButton, pressed && styles.pressed]}
-                >
-                  <Text style={styles.heroActionText}>자동 카드로 되돌리기</Text>
-                </Pressable>
-              </View>
-            ) : (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="내 사진 넣기"
-                onPress={() => void pickPhoto()}
-                style={({ pressed }) => [styles.photoPickButton, pressed && styles.pressed]}
-              >
-                <Ionicons name="image-outline" size={22} color={colors.text} />
-                <Text style={styles.photoPickText}>내 사진 넣기</Text>
-              </Pressable>
-            )}
-            <Text style={styles.heroNote}>
-              {heroMode === 'photo' && photoUri
-                ? '카카오톡 카드에도 이 사진이 나옵니다.'
-                : '이 카드가 홈페이지 맨 위와 카카오톡 카드에 나옵니다.'}
-            </Text>
-
-            <Text style={styles.label}>가게 이름</Text>
-            <TextInput
-              style={[styles.input, noFocusRing]}
-              accessibilityLabel="가게 이름"
-              value={name}
-              onChangeText={setName}
-              placeholder="가게 이름을 적어주세요"
-              placeholderTextColor={colors.textFaint}
-              maxLength={40}
-            />
-
-            <Text style={styles.label}>한 줄 소개</Text>
-            <TextInput
-              style={[styles.input, noFocusRing]}
-              accessibilityLabel="한 줄 소개"
-              value={tagline}
-              onChangeText={setTagline}
-              placeholder="짧은 한 문장이면 됩니다"
-              placeholderTextColor={colors.textFaint}
-              maxLength={80}
-            />
-
-            <Text style={styles.label}>자랑할 점 세 가지</Text>
-            {strengths.map((value, index) => (
-              <TextInput
-                key={`strength-${index}`}
-                style={[styles.input, styles.strengthInput, noFocusRing]}
-                accessibilityLabel={`자랑할 점 ${index + 1}`}
-                value={value}
-                onChangeText={(next) => setStrength(index, next)}
-                placeholder={`${index + 1}. 짧게 적어주세요`}
-                placeholderTextColor={colors.textFaint}
-                maxLength={40}
-              />
-            ))}
-
-            <Text style={styles.label}>가게 전화번호</Text>
-            <TextInput
-              style={[styles.input, noFocusRing]}
-              accessibilityLabel="가게 전화번호"
-              value={phone}
-              onChangeText={setPhone}
-              placeholder="010-0000-0000"
-              placeholderTextColor={colors.textFaint}
-              keyboardType="phone-pad"
-              maxLength={30}
-            />
-
-            {error ? (
-              <View style={styles.errorCard}>
-                <Text style={styles.error}>{error}</Text>
-                {saved ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="홈페이지 완성하기"
-                    onPress={() => void retryPublish()}
-                    style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
-                  >
-                    <Text style={styles.retryText}>홈페이지 완성하기</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            ) : null}
-
-            {busy ? <DirectorLoading message={busyStage ?? '잠깐만 기다려요. 내가 만들고 있어요.'} /> : null}
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="홈페이지 만들기"
-              onPress={() => void build()}
-              disabled={!canBuild}
-              style={({ pressed }) => [
-                styles.primary,
-                pressed && styles.pressed,
-                !canBuild && styles.primaryDisabled,
-              ]}
-            >
-              {busy ? (
-                <>
-                  <ActivityIndicator color={colors.onAccent} />
-                  <Text style={styles.primaryText}>{busyStage}</Text>
-                </>
-              ) : (
-                <>
-                  <Ionicons name="link" size={22} color={colors.onAccent} />
-                  <Text style={styles.primaryText}>홈페이지 만들기</Text>
-                </>
-              )}
-            </Pressable>
-            <Text style={styles.footerNote}>
-              누르시면 홈페이지, 예약 칸, 보낼 주소까지 제가 준비하겠습니다. 카톡으로 보내는 건 따로 눌러주세요.
-            </Text>
-            <View style={{ height: spacing.xxl }} />
-          </ScrollView>
-        </KeyboardAvoidingView>
-      )}
+      {body}
     </SafeAreaView>
   );
 }
@@ -791,214 +514,178 @@ const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
-  loadingText: { fontSize: 17, color: colors.textMuted },
+  loadingText: { fontSize: 12, color: colors.textMuted },
   content: {
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.lg,
     paddingBottom: spacing.xxl,
   },
-  lede: { fontSize: 18, lineHeight: 27, color: colors.text, marginBottom: spacing.lg },
-  photoCard: {
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  photoPreview: { width: '100%', height: 240 },
-  photoBand: { padding: spacing.xl, gap: spacing.sm },
-  heroCard: {
-    minHeight: 230,
-    justifyContent: 'center',
-    padding: spacing.xl,
-    gap: spacing.sm,
-    overflow: 'hidden',
-  },
-  heroCenter: { alignItems: 'center' },
-  heroMark: {
-    position: 'absolute',
-    right: -12,
-    top: 18,
-    fontSize: 150,
-    lineHeight: 160,
+  intro: { marginBottom: spacing.lg },
+  brandLine: {
+    fontSize: 10,
     fontWeight: '700',
+    letterSpacing: 2.2,
+    color: colors.textFaint,
   },
-  heroRule: { width: 36, height: 3, marginBottom: spacing.xs },
-  heroRuleCenter: { alignSelf: 'center' },
-  heroKicker: { fontSize: 14, fontWeight: '700', letterSpacing: 2.4 },
-  heroName: { fontSize: 34, lineHeight: 42, fontWeight: '700', color: colors.text },
-  heroTagline: { fontSize: 17, lineHeight: 26, color: colors.textMuted },
-  heroActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
-  heroActionButton: {
-    flex: 1,
-    minHeight: 56,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
-  },
-  heroActionText: { fontSize: 17, fontWeight: '700', color: colors.text, textAlign: 'center' },
-  photoPickButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    minHeight: 60,
-    marginTop: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surface,
-  },
-  photoPickText: { fontSize: 17, fontWeight: '700', color: colors.text },
-  heroNote: {
-    marginTop: spacing.sm,
-    fontSize: 17,
-    lineHeight: 25,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
-  label: {
-    fontSize: 17,
-    fontWeight: '700',
+  display: {
+    marginTop: 10,
+    fontSize: 27,
+    fontWeight: '600',
+    letterSpacing: -0.8,
     color: colors.text,
-    marginTop: spacing.xl,
+  },
+  lede: {
+    marginTop: spacing.sm,
+    fontSize: 12.5,
+    lineHeight: 20,
+    color: colors.textMuted,
+    maxWidth: 360,
+  },
+  eyebrowLine: {
+    marginTop: spacing.md,
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.9,
+    color: colors.textMuted,
+  },
+  toneGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: spacing.sm },
+  toneCard: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 9,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  toneCardActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+  toneLabel: { fontSize: 11.5, fontWeight: '600', letterSpacing: 0.05, color: colors.textMuted },
+  toneLabelActive: { color: colors.onAccent },
+  toneHint: {
+    marginTop: spacing.sm,
+    fontSize: 11,
+    lineHeight: 16,
+    color: colors.textFaint,
+  },
+  rule: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.divider,
+    marginTop: spacing.lg,
+    marginBottom: spacing.xs,
+  },
+  stepLabel: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    color: colors.textMuted,
+    marginTop: spacing.lg,
     marginBottom: spacing.sm,
   },
+  stepHint: {
+    fontSize: 10.5,
+    lineHeight: 16,
+    color: colors.textFaint,
+    marginTop: -spacing.xs,
+    marginBottom: spacing.sm,
+  },
+  required: { color: colors.danger, fontWeight: '700' },
+  fieldBlock: { gap: 5 },
+  fieldLabel: { fontSize: 10.5, color: colors.textFaint, letterSpacing: 0.1 },
   input: {
-    minHeight: 58,
+    minHeight: 46,
+    ...noFocusRing,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceMuted,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    fontSize: 17,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    fontSize: 14,
     color: colors.text,
   },
-  strengthInput: { marginBottom: spacing.sm },
-  errorCard: {
-    marginTop: spacing.lg,
-    padding: spacing.lg,
-    borderRadius: radius.md,
-    backgroundColor: colors.dangerSoft,
-    gap: spacing.md,
+  strengthRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: 6 },
+  strengthNumber: {
+    width: 18,
+    fontSize: 9.5,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    color: colors.textFaint,
   },
-  error: { fontSize: 17, lineHeight: 25, color: colors.danger },
-  retryButton: {
-    minHeight: 50,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
+  strengthInput: { flex: 1 },
+  photoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  photoThumb: { width: 64, height: 64, borderRadius: radius.md, backgroundColor: colors.surfaceMuted },
+  photoEmpty: { alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  photoActions: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
+  smallButton: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.borderStrong,
   },
-  retryText: { fontSize: 17, fontWeight: '700', color: colors.text },
+  smallButtonLabel: { fontSize: 11, fontWeight: '600', color: colors.text },
+  aiNote: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.xl,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
+  },
+  aiNoteText: { flex: 1, fontSize: 11, lineHeight: 17, color: colors.textMuted },
+  error: { marginTop: spacing.md, fontSize: 11.5, lineHeight: 17, color: colors.danger },
+  busyBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.lg,
+    padding: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
+  },
+  busyText: { fontSize: 11.5, fontWeight: '600', color: colors.text },
   primary: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.xl,
-    minHeight: 64,
+    gap: 6,
+    marginTop: spacing.lg,
+    height: 50,
     borderRadius: radius.md,
     backgroundColor: colors.accent,
-    paddingHorizontal: spacing.lg,
   },
   primaryDisabled: { opacity: 0.3 },
-  primaryText: { fontSize: 18, fontWeight: '700', color: colors.onAccent, textAlign: 'center' },
-  secondary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.md,
-    minHeight: 60,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surface,
-  },
-  secondaryText: { fontSize: 17, fontWeight: '700', color: colors.text },
+  primaryText: { fontSize: 14, fontWeight: '700', letterSpacing: 0.1, color: colors.onAccent },
   footerNote: {
     marginTop: spacing.md,
-    fontSize: 17,
-    lineHeight: 25,
-    color: colors.textMuted,
+    fontSize: 10.5,
+    lineHeight: 16,
+    color: colors.textFaint,
     textAlign: 'center',
   },
-  resultCard: {
-    alignItems: 'center',
-    padding: spacing.xl,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surfaceMuted,
-    gap: spacing.md,
+  recentBlock: {
+    marginTop: spacing.xl,
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.divider,
   },
-  resultIcon: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  resultTitle: {
-    fontSize: 25,
-    lineHeight: 34,
+  recentTitle: {
+    fontSize: 10.5,
     fontWeight: '700',
-    color: colors.text,
-    textAlign: 'center',
-  },
-  resultBody: { fontSize: 17, lineHeight: 26, color: colors.textMuted, textAlign: 'center' },
-  linkRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'stretch',
-    gap: spacing.md,
-  },
-  resultUrl: { flex: 1, fontSize: 17, lineHeight: 24, fontWeight: '600', color: colors.text },
-  linkCopyButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    minHeight: 62,
-    minWidth: 104,
-    borderRadius: radius.md,
-    backgroundColor: colors.accent,
-    paddingHorizontal: spacing.lg,
-  },
-  linkCopyLabel: { fontSize: 18, fontWeight: '700', color: colors.onAccent },
-  textActions: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: spacing.xxl,
-    marginTop: spacing.xl,
-  },
-  textAction: { fontSize: 17, fontWeight: '700', color: colors.textMuted, paddingVertical: spacing.sm },
-  copyButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.xl,
-    minHeight: 68,
-    borderRadius: radius.md,
-    backgroundColor: colors.accent,
-    paddingHorizontal: spacing.lg,
-  },
-  copyButtonText: { fontSize: 19, fontWeight: '800', color: colors.onAccent },
-  copiedNote: {
-    marginTop: spacing.md,
-    fontSize: 17,
-    lineHeight: 25,
+    letterSpacing: 0.5,
     color: colors.textMuted,
-    textAlign: 'center',
+    marginBottom: spacing.xs,
   },
-  copyError: {
-    marginTop: spacing.md,
-    fontSize: 17,
-    lineHeight: 25,
-    color: colors.danger,
-    textAlign: 'center',
+  recentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.divider,
   },
-  pressed: { opacity: 0.65 },
+  recentText: { flex: 1, gap: 2 },
+  recentName: { fontSize: 13, fontWeight: '600', color: colors.text },
+  recentMeta: { fontSize: 10.5, color: colors.textFaint },
+  pressed: { opacity: 0.7 },
 });

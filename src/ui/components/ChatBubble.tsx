@@ -26,21 +26,19 @@ export function ChatBubble({ message, staff, showStaffName, onOpenAction }: Chat
   }
 
   const author = staff?.find((member) => member.id === message.staffId) ?? null;
-  // 현재 직원 이름을 우선해 옛 스냅샷 이름(예: 개편 전 기본값)이 다시 보이지 않게 한다.
-  const displayName = author?.name ?? message.staffName;
 
   return (
     <View testID="chat-bubble-assistant" style={[styles.row, styles.rowAssistant]}>
       <View style={styles.assistantWrap}>
-        {showStaffName && displayName ? (
+        {showStaffName && message.staffName ? (
           <View style={styles.staffLine}>
             <Monogram
-              name={displayName}
-              seed={message.staffId ?? displayName}
+              name={message.staffName}
+              seed={message.staffId ?? message.staffName}
               color={author?.color}
               size={18}
             />
-            <Text style={styles.staffName}>{displayName}</Text>
+            <Text style={styles.staffName}>{message.staffName}</Text>
             {author?.role ? <Text style={styles.staffRole}>{author.role}</Text> : null}
           </View>
         ) : null}
@@ -70,13 +68,13 @@ const styles = StyleSheet.create({
   assistantWrap: { maxWidth: '96%', gap: 6 },
   staffLine: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 2 },
   staffName: {
-    fontSize: 14,
+    fontSize: 11.5,
     fontWeight: '600',
     letterSpacing: 0.2,
     color: colors.text,
   },
   staffRole: {
-    fontSize: 14,
+    fontSize: 10.5,
     letterSpacing: 0.1,
     color: colors.textFaint,
   },
@@ -99,13 +97,13 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   userText: {
-    fontSize: 15.5,
+    fontSize: 14,
     lineHeight: 21,
     letterSpacing: -0.1,
     color: colors.bubbleUserText,
   },
   assistantText: {
-    fontSize: 15,
+    fontSize: 13.5,
     lineHeight: 21,
     letterSpacing: -0.1,
     color: colors.bubbleAiText,

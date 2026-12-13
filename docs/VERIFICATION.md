@@ -195,3 +195,57 @@ cd android && ./gradlew assembleDebug   # 6번 (JDK·SDK 필요)
 - CI 첫 실행에서 Gradle 플러그인(`org.gradle.toolchains.foojay-resolver-convention`) 해석이
   일시적으로 실패(run `48810626689`, 1분)했고 **재실행으로 통과**했습니다. 저장소 문제가 아니라
   plugins.gradle.org 일시 장애로 보이며, 같은 커밋의 재실행(`48812611073`)은 13분 25초에 성공했습니다.
+
+## v4.2 (아비 영업본부장 · 실제 링크 · 발송 키트) 검증 — 2026-12-13
+
+대상: `versionName 4.2.0` / `versionCode 8`. 첫 탭이 **아비 영업본부장**이 되고, 만든
+홈페이지에 **실제 https 링크**가 붙으며, 손님 문자·카톡에 보낼 **인사말과 홍보 카드**까지
+한 화면(발송 키트)에서 나간다.
+
+### 호스팅 — 진짜로 열리는 주소
+
+| 항목 | 내용 |
+| --- | --- |
+| 구현 | Cloudflare Worker + KV (`worker/`) — 서버·도메인·고정비 없음 |
+| 주소 | `https://abi-sites.songa5785.workers.dev` |
+| 발급 | `POST /api/site` `{html, cover}` → `{ok, id, url, key}` (id 8자) |
+| 수정 | `PUT /api/site/{id}` `{html, cover, key}` — key는 SHA-256 해시로만 저장 |
+| 확인 | v4.1 샘플 페이지 POST → `…/63nxkm9b` GET **200 text/html**, og:title·og:description 유지 |
+| 링크 미리보기 | og:url·**og:image(1080×1350)**·twitter:card를 서버가 덧붙임, `/cover.jpg` **200 image/jpeg 68KB** |
+| 한도 | IP당 하루 120회, HTML 900KB, 커버 1.5MB |
+
+### 오프라인 테스트 (`npm test`, 8단계)
+
+| # | 확인 | 결과 |
+| --- | --- | --- |
+| 1 | `npx tsc --noEmit` | **통과** (오류 0) |
+| 2~4 | 스키마·라우팅·승인 정책 | **통과** (6 checks) |
+| 5~6 | 1페이지 영업 사이트 렌더러 | **통과** (12 checks) |
+| 7~8 | **v4.2 발송 키트** — 인사말(상호·강점·전화 유지, 링크 없음, 업종 문구), 이모지·마크다운 제거, 카드 캔버스(1080×1350·외부 자원 0·JSON 이스케이프), 링크 표시 도우미, 톤 색 | **통과** (10 checks) |
+
+### Playwright 390×844 (`.verify/preview_check_v42.py`) — **45/45 통과**
+
+1. 첫 실행 온보딩 문구가 "아비 영업본부장 … 인사말·홍보 카드"로 바뀜
+2. 앱을 열면 **첫 탭이 홈페이지** — 스크롤 없이 상호 칸부터 보임, 탭 6개(홈페이지·직원·대화·문서·앱·할일·회사)
+3. 4칸 입력 + 대표 사진(선택) → `홈페이지 만들고 링크 받기`
+4. 결과 화면 01에 **실제 링크**(`abi-sites.…/3spvu85h`) → 파이썬이 직접 GET **200**, og:title·description·url·tel 링크 확인
+5. `링크 복사` 확인 문구, `열어보기` 활성
+6. 인사말 자동 작성(상호·강점·전화 포함, 링크·이모지 없음), `인사말+링크 복사` 확인 문구, `카톡·문자` 버튼
+7. 홍보 카드 **1080×1350 JPEG**가 실제로 그려져 화면에 표시(4:5), 공유/저장 버튼 활성
+8. 카톡 미리보기 이미지 `/cover.jpg` **200 image/jpeg 68KB**, og:image가 그 주소를 가리킴
+9. 미리보기 iframe에 가게 페이지 렌더(tel: 링크·강점 유지), 보조 수단(HTML 파일·코드·PDF) 유지
+10. **수정 → 같은 링크에 반영(PUT)**: 전화번호를 010-9999-8888로 고쳐 다시 만들자 **주소 동일**, 페이지에 새 번호 반영
+11. 보관함에 링크와 함께 표시, 콘솔 오류 **0** · 페이지 오류 **0**
+
+스크린샷: `downloads/abi-v42-onboarding.png`, `abi-v42-sales-home.png`, `abi-v42-builder.png`,
+`abi-v42-sendkit.png`, `abi-v42-sendkit-lower.png`, `abi-v42-card.png`, `abi-v42-updated.png`,
+`abi-v42-cover.jpg`, `abi-v42-published.html`
+
+### 앱 아이콘 비율 보정 (실기기 피드백)
+
+- 증상: 삼성 스쿼클 마스크 안에서 `ABI` 글자가 테두리에 바짝 닿아 답답함.
+- 원인: `adaptive-icon.png`(foreground)가 아이콘 판 전체를 담고 있어 글자가 아이콘 폭의 82%를 차지.
+- 조치: 원본 3D 글자만 알파로 분리(`scripts/make_icon_v42.py`) → **adaptive 60% · 레거시 62%**로 축소·정중앙,
+  66% safe zone 안에 여백 확보. 배경은 웜 아이보리 `#FAF7F2`(adaptive·스플래시 배경색도 동일).
+  테마 아이콘(monochrome)·스플래시·파비콘도 같은 비율로 다시 생성.
+- 확인: `downloads/abi-v42-icon-compare.png`(이전/레거시/스쿼클/원형), `abi-v42-icon-masks.png`.

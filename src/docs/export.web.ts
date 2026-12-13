@@ -1,6 +1,4 @@
 import type { ExportResult } from './export';
-import { renderSalesCardHtml } from './salesTemplate';
-import type { SalesCopy, SalesSiteInput } from './salesTemplate';
 
 function withPrintFrame(html: string, title: string): Promise<void> {
   return new Promise((resolve) => {
@@ -71,55 +69,47 @@ export async function shareHtmlFile(
   }
 }
 
-/** Browser: share the PNG file when possible, otherwise download it. */
-export async function sharePngDataUrl(
+function downloadDataUrl(dataUrl: string, fileName: string): void {
+  const anchor = document.createElement('a');
+  anchor.href = dataUrl;
+  anchor.download = fileName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+}
+
+/** Browser: hand the card image to the download folder (or the share sheet). */
+export async function shareImage(
   dataUrl: string,
   fileName: string,
   title: string
 ): Promise<ExportResult> {
   try {
-    if (!/^data:image\/png;base64,/.test(dataUrl)) {
-      return { ok: false, message: '사진 카드를 만들지 못했습니다.' };
-    }
-    const safe =
-      fileName
-        .replace(/[\\/:*?"<>|\n\r]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 40) || 'sales-card';
-    const blob = await (await fetch(dataUrl)).blob();
-    const file = new File([blob], `${safe}.png`, { type: 'image/png' });
+    const name = `${fileName.replace(/[\\/:*?"<>|\n\r]/g, ' ').trim().slice(0, 40) || 'abi-card'}.jpg`;
     const nav = navigator as Navigator & {
-      canShare?: (data: { files: File[] }) => boolean;
+      canShare?: (data: { files?: File[] }) => boolean;
       share?: (data: { title?: string; files?: File[] }) => Promise<void>;
     };
-    if (nav.canShare?.({ files: [file] }) && nav.share) {
-      await nav.share({ title, files: [file] });
-      return { ok: true, message: '사진 카드를 공유했습니다.' };
+    if (nav.share && nav.canShare) {
+      const blob = await (await fetch(dataUrl)).blob();
+      const file = new File([blob], name, { type: 'image/jpeg' });
+      if (nav.canShare({ files: [file] })) {
+        await nav.share({ title, files: [file] });
+        return { ok: true, message: '홍보 카드를 공유했습니다.' };
+      }
     }
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `${safe}.png`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-    return { ok: true, message: `${safe}.png 파일로 저장했습니다.` };
+    downloadDataUrl(dataUrl, name);
+    return { ok: true, message: '홍보 카드를 이미지 파일로 저장했습니다.' };
   } catch (caught) {
     return {
       ok: false,
-      message: caught instanceof Error ? caught.message : '사진 카드를 공유하지 못했습니다.',
+      message: caught instanceof Error ? caught.message : '이미지를 저장하지 못했습니다.',
     };
   }
 }
 
-export async function shareSalesCardPdf(
-  input: SalesSiteInput,
-  copy: SalesCopy | undefined,
-  title: string
-): Promise<ExportResult> {
-  return printHtml(renderSalesCardHtml(input, copy), title);
+export async function saveImage(dataUrl: string, fileName: string): Promise<ExportResult> {
+  return shareImage(dataUrl, fileName, fileName);
 }
 
 export async function shareText(text: string, title: string): Promise<ExportResult> {

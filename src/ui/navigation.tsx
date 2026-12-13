@@ -5,21 +5,35 @@ import { BackHandler } from 'react-native';
 import type { DocumentKind } from '../store/types';
 
 export type RootTabParamList = {
-  Home: undefined;
-  Vault: undefined;
-  Shop: undefined;
+  Sales: undefined;
+  Staff: undefined;
+  Chat: undefined;
+  Studio: undefined;
+  Tasks: undefined;
+  Settings: undefined;
 };
 
 export type TabNavigation = {
   navigate: (name: keyof RootTabParamList) => void;
 };
 
-export const TAB_ORDER: Array<keyof RootTabParamList> = ['Home', 'Vault', 'Shop'];
+/** v4.2 — 영업본부장의 홈페이지가 첫 탭이다. */
+export const TAB_ORDER: Array<keyof RootTabParamList> = [
+  'Sales',
+  'Staff',
+  'Chat',
+  'Studio',
+  'Tasks',
+  'Settings',
+];
 
 export const TAB_LABELS: Record<keyof RootTabParamList, string> = {
-  Home: '홈',
-  Vault: '보관함',
-  Shop: '내 가게',
+  Sales: '홈페이지',
+  Staff: '직원',
+  Chat: '대화',
+  Studio: '문서·앱',
+  Tasks: '할일',
+  Settings: '회사',
 };
 
 /**
@@ -30,27 +44,21 @@ export const TAB_LABELS: Record<keyof RootTabParamList, string> = {
  * from an overlay keeps the tab the owner was on.
  */
 export type AppRoute =
-  | { key: string; name: 'chat'; staffId: string | null; initialText?: string }
-  | { key: string; name: 'write'; mode: 'sns' | 'cs'; initialText?: string }
-  | { key: string; name: 'quote'; initialText?: string }
+  | { key: string; name: 'chat'; staffId: string | null }
   | { key: string; name: 'composer'; mode: 'document' | 'miniapp'; kind?: DocumentKind; templateId?: string }
   | { key: string; name: 'viewer'; documentId: string }
   | { key: string; name: 'miniapp'; appId: string }
-  /** 한장 홈페이지: 사진·짧은 말 → 링크 발급 → 카카오톡 공유. */
+  /** v4.1 · 1페이지 영업 사이트: 4칸 입력 → 미리보기 → 파일 공유. */
   | { key: string; name: 'salesBuilder'; siteId?: string }
-  | { key: string; name: 'salesSite'; siteId: string }
-  | { key: string; name: 'reservations'; siteId: string };
+  | { key: string; name: 'salesSite'; siteId: string };
 
 export type RouteInput =
-  | { name: 'chat'; staffId: string | null; initialText?: string }
-  | { name: 'write'; mode: 'sns' | 'cs'; initialText?: string }
-  | { name: 'quote'; initialText?: string }
+  | { name: 'chat'; staffId: string | null }
   | { name: 'composer'; mode: 'document' | 'miniapp'; kind?: DocumentKind; templateId?: string }
   | { name: 'viewer'; documentId: string }
   | { name: 'miniapp'; appId: string }
   | { name: 'salesBuilder'; siteId?: string }
-  | { name: 'salesSite'; siteId: string }
-  | { name: 'reservations'; siteId: string };
+  | { name: 'salesSite'; siteId: string };
 
 interface NavValue {
   stack: AppRoute[];

@@ -28,10 +28,6 @@ function check(name, run) {
 }
 
 const baseInput = {
-  photoUrl: 'https://example.com/shop.jpg',
-  publicUrl: 'https://example.com/s/shop',
-  reservationEndpoint: 'https://example.com/api/reservations?slug=shop',
-  directorName: '본부장',
   businessName: '모모네 빵집',
   tagline: '매일 아침 굽는 무첨가 빵',
   strengths: ['매일 아침 직접 굽습니다', '주차·포장이 편합니다', '예약 손님은 대기 없이'],
@@ -81,10 +77,7 @@ check('page renders the four answers', () => {
 });
 
 check('contact rows are real links', () => {
-  const html = renderSalesSite(
-    { ...baseInput, reservationEndpoint: undefined },
-    localSalesCopy(baseInput)
-  );
+  const html = renderSalesSite(baseInput, localSalesCopy(baseInput));
   assert.ok(html.includes('href="tel:01012345678"'), 'phone dials');
   assert.ok(html.includes('href="https://blog.naver.com/momobakery"'), 'naver opens');
   assert.ok(
@@ -94,47 +87,32 @@ check('contact rows are real links', () => {
   assert.ok(html.includes('data-copy="@momobakery"'), 'kakao id is copyable');
 });
 
-check('photo, OG card and reservation form are on the one page', () => {
-  const html = renderSalesSite(baseInput, localSalesCopy(baseInput));
-  assert.ok(html.includes('class="hero-photo"'), 'hero photo');
-  assert.ok(html.includes('property="og:image"'), 'kakao preview image');
-  assert.ok(html.includes('property="og:url"'), 'kakao preview url');
-  assert.ok(html.includes('id="reserve-form"'), 'reservation form');
-  assert.ok(html.includes('name="customerName"'), 'customer name field');
-  assert.ok(html.includes('name="phone"'), 'phone field');
-  assert.ok(html.includes('name="date"'), 'date field');
-  assert.ok(html.includes('name="time"'), 'time field');
-  assert.ok(!html.includes('font-size: 13px'), 'no small text');
-});
-
 check('booking link becomes the main call to action', () => {
   const html = renderSalesSite(baseInput, localSalesCopy(baseInput));
   assert.ok(html.includes('예약하기'), 'hero + sticky bar use 예약하기');
   const withoutBooking = renderSalesSite(
-    { ...baseInput, booking: '', reservationEndpoint: undefined },
+    { ...baseInput, booking: '' },
     localSalesCopy({ ...baseInput, booking: '' })
   );
   assert.ok(withoutBooking.includes('전화 주문 · 문의'), 'falls back to the tone CTA');
 });
 
-check('bakery theme: cream paper, serif signboard, no gradient', () => {
+check('white luxury shell: paper white, one hairline system', () => {
   const html = renderSalesSite(baseInput, localSalesCopy(baseInput));
-  assert.ok(html.includes('data-theme="oven"'), '빵집은 oven 테마');
-  assert.ok(html.includes('--paper:#FBF7EF'), 'cream paper token');
-  assert.ok(html.includes('display-serif'), 'serif headline');
+  assert.ok(html.includes('background: #FFFFFF'));
+  assert.ok(html.includes('#EFEFEB'), 'hairline rules');
   assert.ok(!/linear-gradient/i.test(html), 'no glossy gradient');
-  assert.ok(!html.includes('class="card"'), 'no three-card row');
 });
 
-check('industry changes the whole design, not only colour', () => {
-  const bakery = renderSalesSite(baseInput, localSalesCopy(baseInput));
-  const carwashInput = { ...baseInput, businessName: '반짝 세차장', tagline: '손세차 전문' };
-  const carwash = renderSalesSite(carwashInput, localSalesCopy(carwashInput));
-  assert.ok(bakery.includes('data-theme="oven"'));
-  assert.ok(carwash.includes('data-theme="auto"'));
-  assert.ok(carwash.includes('layout-poster'), '세차장은 어두운 간판 구성');
-  assert.ok(carwash.includes('display-sans'));
-  assert.ok(!carwash.includes('--paper:#FBF7EF'), 'no leftover bakery paper');
+check('industry tone changes the accent colour only', () => {
+  const store = renderSalesSite(baseInput, localSalesCopy(baseInput));
+  const b2b = renderSalesSite(
+    { ...baseInput, tone: 'b2b' },
+    localSalesCopy({ ...baseInput, tone: 'b2b' })
+  );
+  assert.ok(store.includes('#FADCD9'), 'store = peach');
+  assert.ok(b2b.includes('#D5EFE3'), 'b2b = mint');
+  assert.ok(!b2b.includes('#FADCD9'), 'no leftover peach in b2b');
 });
 
 check('owner input is escaped, never executed', () => {
@@ -170,8 +148,8 @@ check('empty page still renders without broken sections', () => {
 check('plain text version carries the essentials', () => {
   const text = salesPlainText(baseInput, localSalesCopy(baseInput));
   assert.ok(text.includes('모모네 빵집'));
-  assert.ok(text.includes('자랑할 점'));
-  assert.ok(text.includes('연락처'));
+  assert.ok(text.includes('■ 핵심 강점'));
+  assert.ok(text.includes('■ 연락처'));
   assert.ok(text.includes('전화 010-1234-5678'));
 });
 

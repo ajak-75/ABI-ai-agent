@@ -35,13 +35,13 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   title: {
-    fontSize: 15,
+    fontSize: 12.5,
     fontWeight: '600',
     letterSpacing: 0.8,
     color: colors.text,
   },
   caption: {
-    fontSize: 14,
+    fontSize: 11,
     letterSpacing: 0.1,
     color: colors.textFaint,
   },

@@ -31,14 +31,14 @@ const styles = StyleSheet.create({
     marginBottom: spacing.xs,
   },
   title: {
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: '600',
     letterSpacing: -0.2,
     color: colors.text,
     textAlign: 'center',
   },
   description: {
-    fontSize: 15,
+    fontSize: 12.5,
     lineHeight: 19,
     color: colors.textMuted,
     textAlign: 'center',

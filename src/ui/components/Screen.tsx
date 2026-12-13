@@ -46,7 +46,7 @@ export function Screen({ title, subtitle, headerRight, children }: ScreenProps) 
       <View style={styles.header}>
         <View style={styles.headerText}>
           <Pressable
-            accessibilityLabel="앱 이름 바꾸기"
+            accessibilityLabel="회사 이름(CEO 타이틀) 바꾸기"
             onPress={open}
             hitSlop={8}
             style={({ pressed }) => [styles.brandRow, pressed && styles.pressed]}
@@ -67,10 +67,10 @@ export function Screen({ title, subtitle, headerRight, children }: ScreenProps) 
       <Modal visible={editing} transparent animationType="fade" onRequestClose={() => setEditing(false)}>
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalEyebrow}>앱 이름</Text>
-            <Text style={styles.modalTitle}>상단 이름</Text>
+            <Text style={styles.modalEyebrow}>CEO 타이틀</Text>
+            <Text style={styles.modalTitle}>내 회사 이름</Text>
             <Text style={styles.modalHint}>
-              화면 맨 위에 보이는 이름입니다. 예: ABI
+              직원들이 이 이름으로 보고합니다. 예: 모모CEO, 단짠 스튜디오, ABI
             </Text>
             <TextInput
               style={styles.modalInput}
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     marginTop: 4,
-    fontSize: 14.5,
+    fontSize: 12,
     letterSpacing: 0.1,
     color: colors.textMuted,
   },
@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   modalEyebrow: {
-    fontSize: 14,
+    fontSize: 10,
     fontWeight: '600',
     letterSpacing: 2,
     color: colors.textFaint,
@@ -185,7 +185,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   modalHint: {
-    fontSize: 14.5,
+    fontSize: 12,
     lineHeight: 18,
     color: colors.textMuted,
   },
@@ -197,7 +197,7 @@ const styles = StyleSheet.create({
     borderColor: colors.borderStrong,
     backgroundColor: colors.surfaceMuted,
     paddingHorizontal: spacing.md,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '600',
     color: colors.text,
     marginTop: spacing.sm,
@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
     borderColor: colors.borderStrong,
   },
   modalCancelText: {
-    fontSize: 15.5,
+    fontSize: 14,
     fontWeight: '600',
     color: colors.textMuted,
   },
@@ -227,7 +227,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
   modalSaveText: {
-    fontSize: 15.5,
+    fontSize: 14,
     fontWeight: '600',
     color: colors.onAccent,
   },

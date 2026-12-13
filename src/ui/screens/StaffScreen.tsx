@@ -65,7 +65,7 @@ export function StaffScreen() {
       >
         {/* v4.1 — the app's headline job, one tap from the home tab. */}
         <Pressable
-          accessibilityLabel="홈페이지 만들고 주소 보내기"
+          accessibilityLabel="1페이지 영업 사이트 만들기"
           onPress={() => nav.push({ name: 'salesBuilder' })}
           style={({ pressed }) => [styles.salesEntry, pressed && styles.pressed]}
         >
@@ -73,9 +73,9 @@ export function StaffScreen() {
             <Ionicons name="globe-outline" size={17} color={colors.text} />
           </View>
           <View style={styles.salesText}>
-            <Text style={styles.salesEyebrow}>1PAGE SALES SITE</Text>
-            <Text style={styles.salesTitle}>홈페이지 주소 보내기</Text>
-            <Text style={styles.salesCaption}>상호·소개·강점 3·연락처, 4칸이면 완성</Text>
+            <Text style={styles.salesEyebrow}>ABI SALES DIRECTOR</Text>
+            <Text style={styles.salesTitle}>내 가게 홈페이지</Text>
+            <Text style={styles.salesCaption}>4칸이면 실제 링크·인사말·홍보 카드까지</Text>
           </View>
           <Ionicons name="chevron-forward" size={15} color={colors.textFaint} />
         </Pressable>
@@ -136,7 +136,7 @@ export function StaffScreen() {
         )}
 
         <Text style={styles.footerNote}>
-          필요한 정보만 확인해서 답하고, 확인되지 않은 수치는 지어내지 않습니다.
+          모든 직원은 답변 전에 실시간 서치를 하고, 확인되지 않은 수치는 [미확인]으로 보고합니다.
         </Text>
       </ScrollView>
 
@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   hireLabel: {
-    fontSize: 14,
+    fontSize: 11.5,
     fontWeight: '600',
     letterSpacing: 0.2,
     color: colors.onAccent,
@@ -199,35 +199,35 @@ const styles = StyleSheet.create({
   },
   salesText: { flex: 1, gap: 1 },
   salesEyebrow: {
-    fontSize: 14,
+    fontSize: 8.5,
     fontWeight: '700',
     letterSpacing: 1.6,
     color: colors.textFaint,
   },
   salesTitle: {
-    fontSize: 15.5,
+    fontSize: 14,
     fontWeight: '600',
     letterSpacing: -0.2,
     color: colors.text,
   },
-  salesCaption: { fontSize: 14, letterSpacing: 0.05, color: colors.textMuted },
+  salesCaption: { fontSize: 10.5, letterSpacing: 0.05, color: colors.textMuted },
   staffCard: { gap: spacing.sm },
   staffHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   staffTitleBlock: { flex: 1, gap: 2 },
   staffName: {
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '600',
     letterSpacing: -0.3,
     color: colors.text,
   },
   staffRole: {
-    fontSize: 14,
+    fontSize: 11.5,
     letterSpacing: 0.2,
     color: colors.textMuted,
   },
   switchBlock: { justifyContent: 'center' },
   duties: {
-    fontSize: 15,
+    fontSize: 12.5,
     lineHeight: 19,
     color: colors.textMuted,
   },
@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
   },
   editButton: { paddingVertical: 6, paddingHorizontal: 2 },
   editLabel: {
-    fontSize: 14.5,
+    fontSize: 12,
     fontWeight: '600',
     letterSpacing: 0.3,
     color: colors.textMuted,
@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
   },
   talkLabel: {
-    fontSize: 14.5,
+    fontSize: 12,
     fontWeight: '600',
     letterSpacing: 0.2,
     color: colors.onAccent,
@@ -275,14 +275,14 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   emptyBody: {
-    fontSize: 15,
+    fontSize: 12.5,
     lineHeight: 19,
     color: colors.textMuted,
     textAlign: 'center',
   },
   emptyButton: { marginTop: spacing.md, minWidth: 180 },
   footerNote: {
-    fontSize: 14,
+    fontSize: 10.5,
     lineHeight: 16,
     letterSpacing: 0.1,
     color: colors.textFaint,

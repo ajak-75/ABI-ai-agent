@@ -22,7 +22,6 @@ export function DocumentViewerScreen({ documentId }: { documentId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -31,11 +30,11 @@ export function DocumentViewerScreen({ documentId }: { documentId: string }) {
         const store = await getStore();
         const found = await store.getDocument(documentId);
         if (cancelled) return;
-        if (!found) setError('만든 것을 찾지 못했어요. 보관함에서 지워졌을 수 있어요.');
+        if (!found) setError('문서를 찾지 못했습니다. 보관함에서 삭제되었을 수 있습니다.');
         else setDocument(found);
       } catch (caught) {
         if (!cancelled) {
-          setError(caught instanceof Error ? caught.message : '불러오지 못했어요.');
+          setError(caught instanceof Error ? caught.message : '문서를 불러오지 못했습니다.');
         }
       }
     })();
@@ -56,14 +55,13 @@ export function DocumentViewerScreen({ documentId }: { documentId: string }) {
     const next = await store.updateDocument(document.id, { favorite: !document.favorite });
     if (next) setDocument(next);
     bumpVersion();
-    setNotice(next?.favorite ? '즐겨찾기에 넣었어요.' : '즐겨찾기에서 뺐어요.');
+    setNotice(next?.favorite ? '즐겨찾기에 저장했습니다.' : '즐겨찾기를 해제했습니다.');
   };
 
   const copyText = async () => {
     if (!document) return;
     await Clipboard.setStringAsync(document.text);
-    setCopied(true);
-    setNotice('복사했어요. 붙여넣어 쓰세요.');
+    setNotice('문서 텍스트를 복사했습니다.');
   };
 
   const print = async () => {
@@ -104,7 +102,9 @@ export function DocumentViewerScreen({ documentId }: { documentId: string }) {
         title={document?.title ?? '문서 미리보기'}
         subtitle={
           document
-            ? `${document.staffName ? `${document.staffName} 본부장 · ` : ''}${formatRelativeTime(document.updatedAt)}`
+            ? `${document.staffName ? `${document.staffName} · ` : ''}${formatRelativeTime(
+                document.updatedAt
+              )} · ${document.meta.generatedBy === 'auto' ? 'AI 작성' : '내장 편집기'}`
             : undefined
         }
         onBack={nav.back}
@@ -134,29 +134,21 @@ export function DocumentViewerScreen({ documentId }: { documentId: string }) {
 
       {document ? (
         <>
-          <View style={styles.copyWrap}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="결과 복사하기"
-              onPress={() => void copyText()}
-              style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
-            >
-              <Ionicons
-                name={copied ? 'checkmark-circle' : 'copy-outline'}
-                size={24}
-                color={colors.onAccent}
-              />
-              <Text style={styles.copyLabel}>{copied ? '복사했어요' : '복사하기'}</Text>
-            </Pressable>
-          </View>
-
           <View style={styles.actionBar}>
+            <Pressable
+              accessibilityLabel="문서 복사"
+              onPress={() => void copyText()}
+              style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
+            >
+              <Ionicons name="copy-outline" size={13} color={colors.textMuted} />
+              <Text style={styles.actionLabel}>복사</Text>
+            </Pressable>
             <Pressable
               accessibilityLabel="PDF 인쇄"
               onPress={() => void print()}
               style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
             >
-              <Ionicons name="print-outline" size={20} color={colors.textMuted} />
+              <Ionicons name="print-outline" size={13} color={colors.textMuted} />
               <Text style={styles.actionLabel}>PDF·인쇄</Text>
             </Pressable>
             <Pressable
@@ -164,11 +156,11 @@ export function DocumentViewerScreen({ documentId }: { documentId: string }) {
               onPress={() => void share()}
               style={({ pressed }) => [styles.action, pressed && styles.actionPressed]}
             >
-              <Ionicons name="share-outline" size={20} color={colors.textMuted} />
-              <Text style={styles.actionLabel}>공유하기</Text>
+              <Ionicons name="share-outline" size={13} color={colors.textMuted} />
+              <Text style={styles.actionLabel}>공유</Text>
             </Pressable>
             <Text style={styles.savedAt} numberOfLines={1}>
-              {isMarketingKind(document.kind) ? '판매·발표물' : '회사 서류'} · 이 폰에 저장돼 있어요
+              {isMarketingKind(document.kind) ? '판매·발표물' : '회사 서류'} · 기기 저장
             </Text>
           </View>
 
@@ -192,29 +184,18 @@ export function DocumentViewerScreen({ documentId }: { documentId: string }) {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
-  error: { fontSize: 17, lineHeight: 24, color: colors.danger, textAlign: 'center' },
+  error: { fontSize: 12.5, lineHeight: 19, color: colors.danger, textAlign: 'center' },
   iconButton: {
     width: 30,
     height: 32,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  copyWrap: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm },
-  copyButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    minHeight: 62,
-    borderRadius: radius.md,
-    backgroundColor: colors.accent,
-  },
-  copyLabel: { fontSize: 18, fontWeight: '700', color: colors.onAccent },
   actionBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
+    gap: 6,
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.divider,
@@ -222,21 +203,21 @@ const styles = StyleSheet.create({
   action: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: 52,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
+    gap: 4,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.borderStrong,
   },
   actionPressed: { backgroundColor: colors.surfaceMuted },
-  actionLabel: { fontSize: 17, fontWeight: '600', letterSpacing: 0.1, color: colors.text },
-  savedAt: { flex: 1, textAlign: 'right', fontSize: 14, color: colors.textFaint },
+  actionLabel: { fontSize: 10.5, fontWeight: '600', letterSpacing: 0.1, color: colors.text },
+  savedAt: { flex: 1, textAlign: 'right', fontSize: 9.5, color: colors.textFaint },
   noticeBar: {
     paddingHorizontal: spacing.xl,
     paddingVertical: 7,
     backgroundColor: colors.successSoft,
   },
-  noticeText: { fontSize: 15, fontWeight: '600', color: colors.success, textAlign: 'center' },
+  noticeText: { fontSize: 11, fontWeight: '600', color: colors.success, textAlign: 'center' },
   pressed: { opacity: 0.6 },
 });

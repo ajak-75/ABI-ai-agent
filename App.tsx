@@ -12,25 +12,30 @@ import { colors, spacing } from './src/theme';
 import { AppProvider, useApp } from './src/ui/AppContext';
 import { AppNavProvider, TAB_LABELS, useAppNav } from './src/ui/navigation';
 import type { RootTabParamList } from './src/ui/navigation';
+import { PromoCardHost } from './src/ui/components/PromoCardHost';
 import { ChatRoomScreen } from './src/ui/screens/ChatRoomScreen';
 import { ComposerScreen } from './src/ui/screens/ComposerScreen';
+import { ConversationListScreen } from './src/ui/screens/ConversationListScreen';
 import { DocumentViewerScreen } from './src/ui/screens/DocumentViewerScreen';
 import { MiniAppRunnerScreen } from './src/ui/screens/MiniAppRunnerScreen';
 import { OnboardingScreen } from './src/ui/screens/OnboardingScreen';
 import { SalesSiteBuilderScreen } from './src/ui/screens/SalesSiteBuilderScreen';
 import { SalesSiteScreen } from './src/ui/screens/SalesSiteScreen';
-import { ReservationsScreen } from './src/ui/screens/ReservationsScreen';
 import { SettingsScreen } from './src/ui/screens/SettingsScreen';
-import { HomeScreen } from './src/ui/screens/HomeScreen';
-import { QuoteScreen } from './src/ui/screens/QuoteScreen';
-import { WriteScreen } from './src/ui/screens/WriteScreen';
+import { StaffScreen } from './src/ui/screens/StaffScreen';
 import { StudioScreen } from './src/ui/screens/StudioScreen';
+import { TaskScreen } from './src/ui/screens/TaskScreen';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {
   // Splash control is best effort.
 });
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
+
+/** 첫 탭은 영업본부장의 입력 화면 그대로 — 앱을 열면 바로 1단계다. */
+function SalesHomeScreen() {
+  return <SalesSiteBuilderScreen embedded />;
+}
 
 const navigationTheme: Theme = {
   ...DefaultTheme,
@@ -46,9 +51,12 @@ const navigationTheme: Theme = {
 
 /** Line icons only — no filled candy glyphs. */
 const TAB_ICONS: Record<keyof RootTabParamList, keyof typeof Ionicons.glyphMap> = {
-  Home: 'home-outline',
-  Vault: 'albums-outline',
-  Shop: 'storefront-outline',
+  Sales: 'globe-outline',
+  Staff: 'people-outline',
+  Chat: 'chatbubbles-outline',
+  Studio: 'albums-outline',
+  Tasks: 'checkbox-outline',
+  Settings: 'business-outline',
 };
 
 function TabShell() {
@@ -70,13 +78,20 @@ function TabShell() {
         tabBarItemStyle: styles.tabItem,
         tabBarHideOnKeyboard: false,
         tabBarIcon: ({ color }) => (
-          <Ionicons name={TAB_ICONS[route.name]} size={24} color={color} />
+          <Ionicons name={TAB_ICONS[route.name]} size={20} color={color} />
         ),
       })}
     >
-      <Tab.Screen name="Home" component={HomeScreen} options={{ title: TAB_LABELS.Home }} />
-      <Tab.Screen name="Vault" component={StudioScreen} options={{ title: TAB_LABELS.Vault }} />
-      <Tab.Screen name="Shop" component={SettingsScreen} options={{ title: TAB_LABELS.Shop }} />
+      <Tab.Screen
+        name="Sales"
+        component={SalesHomeScreen}
+        options={{ title: TAB_LABELS.Sales }}
+      />
+      <Tab.Screen name="Staff" component={StaffScreen} options={{ title: TAB_LABELS.Staff }} />
+      <Tab.Screen name="Chat" component={ConversationListScreen} options={{ title: TAB_LABELS.Chat }} />
+      <Tab.Screen name="Studio" component={StudioScreen} options={{ title: TAB_LABELS.Studio }} />
+      <Tab.Screen name="Tasks" component={TaskScreen} options={{ title: TAB_LABELS.Tasks }} />
+      <Tab.Screen name="Settings" component={SettingsScreen} options={{ title: TAB_LABELS.Settings }} />
     </Tab.Navigator>
   );
 }
@@ -92,19 +107,18 @@ function Overlay() {
 
   return (
     <View style={styles.overlay}>
-      {route.name === 'chat' ? (
-        <ChatRoomScreen staffId={route.staffId} initialText={route.initialText} />
-      ) : null}
-      {route.name === 'write' ? <WriteScreen mode={route.mode} initialText={route.initialText} /> : null}
-      {route.name === 'quote' ? <QuoteScreen initialText={route.initialText} /> : null}
+      {route.name === 'chat' ? <ChatRoomScreen staffId={route.staffId} /> : null}
       {route.name === 'composer' ? (
         <ComposerScreen mode={route.mode} kind={route.kind} templateId={route.templateId} />
       ) : null}
       {route.name === 'viewer' ? <DocumentViewerScreen documentId={route.documentId} /> : null}
       {route.name === 'miniapp' ? <MiniAppRunnerScreen appId={route.appId} /> : null}
-      {route.name === 'salesBuilder' ? <SalesSiteBuilderScreen siteId={route.siteId} /> : null}
-      {route.name === 'salesSite' ? <SalesSiteScreen siteId={route.siteId} /> : null}
-      {route.name === 'reservations' ? <ReservationsScreen siteId={route.siteId} /> : null}
+      {route.name === 'salesBuilder' ? (
+        <SalesSiteBuilderScreen key={route.key} siteId={route.siteId} />
+      ) : null}
+      {route.name === 'salesSite' ? (
+        <SalesSiteScreen key={route.key} siteId={route.siteId} />
+      ) : null}
     </View>
   );
 }
@@ -131,7 +145,7 @@ function Shell() {
     return (
       <View style={styles.center}>
         <ActivityIndicator color={colors.accent} />
-        <Text style={styles.loadingText}>영업 본부장 준비 중…</Text>
+        <Text style={styles.loadingText}>AI 직원 사령부 준비 중…</Text>
       </View>
     );
   }
@@ -152,6 +166,8 @@ function Shell() {
         <View style={styles.root}>
           <TabShell />
           <Overlay />
+          {/* 홍보 카드 캔버스를 돌리는 보이지 않는 호스트 */}
+          <PromoCardHost />
         </View>
       </AppNavProvider>
     </NavigationContainer>
@@ -186,9 +202,9 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
     gap: spacing.sm,
   },
-  loadingText: { fontSize: 14.5, letterSpacing: 0.2, color: colors.textMuted },
-  errorTitle: { fontSize: 17, fontWeight: '600', color: colors.text },
-  errorBody: { fontSize: 14.5, lineHeight: 19, color: colors.danger, textAlign: 'center' },
+  loadingText: { fontSize: 12, letterSpacing: 0.2, color: colors.textMuted },
+  errorTitle: { fontSize: 16, fontWeight: '600', color: colors.text },
+  errorBody: { fontSize: 13, lineHeight: 19, color: colors.danger, textAlign: 'center' },
   tabBar: {
     backgroundColor: colors.surface,
     borderTopWidth: StyleSheet.hairlineWidth,
@@ -203,7 +219,7 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   tabLabel: {
-    fontSize: 14,
+    fontSize: 9.5,
     fontWeight: '600',
     letterSpacing: 0.2,
   },
