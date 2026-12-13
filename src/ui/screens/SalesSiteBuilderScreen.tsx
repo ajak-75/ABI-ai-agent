@@ -409,13 +409,14 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="홈페이지 링크 카카오톡 보내기"
+            accessibilityLabel="홈페이지 링크 카카오톡으로 보내기"
             onPress={() => void copyForKakao()}
             style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
           >
-            <Ionicons name="chatbubble-ellipses" size={22} color={colors.text} />
-            <Text style={styles.secondaryText}>홈페이지 링크 카카오톡 보내기</Text>
+            <Ionicons name="copy-outline" size={22} color={colors.text} />
+            <Text style={styles.secondaryText}>홈페이지 링크 카카오톡으로 보내기</Text>
           </Pressable>
+          <Text style={styles.copiedNote}>누르면 복사돼요. 카톡에 붙여넣어주세요</Text>
 
           <Pressable
             accessibilityRole="button"

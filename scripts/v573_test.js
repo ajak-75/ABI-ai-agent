@@ -8,7 +8,7 @@
  *   이유를 알리고 기존 사진 문자 화면 방식으로 폴백한다.
  *   바로 보내기는 인사말+홈페이지 링크 글자 문자이고,
  *   사진까지 보내기는 작은 버튼으로 남긴다.
- * - 카톡은 복사 기능이다. "홈페이지 링크 카카오톡 보내기"를 누르면
+ * - 카톡은 복사 기능이다. "홈페이지 링크 카카오톡으로 보내기"를 누르면
  *   인사말+홈페이지 링크가 복사되고 "복사했어요. 카톡에 붙여넣어주세요."
  *   안내가 뜬다. 공유창은 열지 않는다. 홈 두 번째 버튼도 같다.
  * - 손님에게 가는 문구에 본부장 이야기는 없다.
@@ -64,7 +64,7 @@ test('카톡 버튼은 공유창이 아니라 복사 기능이다', () => {
   assert.ok(!api.includes('Share.share'));
   for (const screen of [home, site, builder]) {
     assert.ok(screen.includes('copyHomepageLinkForKakao'));
-    assert.ok(screen.includes('홈페이지 링크 카카오톡 보내기'));
+    assert.ok(screen.includes('홈페이지 링크 카카오톡으로 보내기'));
     assert.ok(!screen.includes('shareHomepageLink'));
   }
   assert.ok(home.includes('누르면 복사돼요. 카톡에 붙여넣어주세요'));
@@ -95,7 +95,7 @@ test('문자 바로 보내기 실패는 이유를 쉬운 말로 알린다', () =
 });
 
 test('예약 화면 큰 버튼은 바로 보내기, 사진은 작은 버튼으로 남는다', () => {
-  assert.ok(reservations.includes('홈페이지 링크 문자 보내기'));
+  assert.ok(reservations.includes('홈페이지 링크 문자로 보내기'));
   assert.ok(reservations.includes('sendHomepageSmsDirect'));
   assert.ok(reservations.includes('버튼만 누르면 바로 가요'));
   assert.ok(reservations.includes('사진까지 문자 보내기'));
@@ -126,12 +126,12 @@ test('네이티브 모듈이 SEND_SMS 권한과 SmsManager 발송을 선언한�
   assert.ok(app.expo.android.permissions.includes('android.permission.SEND_SMS'));
 });
 
-test('버전이 5.7.4 / versionCode 23이다', () => {
+test('버전이 5.7.5 / versionCode 24이다', () => {
   const app = JSON.parse(read('app.json'));
-  assert.strictEqual(app.expo.version, '5.7.4');
-  assert.strictEqual(app.expo.android.versionCode, 23);
-  assert.strictEqual(JSON.parse(read('package.json')).version, '5.7.4');
-  assert.strictEqual(JSON.parse(read('package-lock.json')).version, '5.7.4');
+  assert.strictEqual(app.expo.version, '5.7.5');
+  assert.strictEqual(app.expo.android.versionCode, 24);
+  assert.strictEqual(JSON.parse(read('package.json')).version, '5.7.5');
+  assert.strictEqual(JSON.parse(read('package-lock.json')).version, '5.7.5');
 });
 
 console.log(`v5.7.3 direct-sms/kakao-copy tests: ${passed} passed`);

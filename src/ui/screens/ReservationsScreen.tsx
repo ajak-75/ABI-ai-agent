@@ -264,7 +264,7 @@ export function ReservationsScreen({ siteId }: { siteId: string }) {
 
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`${reservation.customerName}님에게 홈페이지 링크 문자 보내기`}
+                  accessibilityLabel={`${reservation.customerName}님에게 홈페이지 링크 문자로 보내기`}
                   disabled={sendingId === reservation.id}
                   onPress={() => void sendDirectSms(reservation)}
                   style={({ pressed }) => [styles.smsButton, pressed && styles.pressed]}
@@ -274,7 +274,7 @@ export function ReservationsScreen({ siteId }: { siteId: string }) {
                   ) : (
                     <Ionicons name="chatbubble-ellipses-outline" size={22} color={colors.text} />
                   )}
-                  <Text style={styles.smsButtonText}>홈페이지 링크 문자 보내기</Text>
+                  <Text style={styles.smsButtonText}>홈페이지 링크 문자로 보내기</Text>
                 </Pressable>
                 <Text style={styles.smsCaption}>버튼만 누르면 바로 가요</Text>
                 <Pressable

@@ -80,8 +80,10 @@ echo "== 16/17 v5.7.2 가게 전화번호·홈페이지 완성 =="
 node scripts/v572_test.js
 echo "== 17/18 v5.7.3 문자 바로 보내기·카톡 복사 =="
 node scripts/v573_test.js
-echo "== 18/18 v5.7.4 사장님 화면·손님 미리보기 분리 =="
+echo "== 18/19 v5.7.4 사장님 화면·손님 미리보기 분리 =="
 node scripts/v574_test.js
+echo "== 19/19 v5.7.5 보내기 버튼 문구·카톡 복사·캐릭터 크기 =="
+node scripts/v575_test.js
 
 echo
 echo "ALL TESTS PASSED"

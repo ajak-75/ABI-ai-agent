@@ -127,7 +127,7 @@ export function HomeScreen() {
     <Screen title="오늘 일, 맡겨주세요">
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={{ alignItems: 'center', paddingVertical: spacing.sm }}>
-          <DirectorCharacter size={44} accessibilityLabel={`${directorName || '영업'} 본부장 캐릭터`} />
+          <DirectorCharacter size={88} accessibilityLabel={`${directorName || '영업'} 본부장 캐릭터`} />
         </View>
         {!shopName ? (
           <Pressable
@@ -180,8 +180,8 @@ export function HomeScreen() {
             () => nav.push({ name: 'salesBuilder', siteId: homepage?.id })
           )}
           {bigButton(
-            'send-outline',
-            '홈페이지 링크 카카오톡 보내기',
+            'copy-outline',
+            '홈페이지 링크 카카오톡으로 보내기',
             homepage?.meta.publishedUrl
               ? '누르면 복사돼요. 카톡에 붙여넣어주세요'
               : homepage
