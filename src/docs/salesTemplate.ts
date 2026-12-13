@@ -48,6 +48,22 @@ export interface SalesCopy {
   closing: string;
 }
 
+interface HeroStyle {
+  /** 사진이 없을 때의 히어로 카드 바탕 — 매트한 업종별 색. */
+  bg: string;
+  ink: string;
+  muted: string;
+  /** 안쪽 프레임·구분선 — 0.5~1px, 낮은 대비의 헤어라인. */
+  line: string;
+  /** 버튼 바탕과 글자색. */
+  buttonBg: string;
+  buttonInk: string;
+  /** 2px = 단정한 직각, 999px = 둥근 필 (미용·뷰티). */
+  radius: string;
+  /** 전문직·뷰티는 가운데 정렬. */
+  center: boolean;
+}
+
 interface ToneStyle {
   /** 샴페인·브론즈 계열의 포인트 색 — 장식이 아니라 한 줄과 숫자에만. */
   accent: string;
@@ -59,6 +75,8 @@ interface ToneStyle {
   strengthsLabel: string;
   /** Default main-button label. */
   cta: string;
+  /** 사진 없이 만든 기본 히어로의 업종별 팔레트. */
+  hero: HeroStyle;
 }
 
 const TONES: Record<SalesTone, ToneStyle> = {
@@ -68,6 +86,17 @@ const TONES: Record<SalesTone, ToneStyle> = {
     kicker: '매장 · 음식점',
     strengthsLabel: '이 가게를 고르는 이유',
     cta: '전화 주문 · 문의',
+    // 베이커리·카페·식당 — 웜 크림 + 에스프레소 브라운, 명조.
+    hero: {
+      bg: '#F5EBDC',
+      ink: '#2A1D14',
+      muted: '#6B5546',
+      line: 'rgba(109, 63, 39, 0.24)',
+      buttonBg: '#6D3F27',
+      buttonInk: '#FFF8F0',
+      radius: '2px',
+      center: false,
+    },
   },
   teacher: {
     accent: '#9C8F63',
@@ -75,6 +104,17 @@ const TONES: Record<SalesTone, ToneStyle> = {
     kicker: '강사 · 클래스',
     strengthsLabel: '수업에서 얻어 가는 것',
     cta: '수업 문의하기',
+    // 웜 아이보리 + 딥 올리브/포레스트.
+    hero: {
+      bg: '#F6F3EC',
+      ink: '#24312A',
+      muted: '#59655B',
+      line: 'rgba(46, 66, 53, 0.22)',
+      buttonBg: '#2E4235',
+      buttonInk: '#F7F5EF',
+      radius: '2px',
+      center: false,
+    },
   },
   b2b: {
     accent: '#8C7B5B',
@@ -82,6 +122,17 @@ const TONES: Record<SalesTone, ToneStyle> = {
     kicker: '영업 · B2B',
     strengthsLabel: '우리가 하는 일',
     cta: '상담 · 제안 요청',
+    // 부티크·패션·기업 — 시크한 딥 블랙 + 순백, 직각 버튼.
+    hero: {
+      bg: '#111111',
+      ink: '#FFFFFF',
+      muted: '#BEB8AE',
+      line: 'rgba(255, 255, 255, 0.22)',
+      buttonBg: '#FFFFFF',
+      buttonInk: '#111111',
+      radius: '0px',
+      center: false,
+    },
   },
   pro: {
     accent: '#A07E4E',
@@ -89,6 +140,17 @@ const TONES: Record<SalesTone, ToneStyle> = {
     kicker: '전문직 · 서비스',
     strengthsLabel: '업무 분야',
     cta: '상담 예약하기',
+    // 미용·뷰티·클리닉 — 로즈 베이지 + 더스티 로즈 필 버튼, 가운데 정렬.
+    hero: {
+      bg: '#F3E6E2',
+      ink: '#3A2A2C',
+      muted: '#71555A',
+      line: 'rgba(123, 84, 89, 0.26)',
+      buttonBg: '#7B5459',
+      buttonInk: '#FFFFFF',
+      radius: '999px',
+      center: true,
+    },
   },
 };
 
@@ -158,22 +220,41 @@ export function localSalesCopy(input: SalesSiteInput): SalesCopy {
   };
 }
 
-function heroAction(input: SalesSiteInput): { href: string; label: string } | null {
-  const booking = normalizeLink(input.booking);
-  if (booking) return { href: booking, label: '예약하기' };
-  const tel = telHref(input.phone);
-  if (tel) return { href: tel, label: TONES[input.tone].cta };
-  return null;
+interface HeroButton {
+  href: string;
+  label: string;
+  ghost: boolean;
 }
 
-function secondaryAction(
-  input: SalesSiteInput
-): { href: string; label: string } | null {
+/**
+ * 히어로 버튼 두 개 — 예약이 있으면 [예약하기][전화하기], 없으면
+ * [전화 주문·문의][카카오톡] 처럼 연락처에 맞춰 나란히 놓는다.
+ */
+function heroActions(input: SalesSiteInput): HeroButton[] {
+  const tone = TONES[input.tone] ?? TONES.store;
+  const booking = normalizeLink(input.booking);
+  const tel = telHref(input.phone);
   const kakao = normalizeLink(input.kakao);
-  if (kakao) return { href: kakao, label: '카카오톡 상담' };
-  const naver = naverHref(input.businessName, input.naver);
-  if (naver && input.naver.trim()) return { href: naver, label: '네이버에서 보기' };
-  return null;
+  const naver = input.naver.trim() ? naverHref(input.businessName, input.naver) : null;
+
+  const buttons: HeroButton[] = [];
+  if (booking) buttons.push({ href: booking, label: '예약하기', ghost: false });
+  if (tel) buttons.push({ href: tel, label: booking ? '전화하기' : tone.cta, ghost: Boolean(booking) });
+  if (buttons.length === 0) {
+    if (kakao) buttons.push({ href: kakao, label: '카카오톡 상담', ghost: false });
+    else if (naver) buttons.push({ href: naver, label: '네이버에서 보기', ghost: false });
+  } else if (kakao) {
+    buttons.push({ href: kakao, label: '카카오톡', ghost: true });
+  } else if (naver) {
+    buttons.push({ href: naver, label: '네이버', ghost: true });
+  }
+  return buttons.slice(0, 2);
+}
+
+function actionHtml(button: HeroButton): string {
+  return `<a class="btn${button.ghost ? ' ghost' : ''}" href="${esc(button.href)}"${
+    button.href.startsWith('http') ? ' target="_blank" rel="noopener"' : ''
+  }>${esc(button.label)}</a>`;
 }
 
 interface ContactRow {
@@ -277,11 +358,12 @@ export function renderSalesSite(
   photo?: string | null
 ): string {
   const tone = TONES[input.tone] ?? TONES.store;
+  const hero = tone.hero;
   const name = input.businessName.trim();
   const headline = copy.headline.trim() || name;
   const tagline = copy.tagline.trim();
-  const primary = heroAction(input);
-  const secondary = secondaryAction(input);
+  const buttons = heroActions(input);
+  const primary = buttons[0] ?? null;
   const rows = contactRows(input);
   const strengths = copy.strengths.filter((item) => item.title.trim()).slice(0, 3);
   const photoUrl =
@@ -311,11 +393,8 @@ export function renderSalesSite(
       : '';
 
   const actions =
-    primary || secondary
-      ? `<div class="actions">
-        ${primary ? `<a class="btn" href="${esc(primary.href)}"${primary.href.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${esc(primary.label)}</a>` : ''}
-        ${secondary ? `<a class="btn ghost" href="${esc(secondary.href)}" target="_blank" rel="noopener">${esc(secondary.label)}</a>` : ''}
-      </div>`
+    buttons.length > 0
+      ? `<div class="actions">${buttons.map(actionHtml).join('')}</div>`
       : '';
 
   const closing = copy.closing.trim()
@@ -330,13 +409,23 @@ export function renderSalesSite(
       )}</a></div>`
     : '';
 
-  const photoBlock = photoUrl
-    ? `<figure class="hero-photo"><img src="${esc(photoUrl)}" alt="${esc(headline)}" /></figure>`
-    : '';
+  const heroText = `<p class="kicker">${esc(tone.kicker)}</p>
+      <h1>${esc(headline)}</h1>
+      ${tagline ? `<p class="tagline">${esc(tagline)}</p>` : ''}
+      <p class="credit">아비 영업본부장</p>
+      ${actions ? `<div class="rule"></div>${actions}` : ''}`;
 
-  const monogram = photoUrl
-    ? ''
-    : `<div class="monogram" aria-hidden="true">${esc((headline || name).slice(0, 1))}</div>`;
+  const heroBlock = photoUrl
+    ? `<div class="hero photo">
+    <figure class="hero-photo"><img src="${esc(photoUrl)}" alt="${esc(headline)}" /></figure>
+    <div class="hero-body">${heroText}</div>
+  </div>`
+    : `<div class="hero">
+    <div class="hero-card ${input.tone}${hero.center ? ' center' : ''}">
+      <span class="wm" aria-hidden="true">${esc((headline || name).slice(0, 1))}</span>
+      ${heroText}
+    </div>
+  </div>`;
 
   const title = tagline ? `${name} — ${tagline}` : name;
   const year = new Date().getFullYear();
@@ -366,45 +455,109 @@ export function renderSalesSite(
   .page { max-width: 720px; margin: 0 auto; background: ${EDITORIAL.paper}; min-height: 100vh; }
   .serif { font-family: 'Noto Serif KR', 'Cormorant Garamond', 'Apple SD Gothic Neo', serif; }
 
-  /* ── Hero ───────────────────────────────────────────── */
-  .hero { padding: 44px 26px 46px; }
-  .hero.photo { padding: 0 26px 44px; }
-  .hero-photo { margin: 0 -26px 30px; }
-  .hero-photo img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
-  .monogram {
-    width: 88px; height: 88px; margin: 0 0 34px;
-    display: flex; align-items: center; justify-content: center;
-    border: 1px solid ${EDITORIAL.line};
-    font-family: 'Cormorant Garamond', 'Noto Serif KR', serif;
-    font-size: 38px; line-height: 1; font-weight: 500;
-    color: ${tone.accentInk}; letter-spacing: 0;
+  /* ── Hero — 사진이 없으면 업종별 에디토리얼 카드 ────────── */
+  .hero { padding: 14px 14px 0; }
+  .hero.photo { padding: 0; }
+  .hero-card {
+    position: relative; overflow: hidden;
+    padding: 50px 28px 34px;
+    border: 1px solid var(--card-line);
+    background: var(--card-bg);
+    color: var(--card-ink);
   }
+  .hero-card.store {
+    --card-bg: #F5EBDC; --card-ink: #2A1D14; --card-muted: #6B5546;
+    --card-line: rgba(109, 63, 39, 0.24); --card-line-strong: rgba(109, 63, 39, 0.45);
+    --card-btn-bg: #6D3F27; --card-btn-ink: #FFF8F0; --card-radius: 2px;
+    --card-wm: #6D3F27;
+  }
+  .hero-card.teacher {
+    --card-bg: #F6F3EC; --card-ink: #24312A; --card-muted: #59655B;
+    --card-line: rgba(46, 66, 53, 0.22); --card-line-strong: rgba(46, 66, 53, 0.42);
+    --card-btn-bg: #2E4235; --card-btn-ink: #F7F5EF; --card-radius: 2px;
+    --card-wm: #2E4235;
+  }
+  .hero-card.b2b {
+    --card-bg: #111111; --card-ink: #FFFFFF; --card-muted: #BEB8AE;
+    --card-line: rgba(255, 255, 255, 0.24); --card-line-strong: rgba(255, 255, 255, 0.55);
+    --card-btn-bg: #FFFFFF; --card-btn-ink: #111111; --card-radius: 0px;
+    --card-wm: #FFFFFF;
+  }
+  .hero-card.pro {
+    --card-bg: #F3E6E2; --card-ink: #3A2A2C; --card-muted: #71555A;
+    --card-line: rgba(123, 84, 89, 0.26); --card-line-strong: rgba(123, 84, 89, 0.48);
+    --card-btn-bg: #7B5459; --card-btn-ink: #FFFFFF; --card-radius: 999px;
+    --card-wm: #7B5459;
+  }
+  .hero-card.center { text-align: center; }
+  .hero-card.center .kicker,
+  .hero-card.center .actions { justify-content: center; }
+  .hero-card.center .tagline { margin-left: auto; margin-right: auto; }
+
+  /* 상호 첫 글자 — 아주 은은한 워터마크 */
+  .wm {
+    position: absolute; top: -40px; right: -16px;
+    font-family: 'Noto Serif KR', 'Cormorant Garamond', serif;
+    font-size: clamp(150px, 46vw, 230px); line-height: 1;
+    font-weight: 400; color: var(--card-wm); opacity: 0.06;
+    pointer-events: none; user-select: none;
+  }
+  .hero-card.center .wm { right: 50%; transform: translateX(50%); top: -30px; }
+
   .kicker {
+    position: relative;
     display: flex; align-items: center; gap: 12px; margin: 0;
-    font-size: 10px; letter-spacing: 0.32em; font-weight: 600;
+    font-size: 10px; letter-spacing: 0.18em; font-weight: 500;
     color: ${tone.accentInk};
   }
   .kicker:before { content: ''; width: 26px; height: 1px; background: ${tone.accent}; display: block; }
+  .hero-card .kicker { color: var(--card-ink); opacity: 0.72; }
+  .hero-card .kicker:before { background: var(--card-ink); opacity: 0.35; }
   h1 {
+    position: relative;
     font-family: 'Noto Serif KR', 'Cormorant Garamond', serif;
     font-size: clamp(34px, 8.8vw, 56px);
-    line-height: 1.18; letter-spacing: -0.035em; font-weight: 500;
-    margin: 20px 0 14px; word-break: keep-all;
+    line-height: 1.2; letter-spacing: -0.025em; font-weight: 500;
+    margin: 22px 0 14px; word-break: keep-all;
   }
+  .hero-card h1 { font-size: clamp(36px, 9.6vw, 62px); font-weight: 400; color: var(--card-ink); }
   .tagline {
+    position: relative;
     font-family: 'Noto Serif KR', 'Cormorant Garamond', serif;
-    font-size: clamp(15.5px, 3.6vw, 17.5px); line-height: 1.75;
+    font-size: clamp(15.5px, 3.6vw, 17.5px); line-height: 1.8;
     color: ${EDITORIAL.muted}; margin: 0; max-width: 26em; word-break: keep-all; font-weight: 400;
   }
+  .hero-card .tagline { color: var(--card-muted); }
+  .credit {
+    position: relative;
+    margin: 22px 0 0; font-size: 9.5px; letter-spacing: 0.22em;
+    color: var(--card-ink); opacity: 0.38; font-weight: 500;
+  }
+  .hero-body .credit { color: ${EDITORIAL.faint}; opacity: 1; }
   .rule { height: 1px; background: ${EDITORIAL.line}; margin: 34px 0 0; }
-  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+  .hero-card .rule { background: var(--card-line); margin-top: 26px; }
+  .hero-body { padding: 30px 26px 0; }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; position: relative; }
   .btn {
     display: inline-flex; align-items: center; justify-content: center;
-    min-height: 52px; padding: 0 26px; border-radius: 2px;
-    background: ${EDITORIAL.ink}; color: #FFFFFF;
+    flex: 1 1 0; min-height: 54px; padding: 0 20px; border-radius: 2px;
+    background: ${tone.hero.buttonBg}; color: ${tone.hero.buttonInk};
+    border: 1px solid ${tone.hero.buttonBg};
     font-size: 14.5px; font-weight: 600; letter-spacing: 0.02em; text-decoration: none;
   }
-  .btn.ghost { background: transparent; color: ${EDITORIAL.ink}; border: 1px solid ${EDITORIAL.ink}; }
+  .hero-card .btn {
+    background: var(--card-btn-bg); color: var(--card-btn-ink);
+    border-color: var(--card-btn-bg); border-radius: var(--card-radius);
+  }
+  .btn.ghost {
+    background: transparent; color: ${EDITORIAL.ink};
+    border: 1px solid ${EDITORIAL.ink};
+  }
+  .hero-card .btn.ghost {
+    background: transparent; color: var(--card-ink);
+    border-color: var(--card-line-strong);
+  }
 
   /* ── Sections ───────────────────────────────────────── */
   section { padding: 40px 26px 42px; border-top: 1px solid ${EDITORIAL.line}; }
@@ -471,13 +624,15 @@ export function renderSalesSite(
     .hero-photo img { aspect-ratio: 16 / 9; }
   }
   @media (max-width: 640px) {
-    .hero { padding: 34px 22px 38px; }
-    .hero.photo { padding: 0 22px 36px; }
-    .hero-photo { margin: 0 -22px 26px; }
+    .hero { padding: 10px 10px 0; }
+    .hero.photo { padding: 0; }
+    .hero-card { padding: 42px 22px 28px; }
+    .hero-photo { margin: 0 0 26px; }
+    .hero-body { padding: 6px 22px 0; }
     section { padding: 32px 22px 34px; }
     .foot { padding: 22px 22px 96px; }
-    .actions { flex-direction: column; align-items: stretch; }
-    .actions .btn { width: 100%; }
+    .actions { flex-direction: row; align-items: stretch; }
+    .actions .btn { flex: 1 1 0; width: auto; min-height: 52px; padding: 0 8px; font-size: 14px; }
     .bar {
       display: flex; position: fixed; left: 0; right: 0; bottom: 0;
       align-items: center; justify-content: space-between; gap: 14px;
@@ -503,16 +658,7 @@ export function renderSalesSite(
   }
 </style></head>
 <body><main class="page">
-  <div class="hero${photoUrl ? ' photo' : ''}">
-    ${photoBlock}
-    <div class="hero-body">
-      ${monogram}
-      <p class="kicker">${esc(tone.kicker)}</p>
-      <h1>${esc(headline)}</h1>
-      ${tagline ? `<p class="tagline">${esc(tagline)}</p>` : ''}
-      ${actions ? `<div class="rule"></div>${actions}` : ''}
-    </div>
-  </div>
+  ${heroBlock}
 
   ${introSection}
   ${strengthsSection}

@@ -44,7 +44,7 @@ const FEATURES: Feature[] = [
     key: 'sns',
     no: '03',
     title: 'SNS 글 써 드릴게요',
-    description: '인스타·네이버·당근 홍보 글 작성 & 복사',
+    description: '스레드·인스타·당근·네이버 홍보 글 작성 & 복사',
     icon: 'megaphone-outline',
   },
   {

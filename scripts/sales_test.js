@@ -107,11 +107,34 @@ check('editorial shell: ivory paper, warm hairlines, no AI gradient', () => {
   assert.ok(!/#7C3AED|#A78BFA|#22D3EE/i.test(html), 'no violet/neon AI palette');
 });
 
-check('no-photo hero is a hairline monogram, not an empty box', () => {
+check('no-photo hero is an industry card with a faint watermark', () => {
   const html = renderSalesSite(baseInput, localSalesCopy(baseInput));
-  assert.ok(html.includes('class="monogram"'), 'monogram block');
+  assert.ok(html.includes('class="hero-card store"'), 'store hero card');
+  assert.ok(html.includes('class="wm"'), 'watermark');
   assert.ok(html.includes('>모<'), 'first letter of the shop name');
+  assert.ok(html.includes('아비 영업본부장'), 'director credit line');
   assert.ok(!html.includes('class="hero-photo"'), 'no empty photo frame');
+});
+
+check('photo-less hero buttons sit side by side: 예약하기 + 전화하기', () => {
+  const html = renderSalesSite(baseInput, localSalesCopy(baseInput));
+  assert.ok(html.includes('>예약하기</a>'), 'booking button');
+  assert.ok(html.includes('>전화하기</a>'), 'phone button');
+  assert.ok(html.includes('class="btn ghost"'), 'second button is an outline');
+  assert.ok(html.includes('flex-direction: row'), 'mobile buttons stay in one row');
+});
+
+check('industry heroes: tone-specific card colours', () => {
+  const store = renderSalesSite(baseInput, localSalesCopy(baseInput));
+  const pro = renderSalesSite({ ...baseInput, tone: 'pro' }, localSalesCopy({ ...baseInput, tone: 'pro' }));
+  const teacher = renderSalesSite({ ...baseInput, tone: 'teacher' }, localSalesCopy({ ...baseInput, tone: 'teacher' }));
+  const b2b = renderSalesSite({ ...baseInput, tone: 'b2b' }, localSalesCopy({ ...baseInput, tone: 'b2b' }));
+  assert.ok(store.includes('--card-bg: #F5EBDC') && store.includes('--card-btn-bg: #6D3F27'), 'store cream + espresso');
+  assert.ok(pro.includes('--card-bg: #F3E6E2') && pro.includes('--card-btn-bg: #7B5459'), 'pro rose beige + rose brown');
+  assert.ok(pro.includes('hero-card pro center'), 'pro is centre aligned');
+  assert.ok(teacher.includes('--card-bg: #F6F3EC') && teacher.includes('--card-btn-bg: #2E4235'), 'teacher ivory + forest');
+  assert.ok(b2b.includes('--card-bg: #111111') && b2b.includes('--card-btn-bg: #FFFFFF'), 'b2b black + white button');
+  assert.ok(b2b.includes('--card-ink: #FFFFFF'), 'b2b white type');
 });
 
 check('owner photo becomes a full-bleed editorial hero', () => {
@@ -119,14 +142,14 @@ check('owner photo becomes a full-bleed editorial hero', () => {
   const html = renderSalesSite(baseInput, localSalesCopy(baseInput), photo);
   assert.ok(html.includes('class="hero-photo"'), 'photo figure');
   assert.ok(html.includes(photo), 'photo embedded');
-  assert.ok(!html.includes('class="monogram"'), 'monogram yields to the photo');
+  assert.ok(!html.includes('class="wm"'), 'watermark yields to the photo');
 });
 
 check('oversized photo falls back to the typographic hero', () => {
   const huge = `data:image/jpeg;base64,${'A'.repeat(700000)}`;
   const html = renderSalesSite(baseInput, localSalesCopy(baseInput), huge);
   assert.ok(!html.includes('class="hero-photo"'), 'too big to inline');
-  assert.ok(html.includes('class="monogram"'), 'typographic hero instead');
+  assert.ok(html.includes('class="wm"'), 'typographic hero instead');
 });
 
 check('industry tone is a quiet bronze variation, never candy colour', () => {

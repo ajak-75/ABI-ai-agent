@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-ABI v5.9.2 웹 검증 (390×844 · 실제 클릭 흐름).
+ABI v5.9.3 웹 검증 (390×844 · 실제 클릭 흐름).
 
 첫 화면 네 버튼 → 매장 홈페이지 만들기(실제 https 링크) → 발송 키트 →
 매장 링크 다시 열기 → SNS 글 → 고객 답장을 차례로 눌러 실제 동작을 확인하고,
 만들어진 홈페이지를 모바일 390 폭으로 열어 상·하단까지 캡처한다.
 
-사용: /workspace/work/.toolchain/runpw.sh scripts/verify_v592_web.py
+사용: /workspace/work/.toolchain/runpw.sh scripts/verify_v593_web.py
 """
 import http.server
 import json
@@ -118,7 +118,7 @@ def main():
             print("   geometry:", json.dumps(geo))
             check("아바타와 제목이 나란히", bool(geo) and abs((geo["a"][1] + geo["a"][3] / 2) - (geo["t"][1] + geo["t"][3] / 2)) < 40)
             check("제목 28px 이상", bool(geo) and geo["hero"] >= 28, str(geo and geo["hero"]))
-            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v592-home.png"))
+            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v593-home.png"))
 
             # ── 2. 매장이 없을 때 02번은 안내문 ────────────────
             page.get_by_test_id("home-feature-send").click()
@@ -129,7 +129,7 @@ def main():
             page.get_by_test_id("home-feature-build").click()
             page.wait_for_selector("text=01 상호·이름", timeout=30000)
             page.wait_for_timeout(600)
-            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v592-builder.png"))
+            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v593-builder.png"))
             page.get_by_label("상호").fill("모모네 빵집")
             page.get_by_label("한 줄 소개").fill("매일 아침 굽는 무첨가 빵")
             page.get_by_label("강점 1").fill("매일 아침 직접 굽습니다")
@@ -139,7 +139,7 @@ def main():
             page.get_by_test_id("sales-build-button").click()
             try:
                 page.wait_for_selector("[data-testid=director-loading]", timeout=10000)
-                page.screenshot(path=os.path.join(DOWNLOADS, "abi-v592-loading.png"))
+                page.screenshot(path=os.path.join(DOWNLOADS, "abi-v593-loading.png"))
                 check("만드는 동안 노트북 아바타", True)
             except Exception:  # noqa: BLE001
                 check("만드는 동안 노트북 아바타", False, "10초 안에 잡히지 않음")
@@ -150,20 +150,26 @@ def main():
             status, html = get(url)
             check("링크 200", status == 200, str(status))
             check("홈페이지에 상호", "모모네 빵집" in html)
-            check("고급 편집 디자인(아이보리·명조)", "#FAF9F6" in html and "Noto Serif KR" in html)
+            check("업종별 에디토리얼 디자인", "background: #FAF9F6" in html and "Noto Serif KR" in html and "hero-card store" in html)
             check("AI 그라데이션 없음", "linear-gradient" not in html)
             page.wait_for_timeout(2500)
-            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v592-sendkit.png"))
+            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v593-sendkit.png"))
 
             # ── 4. 만들어진 홈페이지를 모바일로 직접 열어 상·하단 캡처 ──
             site = ctx.new_page()
             site.goto(url, wait_until="networkidle", timeout=60000)
             site.wait_for_timeout(1500)
-            site.screenshot(path=os.path.join(DOWNLOADS, "abi-v592-published-site.png"), full_page=True)
-            site.screenshot(path=os.path.join(DOWNLOADS, "abi-v592-published-top.png"))
+            site.screenshot(path=os.path.join(DOWNLOADS, "abi-v593-published-top.png"))
             site.evaluate("() => window.scrollTo(0, document.body.scrollHeight)")
             site.wait_for_timeout(800)
-            site.screenshot(path=os.path.join(DOWNLOADS, "abi-v592-published-bottom.png"))
+            site.screenshot(path=os.path.join(DOWNLOADS, "abi-v593-published-bottom.png"))
+            # 하단 고정 바는 viewport 캡처에 담고, 전체 페이지 그림에서는 한 번만 보이도록 숨긴다.
+            site.evaluate(
+                """() => { const s = document.createElement('style'); s.textContent = '.bar{display:none !important}'; document.head.appendChild(s); }"""
+            )
+            site.evaluate("() => window.scrollTo(0, 0)")
+            site.wait_for_timeout(400)
+            site.screenshot(path=os.path.join(DOWNLOADS, "abi-v593-published-site.png"), full_page=True)
             site.close()
 
             # ── 5. 뒤로 → 02번이 같은 매장을 바로 연다 ───────────
@@ -210,7 +216,7 @@ def main():
                 }"""
             )
             page.wait_for_timeout(600)
-            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v592-sns.png"))
+            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v593-sns.png"))
             page.get_by_label("뒤로").last.click()
             page.wait_for_timeout(700)
 
@@ -234,7 +240,7 @@ def main():
             check("답장 복사", clip2.strip() == reply_text.strip(), clip2[:60])
             page.evaluate("() => window.scrollTo(0, 0)")
             page.wait_for_timeout(600)
-            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v592-reply.png"))
+            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v593-reply.png"))
 
             browser.close()
     finally:
