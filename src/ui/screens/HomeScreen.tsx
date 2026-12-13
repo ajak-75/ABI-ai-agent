@@ -105,16 +105,8 @@ export function HomeScreen() {
   );
 
   return (
-    <Screen
-      title="오늘 일, 맡겨주세요"
-      subtitle={director ? `${directorName} 본부장 · ${shopName || '내 가게'} 영업 담당` : '영업 본부장'}
-    >
+    <Screen title="오늘 일, 맡겨주세요">
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <Text style={styles.greeting}>
-          {directorName ? `${directorName} 본부장입니다.` : '본부장입니다.'} 말은 짧게 해도,
-          챙길 건 다 챙기겠습니다.
-        </Text>
-
         {!shopName ? (
           <Pressable
             accessibilityRole="button"
@@ -243,7 +235,6 @@ export function HomeScreen() {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xxxl, gap: spacing.lg },
-  greeting: { fontSize: 17, lineHeight: 25, color: colors.text },
   infoCard: {
     backgroundColor: colors.surfaceMuted,
     borderRadius: radius.lg,
