@@ -287,6 +287,12 @@ export interface DocumentMeta {
   };
   /** 가게 대표 사진 (data URL) — 있으면 홍보 카드 상단에 들어간다 */
   photo?: string;
+  /** 첫 화면 1→2→3→4 진행 표시 — 02 인사말+링크를 실제로 복사·보냈을 때 */
+  sharedAt?: number;
+  /** 03 SNS 글을 만들었을 때 */
+  snsAt?: number;
+  /** 04 고객 답장을 만들었을 때 */
+  replyAt?: number;
 }
 
 export interface VaultDocument {

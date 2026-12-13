@@ -1,15 +1,25 @@
 /**
- * SNS 홍보 글 · 손님 답장의 AI 다듬기 (v5.9.2).
+ * SNS 홍보 글 · 손님 답장의 AI 다듬기 (v5.9.5).
  *
  * 기본은 앱 안에서 만드는 로컬 문장(`snsCopy`, `replyCopy`)이고, 키 없는 무료 AI
  * 두뇌가 연결되면 말투만 다듬는다. AI가 실패하거나 규칙을 어기면 로컬 문장을
  * 그대로 쓴다 — 화면에는 언제나 복사할 수 있는 글이 있다.
+ *
+ * v5.9.5 — 번역체("빵을 만났어요", "함께 만나요")를 프롬프트에서 금지하고,
+ * 돌아온 글을 `awkwardPhrases`로 다시 검사한다. 스레드는 반말·무해시태그를 강제한다.
  */
 
-import { askAutoFree, cleanModelMarkdown } from '../brain/llm';
+import { askAutoFree } from '../brain/llm';
 import { loadBrain } from '../store';
+import {
+  AWKWARD_COPY_LIST,
+  awkwardPhrases,
+  hashtagsIn,
+  isBanmal,
+  polishCopy,
+} from './korean';
 import { hashtagsFor, localSnsPost, SNS_CHANNEL_LABELS, SNS_CHANNEL_TONES } from './snsCopy';
-import type { SnsInput } from './snsCopy';
+import type { SnsChannel, SnsInput } from './snsCopy';
 import { localReply, looksLikeReply, REPLY_SITUATION_LABELS } from './replyCopy';
 import type { ReplyInput } from './replyCopy';
 
@@ -20,38 +30,33 @@ export interface SocialResult {
 }
 
 const SNS_SYSTEM = [
-  '너는 동네 가게 사장님을 대신해 인스타그램·네이버 블로그·스레드·당근에 올릴 홍보 글을 쓰는 한국어 카피라이터다.',
+  '너는 동네 가게 사장님을 대신해 스레드·인스타그램·당근·네이버에 올릴 홍보 글을 쓰는 한국어 카피라이터다.',
+  '가장 중요한 것: 실제 한국 사장님이 손으로 쓴 것처럼 자연스러워야 한다. 번역체는 실패다.',
+  '',
   '규칙:',
-  '1. 입력에 없는 가격·할인·행사·영업시간·주소·수상·재고는 절대 만들지 않는다.',
-  '2. 채널의 결을 지킨다 — 스레드: 짧고 톡 쏘는 구어체 / 인스타그램: 감성 문장과 해시태그 / 당근 동네소식: 동네 이웃에게 친근하게 혜택을 또렷하게 / 네이버 소식: 플레이스 공지·방문 안내 톤.',
-  '3. 사장님이 적은 문장의 뜻과 단어를 유지한다. 과장 형용사(최고, 완벽, 1위) 금지.',
-  '3-1. 해시태그가 아닌 본문 안에 상호를 자연스럽게 한 번 넣는다.',
-  '4. 마지막 줄에 해시태그 3~4개. 이모지·마크다운·따옴표 금지.',
-  '5. 링크가 주어졌으면 그 링크를 한 번만 그대로 넣는다. 새 링크를 만들지 않는다.',
-  '6. 글 본문만 출력한다. 설명·머리말·번호 없이.',
+  `1. 다음 표현은 절대 쓰지 않는다 — ${AWKWARD_COPY_LIST}.`,
+  '2. "~을 만나다", "함께 만나요", "경험하세요", "선사합니다"처럼 상품을 사람처럼 만나는 표현 금지. 빵은 굽고, 수업은 열고, 상담은 받는다.',
+  '3. 입력에 없는 가격·할인·행사·영업시간·주소·수상·재고는 절대 만들지 않는다.',
+  '4. 채널의 말투를 지킨다 — 스레드: 반말 구어체(~어/~야/~봐/~돼), 해시태그 금지 / 인스타그램: 차분한 존댓말 + 해시태그 2~3개 / 당근 동네소식: 이웃에게 말 걸듯 친근한 존댓말, 해시태그 없음 / 네이버 소식: 플레이스 공지 톤의 단정한 존댓말, 해시태그 없음.',
+  '5. 사장님이 적은 문장의 뜻과 단어를 살린다. 과장 형용사(최고, 완벽, 1위) 금지.',
+  '6. 해시태그가 아닌 본문 안에 상호를 자연스럽게 한 번 넣는다.',
+  '7. 링크가 주어졌으면 그 링크를 한 번만 그대로 넣는다. 새 링크를 만들지 않는다.',
+  '8. 이모지·마크다운·따옴표 금지. 글 본문만 출력한다.',
 ].join('\n');
 
 const REPLY_SYSTEM = [
   '너는 동네 가게 사장님을 대신해 손님 문의·리뷰에 답장을 쓰는 한국어 응대 담당자다.',
   '규칙:',
   '1. 첫 줄은 반드시 "안녕하세요, (상호)입니다."로 시작한다.',
-  '2. 확인되지 않은 예약 가능 여부·가격·영업시간·재고·배송일을 단정하지 않는다. 필요하면 "확인 후 바로 안내드리겠습니다"라고 쓴다.',
-  '3. 3~5문장, 300자 이내. 정중한 존댓말, 담백하고 다정하게.',
-  '3-1. 번역체·상투어(기대합니다, ~에 대한 감사를 표합니다, 항상 최선을 다하겠습니다) 대신 사람이 실제로 쓰는 말을 쓴다.',
-  '4. 이모지·해시태그·마크다운·링크 금지.',
-  '5. 답장 본문만 출력한다. 설명·머리말 없이.',
+  '2. 확인되지 않은 예약 가능 여부·가격·영업시간·재고·배송일을 단정하지 않는다. 필요하면 "확인한 뒤 바로 알려 드릴게요"라고 쓴다.',
+  `3. 번역체·상투어 금지 — ${AWKWARD_COPY_LIST}. 사람이 실제로 손님에게 답장하듯 쓴다.`,
+  '4. 3~5문장, 300자 이내. 정중한 존댓말, 다정하고 담백하게.',
+  '5. 이모지·해시태그·마크다운·링크 금지.',
+  '6. 답장 본문만 출력한다. 설명·머리말 없이.',
 ].join('\n');
 
-const EMOJI = /[\u{1F000}-\u{1FAFF}\u{2190}-\u{21FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}]/gu;
-
 function tidy(text: string): string {
-  return cleanModelMarkdown(text)
-    .replace(EMOJI, '')
-    .replace(/[ \t]{2,}/g, ' ')
-    .replace(/\s+([,.!?])/g, '$1')
-    .replace(/^["'“”‘’\s]+|["'“”‘’\s]+$/g, '')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  return polishCopy(text);
 }
 
 function shopBlock(input: SnsInput): string[] {
@@ -64,20 +69,34 @@ function shopBlock(input: SnsInput): string[] {
     `전화: ${shop?.phone || '(없음)'}`,
     `홈페이지 링크: ${shop?.url || '(없음)'}`,
     `오늘 알릴 내용: ${input.topic.trim() || '(없음 — 가게 소개로 써 주세요)'}`,
-    `해시태그 후보: ${hashtagsFor(input).join(' ') || '(없음)'}`,
+    `해시태그 후보: ${hashtagsFor(input).join(' ') || '(없음 — 해시태그를 쓰지 않는 채널)'}`,
   ];
 }
 
-/** 인스타·네이버·당근에 올릴 글. AI가 없거나 어긋나면 로컬 글이 그대로 나간다. */
+/** 스레드는 반말이어야 하고, 해시태그가 없어야 한다. */
+function fitsThread(text: string): boolean {
+  if (hashtagsIn(text).length > 0) return false;
+  return isBanmal(text);
+}
+
+/** 인스타그램은 해시태그 2~3개를 마지막 줄에 둔다. */
+function fitsInstagram(text: string): boolean {
+  const tags = hashtagsIn(text);
+  return tags.length >= 2 && tags.length <= 4;
+}
+
+/** 손님 문의·리뷰 답장. 같은 원칙으로 로컬 문장이 바닥선이다. */
 export async function generateSnsPost(input: SnsInput): Promise<SocialResult> {
   const local = localSnsPost(input);
+  const channel: SnsChannel = input.channel;
   try {
     const brain = await loadBrain();
     if (brain.provider === 'local') return { text: local, source: 'local', note: null };
-    const result = await askAutoFree(SNS_SYSTEM, [...shopBlock(input), '위 내용만으로 홍보 글을 써 주세요.'].join('\n'), {
-      maxTokens: 700,
-      temperature: 0.7,
-    });
+    const result = await askAutoFree(
+      SNS_SYSTEM,
+      [...shopBlock(input), '위 내용만으로 홍보 글을 써 주세요.'].join('\n'),
+      { maxTokens: 700, temperature: 0.65 }
+    );
     const text = tidy(result.text);
     // 해시태그가 아니라 본문에서 가게를 부르는지 본다.
     const bodyOnly = text
@@ -86,19 +105,26 @@ export async function generateSnsPost(input: SnsInput): Promise<SocialResult> {
       .join(' ');
     const keepsName =
       !input.shop || bodyOnly.includes(input.shop.businessName.trim().slice(0, 3));
-    const hasTags = /#\S+/.test(text);
-    if (text.length >= 40 && keepsName && hasTags) return { text, source: 'auto', note: null };
+    const natural = awkwardPhrases(text).length === 0;
+    const fitsChannel =
+      channel === 'thread' ? fitsThread(text) : channel === 'instagram' ? fitsInstagram(text) : true;
+    if (text.length >= 40 && keepsName && natural && fitsChannel) {
+      return { text, source: 'auto', note: null };
+    }
     return {
       text: local,
       source: 'local',
-      note: 'AI 글이 가게 정보와 어긋나 입력한 말로 만들었습니다.',
+      note:
+        channel === 'thread' && !fitsChannel
+          ? 'AI 글이 스레드 말투(반말·해시태그 없음)와 맞지 않아, 사장님 말투로 다시 썼습니다.'
+          : 'AI 글이 가게 정보나 말투와 어긋나, 입력한 말로 만든 글입니다.',
     };
   } catch {
     return { text: local, source: 'local', note: null };
   }
 }
 
-/** 손님 문의·리뷰 답장. 같은 원칙으로 로컬 문장이 바닥선이다. */
+/** 손님 문의·리뷰 답장. */
 export async function generateCustomerReply(input: ReplyInput): Promise<SocialResult> {
   const local = localReply(input);
   try {
@@ -113,7 +139,7 @@ export async function generateCustomerReply(input: ReplyInput): Promise<SocialRe
         `손님이 보낸 말: ${input.message.trim() || '(없음 — 상황에 맞는 일반 답장)'}`,
         '위 내용에 대한 답장을 써 주세요.',
       ].join('\n'),
-      { maxTokens: 500, temperature: 0.6 }
+      { maxTokens: 500, temperature: 0.55 }
     );
     const text = tidy(result.text);
     if (looksLikeReply(text, input)) return { text, source: 'auto', note: null };

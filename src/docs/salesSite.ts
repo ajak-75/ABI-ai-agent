@@ -2,6 +2,7 @@ import { askAutoFree, cleanModelMarkdown } from '../brain/llm';
 import { loadBrain } from '../store';
 import type { DocumentMeta, SalesTone } from '../store/types';
 import { SALES_TONE_LABELS } from '../store/types';
+import { AWKWARD_COPY_LIST, awkwardPhrases } from './korean';
 import { localSalesCopy, renderSalesSite, salesPlainText } from './salesTemplate';
 import type { SalesCopy, SalesSiteInput } from './salesTemplate';
 
@@ -42,6 +43,8 @@ const AI_SYSTEM = [
   '5. strengths는 입력한 강점과 같은 개수·같은 순서로, title은 입력 문구를 그대로 쓰고 body만 60자 이내 한 문장으로 쓴다.',
   '6. closing은 30자 이내 한 문장. 없으면 빈 문자열.',
   '7. 이모지·따옴표·마크다운·과장 형용사(최고, 완벽, 압도적, 업계 1위) 금지. 담백한 존댓말.',
+  `8. 실제 한국 사장님이 쓴 것처럼 자연스러운 문장. 번역체 금지 — ${AWKWARD_COPY_LIST}.`,
+  '9. 빵은 굽고, 수업은 열고, 상담은 받는다. 상품을 사람처럼 "만나다"고 쓰지 않는다.',
 ].join('\n');
 
 const AI_SHAPE =
@@ -166,9 +169,18 @@ export async function generateSalesSite(
         );
         const parsed = parseJson(result.text);
         if (parsed) {
-          copy = mergeCopy(base, parsed);
-          generatedBy = 'auto';
-          model = result.model;
+          const merged = mergeCopy(base, parsed);
+          const written = [merged.headline, merged.tagline, merged.intro, merged.closing, ...merged.strengths.map((item) => item.body)]
+            .filter(Boolean)
+            .join(' ');
+          // 번역체가 섞이면 AI 문구를 버리고 사장님 말로 만든 문구를 쓴다.
+          if (awkwardPhrases(written).length === 0) {
+            copy = merged;
+            generatedBy = 'auto';
+            model = result.model;
+          } else {
+            aiNote = 'AI 문구에 어색한 표현이 있어 입력한 말로 만들었습니다.';
+          }
         } else {
           aiNote = 'AI 응답을 문구로 읽지 못해 입력한 내용 그대로 만들었습니다.';
         }

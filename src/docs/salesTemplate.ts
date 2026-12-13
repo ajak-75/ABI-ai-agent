@@ -190,6 +190,26 @@ export function salesToneStyle(tone: SalesTone): { accent: string; accentInk: st
   return { accent: style.accent, accentInk: style.accentInk, kicker: style.kicker };
 }
 
+/**
+ * 홍보 카드·카톡 미리보기 그림이 홈페이지 히어로와 같은 색을 쓰도록 내보낸다.
+ * (v5.9.5 — 카톡 1.91:1 카드가 홈페이지와 같은 크림·로즈·아이보리·블랙)
+ */
+export function salesHeroPalette(tone: SalesTone): {
+  bg: string;
+  ink: string;
+  muted: string;
+  line: string;
+} {
+  const style = TONES[tone] ?? TONES.store;
+  return { bg: style.hero.bg, ink: style.hero.ink, muted: style.hero.muted, line: style.hero.line };
+}
+
+/** 업종별 카드 서체 — 홈페이지 히어로와 같은 결. */
+export function salesToneFont(tone: SalesTone): { family: string; weight: number } {
+  const style = TONES[tone] ?? TONES.store;
+  return { family: style.type.family, weight: style.type.weight };
+}
+
 /** "www.xxx.com", "blog.naver.com/abc" → a real https link; plain text → null. */
 export function normalizeLink(raw: string): string | null {
   const value = raw.trim();

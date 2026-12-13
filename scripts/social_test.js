@@ -11,6 +11,7 @@ const path = require('path');
 const root = path.join(__dirname, '..', '.scratch');
 const sns = require(path.join(root, 'docs/snsCopy.js'));
 const reply = require(path.join(root, 'docs/replyCopy.js'));
+const korean = require(path.join(root, 'docs/korean.js'));
 
 const results = [];
 function check(name, run) {
@@ -42,37 +43,57 @@ check('four channels in the owner’s order', () => {
   assert.strictEqual(sns.SNS_CHANNEL_LABELS.naver, '네이버 소식');
 });
 
-check('thread: short conversational post, keeps the owner’s words', () => {
+check('thread: banmal, no hashtags, owner’s words first', () => {
   const text = sns.localSnsPost({ ...base, channel: 'thread' });
-  assert.ok(text.startsWith('오늘 구운 소금빵 1+1 이벤트'), text);
-  assert.ok(text.includes('모모네 빵집입니다.'), text);
-  assert.ok(text.split('\n').length <= 5, text);
-  assert.ok(/#/.test(text), text);
+  assert.ok(text.startsWith('오늘 구운 소금빵 1+1 이벤트야.'), text);
+  assert.ok(text.includes('모모네 빵집이야.'), text);
+  assert.ok(!text.includes('#'), text);
+  assert.ok(korean.isBanmal(text), text);
+  assert.ok(text.includes('010-4024-5785'), text);
+  assert.ok(text.split('\n').length <= 6, text);
 });
 
-check('instagram: emotional first line + strengths + hashtags', () => {
+check('thread: a sentence the owner typed is spoken in banmal', () => {
+  const text = sns.localSnsPost({ ...base, channel: 'thread', topic: '이번 주 토요일도 정상 영업합니다' });
+  assert.ok(text.startsWith('이번 주 토요일도 정상 영업해.'), text);
+  assert.ok(korean.isBanmal(text), text);
+});
+
+check('instagram: polite tone + exactly 2~3 hashtags at the end', () => {
   const text = sns.localSnsPost({ ...base, channel: 'instagram' });
-  assert.ok(text.startsWith('오늘 구운 소금빵 1+1 이벤트'), text);
-  assert.ok(text.includes('· 매일 아침 직접 굽습니다'), text);
-  assert.ok(text.includes('예약·문의 010-4024-5785'), text);
+  assert.ok(text.startsWith('오늘 구운 소금빵 1+1 이벤트예요.'), text);
+  assert.ok(text.includes('매일 아침 직접 굽고'), text);
+  assert.ok(text.includes('문의는 010-4024-5785로'), text);
   assert.ok(text.includes(shop.url), text);
-  const tags = text.split('\n').pop();
-  assert.ok((tags.match(/#/g) || []).length >= 2, tags);
+  const tags = (text.match(/#[^\s#]+/g) || []);
+  assert.ok(tags.length >= 2 && tags.length <= 3, tags.join(' '));
+  assert.ok(text.trim().endsWith(tags[tags.length - 1]), 'tags on the last line');
+  assert.ok(!korean.isBanmal(text), text);
 });
 
-check('danggeun: speaks to neighbours, shows the benefit', () => {
+check('danggeun: greets the neighbours, keeps the benefit', () => {
   const text = sns.localSnsPost({ ...base, channel: 'danggeun' });
-  assert.ok(text.startsWith('이웃님들, 모모네 빵집 소식이에요.'), text);
+  assert.ok(text.startsWith('이웃님들, 모모네 빵집이에요.'), text);
   assert.ok(text.includes('1+1'), text);
-  assert.ok(text.includes('당근동네소식') || text.includes('동네가게'), text);
+  assert.ok(text.includes('가까우시면 편하게 들러 주세요'), text);
+  assert.ok(!text.includes('#'), text);
 });
 
-check('naver: notice headline, polite visit guide', () => {
+check('naver: notice headline, calm visit guide, no hashtags', () => {
   const text = sns.localSnsPost({ ...base, channel: 'naver' });
   assert.ok(text.startsWith('[모모네 빵집] 오늘 구운 소금빵 1+1 이벤트'), text);
   assert.ok(text.includes('안녕하세요, 모모네 빵집입니다.'), text);
   assert.ok(text.includes('방문·문의 010-4024-5785'), text);
-  assert.ok(text.includes('자세한 안내: '), text);
+  assert.ok(text.includes('자세한 안내는 '), text);
+  assert.ok(!text.includes('#'), text);
+});
+
+check('every channel reads natural — no bullets, no translation-ese', () => {
+  sns.SNS_CHANNELS.forEach((channel) => {
+    const text = sns.localSnsPost({ ...base, channel });
+    assert.ok(!text.includes('· '), `${channel}: ${text}`);
+    assert.deepStrictEqual(korean.awkwardPhrases(text), [], `${channel}: ${text}`);
+  });
 });
 
 check('no shop yet: still a sendable post, nothing invented', () => {
@@ -82,16 +103,18 @@ check('no shop yet: still a sendable post, nothing invented', () => {
   assert.ok(!/무료|할인|1위|최고/.test(text), text);
 });
 
-check('empty topic falls back to the shop’s own tagline', () => {
-  const text = sns.localSnsPost({ channel: 'thread', topic: '', shop });
+check('empty topic falls back to the shop’s own words', () => {
+  const text = sns.localSnsPost({ channel: 'thread', topic: '', shop: { ...shop, strengths: [] } });
   assert.ok(text.includes('매일 아침 굽는 무첨가 빵'), text);
 });
 
-check('hashtags: shop name + topic words, at most five, no duplicates', () => {
+check('hashtags: only instagram, shop name + topic words, at most three', () => {
   const tags = sns.hashtagsFor({ ...base, channel: 'instagram' });
   assert.ok(tags.includes('#모모네빵집'), tags.join(' '));
-  assert.ok(tags.length <= 4, tags.join(' '));
+  assert.ok(tags.length <= 3, tags.join(' '));
   assert.strictEqual(new Set(tags).size, tags.length);
+  assert.deepStrictEqual(sns.hashtagsFor({ ...base, channel: 'thread' }), []);
+  assert.deepStrictEqual(sns.hashtagsFor({ ...base, channel: 'naver' }), []);
 });
 
 check('hashtags: weak words like 오늘 are skipped for real nouns', () => {
@@ -115,9 +138,10 @@ check('reply: booking never promises an unconfirmed slot', () => {
     phone: '010-4024-5785',
   });
   assert.ok(text.startsWith('안녕하세요, 모모네 빵집입니다.'), text);
-  assert.ok(text.includes('확인한 뒤 바로 안내드리겠습니다'), text);
+  assert.ok(text.includes('매장 일정을 확인한 뒤 바로 알려 드릴게요'), text);
   assert.ok(text.includes('010-4024-5785'), text);
   assert.ok(!text.includes('가능합니다'), text);
+  assert.deepStrictEqual(korean.awkwardPhrases(text), []);
 });
 
 check('reply: review thanks, complaint apology', () => {
@@ -143,12 +167,14 @@ check('reply: empty message still answers the situation', () => {
   assert.ok(!/undefined|null/.test(text), text);
 });
 
-check('reply guard: model text must greet, stay short, carry no link', () => {
+check('reply guard: model text must greet, stay short, carry no link, sound Korean', () => {
   const input = { situation: 'booking', message: '주차 되나요?', shopName: '모모네 빵집', phone: '' };
   assert.ok(reply.looksLikeReply('안녕하세요, 모모네 빵집입니다.\n확인 후 안내드리겠습니다.', input));
   assert.ok(!reply.looksLikeReply('네 가능합니다.', input));
   assert.ok(!reply.looksLikeReply('안녕하세요, 모모네 빵집입니다. https://x.yz', input));
   assert.ok(!reply.looksLikeReply('안녕하세요.', input));
+  // 번역체 답장은 내보내지 않는다.
+  assert.ok(!reply.looksLikeReply('안녕하세요, 모모네 빵집입니다. 빵을 만났어요. 오셔서 함께 만나요.', input));
 });
 
 check('situation chips carry real customer examples', () => {

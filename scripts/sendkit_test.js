@@ -52,9 +52,30 @@ const copy = {
 check('greeting: names the shop, keeps the owner’s words', () => {
   const text = localGreeting(input, copy);
   assert.ok(text.startsWith('안녕하세요, 모모네 빵집입니다.'), text);
-  assert.ok(text.includes('매일 아침 굽는 무첨가 빵'), text);
-  input.strengths.forEach((item) => assert.ok(text.includes(item), `${item} missing`));
+  // 강점 세 가지가 목록이 아니라 한 문장으로 이어진다.
+  assert.ok(text.includes('매일 아침 직접 굽고'), text);
+  assert.ok(text.includes('주차·포장이 편하고'), text);
   assert.ok(text.includes('전화 010-1234-5678'), text);
+  assert.ok(!text.includes('· '), text);
+});
+
+check('greeting: a tagline that repeats a strength is not said twice', () => {
+  const text = localGreeting(input, copy);
+  const count = (text.match(/매일 아침/g) || []).length;
+  assert.ok(count === 1, text);
+});
+
+check('greeting: a different tagline still gets its own line', () => {
+  const text = localGreeting(
+    { ...input, tagline: '아이가 그린 그림을 액자에 담는 가게' },
+    { ...copy, tagline: '아이가 그린 그림을 액자에 담는 가게' }
+  );
+  assert.ok(text.includes('아이가 그린 그림을 액자에 담는 가게'), text);
+});
+
+check('greeting: no translation-ese left in the owner’s message', () => {
+  const { awkwardPhrases } = require(path.join(root, 'docs/korean.js'));
+  assert.deepStrictEqual(awkwardPhrases(localGreeting(input, copy)), []);
 });
 
 check('greeting: never contains a link (the app appends it)', () => {
@@ -63,9 +84,9 @@ check('greeting: never contains a link (the app appends it)', () => {
   assert.ok(!text.includes('blog.naver.com'), text);
 });
 
-check('greeting: teacher tone invites to the timetable', () => {
+check('greeting: teacher tone invites to the class guide', () => {
   const text = localGreeting({ ...input, tone: 'teacher' }, copy);
-  assert.ok(text.includes('수업 안내와 시간표'), text);
+  assert.ok(text.includes('수업 안내는 아래 링크에서'), text);
 });
 
 check('greeting: empty strengths still produce a sendable message', () => {
@@ -94,7 +115,7 @@ check('tidy: model output loses emoji, links and markdown', () => {
   assert.ok(text.startsWith('안녕하세요, 모모네 빵집입니다.'), text);
 });
 
-check('promo card: 1080×1350 canvas, no external resource', () => {
+check('promo card: 1200×630 canvas (Kakao link ratio), no external resource', () => {
   const html = promoCardHtml(
     {
       businessName: '모모네 빵집',
@@ -103,21 +124,49 @@ check('promo card: 1080×1350 canvas, no external resource', () => {
       strengths: input.strengths,
       phone: '010-1234-5678',
       link: 'abi-sites.example/abc12345',
-      accent: '#FADCD9',
-      accentInk: '#5C2B29',
+      accent: '#B08D57',
+      accentInk: '#4A3826',
+      tone: 'store',
       photo: null,
     },
     'card-1'
   );
-  assert.strictEqual(PROMO_CARD_WIDTH, 1080);
-  assert.strictEqual(PROMO_CARD_HEIGHT, 1350);
-  assert.ok(html.includes('<canvas id="card" width="1080" height="1350">'), 'canvas size');
+  assert.strictEqual(PROMO_CARD_WIDTH, 1200);
+  assert.strictEqual(PROMO_CARD_HEIGHT, 630);
+  assert.ok(html.includes('<canvas id="card" width="1200" height="630">'), 'canvas size');
   assert.ok(html.includes('"card-1"'), 'request id echoed');
   assert.ok(html.includes('promo-card'), 'message contract');
   assert.ok(html.includes('toDataURL'), 'image is really produced');
   assert.ok(!/src=["']https?:/.test(html), 'no remote asset');
   assert.ok(!/https?:\/\/(?!abi-sites)/.test(html.replace(/abi-sites\.example/g, '')),
     'no other external url');
+});
+
+check('promo card: same tone colours as the shop homepage, centred text', () => {
+  const make = (tone) =>
+    promoCardHtml(
+      {
+        businessName: '모모네 빵집',
+        tagline: '매일 아침 굽는 무첨가 빵',
+        kicker: '매장 · 음식점',
+        strengths: [],
+        phone: '',
+        link: '',
+        accent: '#B08D57',
+        accentInk: '#4A3826',
+        tone,
+        photo: null,
+      },
+      `tone-${tone}`
+    );
+  assert.ok(make('store').includes('#F5EBDC'), 'store cream');
+  assert.ok(make('pro').includes('#F3E6E2'), 'pro rose');
+  assert.ok(make('b2b').includes('#111111'), 'b2b ink');
+  assert.ok(make('teacher').includes('#F6F3EC'), 'teacher ivory');
+  // 가운데 정렬 — 카톡 1.91:1 크롭의 한가운데에 상호가 온다.
+  const html = make('store');
+  assert.ok(html.includes("ctx.textAlign = 'center'"), 'centred text');
+  assert.ok(html.includes('drawWatermark'), 'first-letter watermark');
 });
 
 check('promo card: owner text is JSON-escaped, never raw markup', () => {

@@ -25,6 +25,7 @@ import { colors, radius, spacing, typeScale } from '../../theme';
 import { useApp } from '../AppContext';
 import { noFocusRing } from '../inputStyles';
 import { BackHeader } from '../components/BackHeader';
+import { ChipGrid } from '../components/ChipGrid';
 import { DirectorLoading } from '../components/DirectorLoading';
 import { useAppNav } from '../navigation';
 
@@ -271,28 +272,37 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
         showsVerticalScrollIndicator={false}
       >
         <Text style={styles.toneTitle}>업종 톤</Text>
-        <View style={styles.toneGrid}>
-          {TONES.map((item) => {
-            const active = tone === item;
-            return (
-              <Pressable
-                key={item}
-                accessibilityRole="button"
-                accessibilityLabel={`업종 톤 ${SALES_TONE_LABELS[item]}`}
-                accessibilityState={{ selected: active }}
-                onPress={() => setTone(item)}
-                style={({ pressed }) => [
-                  styles.toneCard,
-                  active && styles.toneCardActive,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={[styles.toneLabel, active && styles.toneLabelActive]}>
-                  {SALES_TONE_LABELS[item]}
-                </Text>
-              </Pressable>
-            );
-          })}
+        <View style={styles.toneWrap}>
+          <ChipGrid
+            items={TONES}
+            keyOf={(item) => `tone-${item}`}
+            testID="tone-grid"
+            renderItem={(item) => {
+              const active = tone === item;
+              return (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`업종 톤 ${SALES_TONE_LABELS[item]}`}
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setTone(item)}
+                  style={({ pressed }) => [
+                    styles.toneCard,
+                    active && styles.toneCardActive,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text
+                    style={[styles.toneLabel, active && styles.toneLabelActive]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.85}
+                  >
+                    {SALES_TONE_LABELS[item]}
+                  </Text>
+                </Pressable>
+              );
+            }}
+          />
         </View>
         <Text style={styles.toneHint}>{SALES_TONE_HINTS[tone]}</Text>
 
@@ -480,18 +490,13 @@ const styles = StyleSheet.create({
     ...typeScale.section,
     color: colors.text,
   },
-  toneGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: 10,
-    marginTop: spacing.sm,
-  },
+  toneWrap: { marginTop: spacing.sm },
   toneCard: {
-    width: '48.5%',
+    width: '100%',
     minHeight: 54,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 6,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.borderStrong,

@@ -89,6 +89,15 @@ export function SalesHomeScreen() {
 
   const selected = sites.find((site) => site.id === selectedId) ?? null;
 
+  // 어디까지 했는지 — 사장님이 1→2→3→4를 이어서 누를 수 있게 단계별로 표시한다.
+  const steps = {
+    build: Boolean(selected?.meta.siteUrl),
+    send: Boolean(selected?.meta.sharedAt),
+    sns: Boolean(selected?.meta.snsAt),
+    reply: Boolean(selected?.meta.replyAt),
+  } as Record<Feature['key'], boolean>;
+  const doneCount = Object.values(steps).filter(Boolean).length;
+
   const open = useCallback(
     (key: Feature['key']) => {
       setHint(null);
@@ -128,7 +137,18 @@ export function SalesHomeScreen() {
             <Text style={styles.display}>아비 영업본부장</Text>
           </View>
         </View>
-        <Text style={styles.lede}>오늘 할 일 네 가지예요. 누르면 바로 시작합니다.</Text>
+        <Text style={styles.lede}>오늘 할 일 네 가지예요. 1 → 2 → 3 → 4 순서대로 누르면 완성됩니다.</Text>
+
+        {selected ? (
+          <View style={styles.guide} testID="home-guide">
+            <Text style={styles.guideText} numberOfLines={2}>
+              현재 매장: {selected.title} · 1→2→3→4 순서대로 눌러 보세요
+            </Text>
+            <Text style={styles.guideProgress}>
+              {doneCount === 4 ? '네 단계 모두 완료했습니다' : `${doneCount}/4 단계 완료`}
+            </Text>
+          </View>
+        ) : null}
 
         {hint ? (
           <View style={styles.hintBox} testID="home-hint">
@@ -148,8 +168,16 @@ export function SalesHomeScreen() {
             >
               <View style={styles.cardTop}>
                 <Text style={styles.cardNo}>{feature.no}</Text>
-                <View style={styles.cardIcon}>
-                  <Ionicons name={feature.icon} size={23} color={colors.text} />
+                <View style={styles.cardTopRight}>
+                  {steps[feature.key] ? (
+                    <View style={styles.donePill} testID={`home-done-${feature.key}`}>
+                      <Ionicons name="checkmark" size={13} color={colors.success} />
+                      <Text style={styles.doneLabel}>완료</Text>
+                    </View>
+                  ) : null}
+                  <View style={styles.cardIcon}>
+                    <Ionicons name={feature.icon} size={23} color={colors.text} />
+                  </View>
                 </View>
               </View>
               <Text style={styles.cardTitle}>{feature.title}</Text>
@@ -227,6 +255,16 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     color: colors.textMuted,
   },
+  guide: {
+    marginTop: spacing.md,
+    paddingVertical: 12,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
+    gap: 3,
+  },
+  guideText: { fontSize: 15.5, fontWeight: '700', color: colors.text },
+  guideProgress: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
   hintBox: {
     marginTop: spacing.md,
     padding: spacing.md,
@@ -247,6 +285,18 @@ const styles = StyleSheet.create({
   cardPressed: { opacity: 0.6 },
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   cardNo: { fontSize: 15, fontWeight: '700', letterSpacing: 1.2, color: colors.textMuted },
+  cardTopRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  donePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: radius.pill,
+    backgroundColor: colors.successSoft,
+  },
+  doneLabel: { fontSize: 12.5, fontWeight: '700', color: colors.success },
+  doneMark: { fontSize: 14.5, fontWeight: '700', color: colors.success },
   cardIcon: {
     width: 40,
     height: 40,

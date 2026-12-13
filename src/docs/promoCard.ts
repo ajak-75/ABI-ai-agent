@@ -1,16 +1,26 @@
 /**
- * 가게 홍보 카드 이미지 (v4.2).
+ * 가게 홍보 카드 · 카톡 링크 미리보기 그림 (v5.9.5).
  *
- * 손님 문자·카톡에 같이 보낼 카드 한 장. 화면의 캔버스에서 직접 그려 PNG/JPEG
- * 로 뽑기 때문에 서버·외부 이미지가 필요 없고, 가게 정보가 바뀌면 그대로 다시
- * 그린다. 이 HTML은 숨은 WebView(앱) 또는 숨은 iframe(웹 미리보기)에서 실행되고,
+ * 손님 문자·카톡에 같이 보낼 카드 한 장이자, `og:image`로 쓰이는 그림이다.
+ * 카카오톡은 og:image를 가로 1.91:1로 **세로 정중앙을 잘라** 보여주기 때문에,
+ * 세로 카드(1080×1350)는 가운데 빈 곳만 잘려 하얀 네모가 됐다. 그래서 카드는
+ * 카톡 표준 비율 **1200×630**으로 그리고, 가운데에 상호·한 줄 소개를 크게 둔다.
+ *
+ * 배경은 생성된 매장 홈페이지와 같은 업종별 색(크림·아이보리·블랙·로즈), 얇은
+ * 안쪽 프레임, 은은한 첫 글자 워터마크, 가운데 큰 상호명과 한 줄 소개. 사장님이
+ * 올린 대표 사진이 있으면 사진 풀블리드 + 상호 오버레이로 바뀐다.
+ *
+ * 이 HTML은 숨은 WebView(앱) 또는 숨은 iframe(웹 미리보기)에서 실행되고,
  * 완성된 이미지를 아래 postMessage 규약으로 돌려준다.
  *
  *   { abi: 'promo-card', id, data: 'data:image/jpeg;base64,…' }
  */
 
-export const PROMO_CARD_WIDTH = 1080;
-export const PROMO_CARD_HEIGHT = 1350;
+import { salesHeroPalette, salesToneFont } from './salesTemplate';
+import type { SalesTone } from '../store/types';
+/** 카카오톡·페이스북 링크 미리보기 표준 비율 (1.91:1). */
+export const PROMO_CARD_WIDTH = 1200;
+export const PROMO_CARD_HEIGHT = 630;
 
 export interface PromoCardData {
   businessName: string;
@@ -23,23 +33,17 @@ export interface PromoCardData {
   link: string;
   accent: string;
   accentInk: string;
+  /** 업종 색 — 홈페이지 히어로와 같은 크림·아이보리·블랙·로즈. */
+  tone?: SalesTone;
   /** 대표 사진 (data URL) — 없으면 글자만으로 만든 카드 */
   photo: string | null;
 }
 
-function esc(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-/**
- * Self-contained card renderer. `requestId` is echoed back so one hidden host can
- * serve several requests in a row without mixing up answers.
- */
+/** Self-contained card renderer, 1200×630 (Kakao link preview ratio). */
 export function promoCardHtml(data: PromoCardData, requestId: string): string {
+  const tone: SalesTone = data.tone ?? 'store';
+  const palette = salesHeroPalette(tone);
+  const font = salesToneFont(tone);
   const payload = {
     requestId,
     width: PROMO_CARD_WIDTH,
@@ -47,11 +51,16 @@ export function promoCardHtml(data: PromoCardData, requestId: string): string {
     businessName: data.businessName.slice(0, 40),
     tagline: data.tagline.slice(0, 90),
     kicker: data.kicker.slice(0, 24),
-    strengths: data.strengths.slice(0, 3).map((item) => item.slice(0, 40)),
     phone: data.phone.slice(0, 24),
     link: data.link.slice(0, 60),
     accent: data.accent,
     accentInk: data.accentInk,
+    bg: palette.bg,
+    ink: palette.ink,
+    muted: palette.muted,
+    line: palette.line,
+    fontFamily: font.family,
+    fontWeight: font.weight,
     photo: data.photo ?? null,
   };
 
@@ -77,8 +86,9 @@ export function promoCardHtml(data: PromoCardData, requestId: string): string {
   var W = data.width, H = data.height;
   var canvas = document.getElementById('card');
   var ctx = canvas.getContext('2d');
-  var FONT = '"Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Helvetica Neue", sans-serif';
-  var PAD = 84;
+  var FONT = '"Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Malgun Gothic", "Helvetica Neue", sans-serif';
+  var SERIF = data.fontFamily + ', "Noto Serif KR", "Apple SD Gothic Neo", serif';
+  var PAD = 74;
 
   function post(message) {
     var raw = JSON.stringify(message);
@@ -89,16 +99,6 @@ export function promoCardHtml(data: PromoCardData, requestId: string): string {
     } else {
       window.__abiCard = raw;
     }
-  }
-
-  function roundRect(x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
   }
 
   function wrap(text, maxWidth) {
@@ -118,110 +118,137 @@ export function promoCardHtml(data: PromoCardData, requestId: string): string {
     return lines;
   }
 
-  function drawCover(image) {
-    var boxW = W, boxH = 700;
-    var scale = Math.max(boxW / image.width, boxH / image.height);
-    var drawW = image.width * scale;
-    var drawH = image.height * scale;
-    ctx.save();
+  function roundRect(x, y, w, h, r) {
     ctx.beginPath();
-    ctx.rect(0, 0, boxW, boxH);
-    ctx.clip();
-    ctx.drawImage(image, (boxW - drawW) / 2, (boxH - drawH) / 2, drawW, drawH);
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawBackground() {
+    ctx.fillStyle = data.bg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = data.line;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(30, 30, W - 60, H - 60);
+  }
+
+  /**
+   * 상호 첫 글자를 오른쪽 위 모서리에 크게 — 홈페이지 히어로의 워터마크와 같은 장치.
+   * 가운데 글자 뒤에 깔면 얼룩처럼 보여서, 모서리에 걸치게 두어 장식으로 읽히게 한다.
+   */
+  function drawWatermark() {
+    var first = Array.from(data.businessName.trim())[0];
+    if (!first) return;
+    ctx.save();
+    ctx.globalAlpha = 0.55;
+    ctx.strokeStyle = data.accent;
+    ctx.lineWidth = 2;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.font = '700 104px ' + SERIF;
+    ctx.strokeText(first, 62, 52);
     ctx.restore();
   }
 
-  function drawFrame() {
-    ctx.fillStyle = '#FFFFFF';
+  function drawPhoto(image) {
+    var scale = Math.max(W / image.width, H / image.height);
+    var drawW = image.width * scale;
+    var drawH = image.height * scale;
+    ctx.drawImage(image, (W - drawW) / 2, (H - drawH) / 2, drawW, drawH);
+    // 사진 위에서도 상호가 읽히게 어두운 막을 한 겹.
+    ctx.fillStyle = 'rgba(12, 12, 12, 0.44)';
     ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = '#EDEDE8';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
     ctx.lineWidth = 2;
-    ctx.strokeRect(28, 28, W - 56, H - 56);
+    ctx.strokeRect(30, 30, W - 60, H - 60);
   }
 
-  function drawTextBlocks(hasPhoto) {
-    var top = hasPhoto ? 700 : 0;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
+  /** 가운데 정렬 — 상호와 한 줄 소개가 카톡 1.91:1 크롭 안에 꽉 차게. */
+  function drawCenter(hasPhoto) {
+    var ink = hasPhoto ? '#FFFFFF' : data.ink;
+    var muted = hasPhoto ? 'rgba(255, 255, 255, 0.84)' : data.muted;
+    var accent = hasPhoto ? 'rgba(255, 255, 255, 0.9)' : data.accent;
+    var maxW = W - PAD * 2 - 60;
+    var kickerSize = 21;
+    var nameSize = 78;
+    var tagSize = 27;
 
-    // 업종 + 짧은 액센트 선
-    ctx.fillStyle = data.accent;
-    ctx.fillRect(PAD, top + 96, 46, 3);
-    ctx.fillStyle = data.accentInk;
-    ctx.font = '700 24px ' + FONT;
-    ctx.fillText(data.kicker.toUpperCase(), PAD, top + 152);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
 
-    // 상호
-    var nameSize = hasPhoto ? 64 : 82;
-    ctx.fillStyle = '#111111';
-    ctx.font = '700 ' + nameSize + 'px ' + FONT;
-    var nameLines = wrap(data.businessName, W - PAD * 2).slice(0, 2);
-    var y = top + 152 + nameSize + 46;
+    ctx.font = '700 ' + nameSize + 'px ' + SERIF;
+    var nameLines = wrap(data.businessName.trim() || ' ', maxW).slice(0, 2);
+    ctx.font = '400 ' + tagSize + 'px ' + FONT;
+    var tagLines = data.tagline.trim() ? wrap(data.tagline.trim(), maxW).slice(0, 2) : [];
+
+    var nameLineH = nameSize * 1.16;
+    var tagLineH = tagSize * 1.5;
+    var blockH =
+      3 + 22 + kickerSize + 22 + nameLines.length * nameLineH + (tagLines.length ? 16 + tagLines.length * tagLineH : 0);
+    // 아래 전화·링크 줄과 겹치지 않게 위로 조금 올린다.
+    var y = Math.max(74, (H - 120 - blockH) / 2);
+
+    ctx.fillStyle = accent;
+    ctx.fillRect(W / 2 - 26, y, 52, 3);
+    y += 3 + 22;
+
+    ctx.fillStyle = hasPhoto ? 'rgba(255, 255, 255, 0.9)' : data.muted;
+    ctx.font = '700 ' + kickerSize + 'px ' + FONT;
+    ctx.fillText(data.kicker.replace(/\\s*·\\s*/g, '  ·  '), W / 2, y);
+    y += kickerSize + 22;
+
+    ctx.fillStyle = ink;
+    ctx.font = '700 ' + nameSize + 'px ' + SERIF;
     nameLines.forEach(function (line) {
-      ctx.fillText(line, PAD, y);
-      y += nameSize * 1.16;
+      ctx.fillText(line, W / 2, y);
+      y += nameLineH;
     });
 
-    // 한 줄 소개
-    if (data.tagline) {
-      ctx.fillStyle = '#4A4A52';
-      ctx.font = '400 33px ' + FONT;
-      y += 12;
-      wrap(data.tagline, W - PAD * 2).slice(0, 3).forEach(function (line) {
-        ctx.fillText(line, PAD, y);
-        y += 33 * 1.5;
-      });
-    }
-
-    // 핵심 강점 3
-    if (data.strengths.length) {
-      y += 34;
-      ctx.strokeStyle = '#EFEFEB';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(PAD, y);
-      ctx.lineTo(W - PAD, y);
-      ctx.stroke();
-      y += 34;
-
-      data.strengths.forEach(function (item, index) {
-        ctx.fillStyle = '#A1A1AA';
-        ctx.font = '700 22px ' + FONT;
-        ctx.fillText('0' + (index + 1), PAD, y + 26);
-        ctx.fillStyle = '#111111';
-        ctx.font = '500 30px ' + FONT;
-        var lines = wrap(item, W - PAD * 2 - 78).slice(0, 2);
-        lines.forEach(function (line, lineIndex) {
-          ctx.fillText(line, PAD + 62, y + 26 + lineIndex * 40);
-        });
-        y += 26 + Math.max(1, lines.length) * 40 + 26;
+    if (tagLines.length) {
+      y += 16;
+      ctx.fillStyle = muted;
+      ctx.font = '400 ' + tagSize + 'px ' + FONT;
+      tagLines.forEach(function (line) {
+        ctx.fillText(line, W / 2, y);
+        y += tagLineH;
       });
     }
   }
 
-  function drawFooter() {
-    var baseY = H - 196;
-    ctx.strokeStyle = '#EFEFEB';
+  function drawFooter(hasPhoto) {
+    var ink = hasPhoto ? '#FFFFFF' : data.ink;
+    var muted = hasPhoto ? 'rgba(255, 255, 255, 0.72)' : data.muted;
+    var line = hasPhoto ? 'rgba(255, 255, 255, 0.28)' : data.line;
+    var baseY = H - 118;
+
+    ctx.strokeStyle = line;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(PAD, baseY);
     ctx.lineTo(W - PAD, baseY);
     ctx.stroke();
 
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
     if (data.phone) {
-      ctx.fillStyle = '#111111';
-      ctx.font = '700 40px ' + FONT;
-      ctx.fillText(data.phone, PAD, baseY + 76);
+      ctx.fillStyle = ink;
+      ctx.font = '700 30px ' + FONT;
+      ctx.fillText(data.phone, PAD, baseY + 58);
     }
-    if (data.link) {
-      ctx.fillStyle = '#9A9AA0';
-      ctx.font = '400 26px ' + FONT;
-      ctx.fillText(data.link, PAD, baseY + 128);
-    }
-    ctx.fillStyle = '#C7C7CE';
-    ctx.font = '700 22px ' + FONT;
+
     ctx.textAlign = 'right';
-    ctx.fillText('A B I', W - PAD, baseY + 76);
+    if (data.link) {
+      ctx.fillStyle = muted;
+      ctx.font = '400 22px ' + FONT;
+      ctx.fillText(data.link, W - PAD, baseY + 56);
+    }
+    ctx.fillStyle = muted;
+    ctx.font = '700 17px ' + FONT;
+    ctx.fillText('A B I', W - PAD, baseY + 22);
     ctx.textAlign = 'left';
   }
 
@@ -237,25 +264,27 @@ export function promoCardHtml(data: PromoCardData, requestId: string): string {
   }
 
   function render() {
-    drawFrame();
+    drawBackground();
     if (data.photo) {
       var image = new Image();
       image.onload = function () {
-        drawCover(image);
-        drawTextBlocks(true);
-        drawFooter();
+        drawPhoto(image);
+        drawCenter(true);
+        drawFooter(true);
         finish();
       };
       image.onerror = function () {
-        drawTextBlocks(false);
-        drawFooter();
+        drawWatermark();
+        drawCenter(false);
+        drawFooter(false);
         finish();
       };
       image.src = data.photo;
       return;
     }
-    drawTextBlocks(false);
-    drawFooter();
+    drawWatermark();
+    drawCenter(false);
+    drawFooter(false);
     finish();
   }
 

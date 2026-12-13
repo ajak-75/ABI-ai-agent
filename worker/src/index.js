@@ -82,16 +82,21 @@ function parseDataUrl(value) {
  * The shop page the owner already produced, plus the tags a link preview needs.
  * Only og:url / og:image / twitter:* are added; nothing the owner wrote is edited.
  */
-function decorate(html, id, origin, hasCover, coverExtension) {
+function decorate(html, id, origin, hasCover, coverExtension, updatedAt) {
   const pageUrl = `${origin}/${id}`;
   const coverSuffix = coverExtension || 'jpg';
+  // 그림이 바뀌면 카톡도 새로 읽도록 판올림 값을 주소에 붙인다.
+  const coverUrl = `${pageUrl}/cover.${coverSuffix}${updatedAt ? `?v=${updatedAt}` : ''}`;
   const extra = [
     `<meta property="og:url" content="${pageUrl}" />`,
-    hasCover ? `<meta property="og:image" content="${pageUrl}/cover.${coverSuffix}" />` : '',
-    hasCover ? '<meta property="og:image:width" content="1080" />' : '',
-    hasCover ? '<meta property="og:image:height" content="1350" />' : '',
+    hasCover ? `<meta property="og:image" content="${coverUrl}" />` : '',
+    // 1200×630 — 카카오톡 링크 미리보기 표준 비율(1.91:1).
+    hasCover ? '<meta property="og:image:width" content="1200" />' : '',
+    hasCover ? '<meta property="og:image:height" content="630" />' : '',
+    hasCover ? '<meta property="og:image:type" content="image/jpeg" />' : '',
+    hasCover ? `<meta property="og:image:alt" content="${titleOf(html, '가게 소개')} 대표 이미지" />` : '',
     hasCover ? '<meta name="twitter:card" content="summary_large_image" />' : '',
-    hasCover ? `<meta name="twitter:image" content="${pageUrl}/cover.${coverSuffix}" />` : '',
+    hasCover ? `<meta name="twitter:image" content="${coverUrl}" />` : '',
     `<link rel="canonical" href="${pageUrl}" />`,
   ]
     .filter(Boolean)
@@ -313,7 +318,7 @@ export default {
             { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } }
           );
         }
-        const html = decorate(record.html, id, originOf(request), record.hasCover, record.coverExtension || 'jpg');
+        const html = decorate(record.html, id, originOf(request), record.hasCover, record.coverExtension || 'jpg', record.updatedAt);
         return new Response(html, {
           headers: {
             'content-type': 'text/html; charset=utf-8',

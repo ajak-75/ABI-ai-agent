@@ -21,10 +21,12 @@ import {
   SNS_TOPIC_PLACEHOLDER,
 } from '../../docs/snsCopy';
 import { getStore } from '../../store';
-import type { VaultDocument } from '../../store/types';
+import type { DocumentMeta, VaultDocument } from '../../store/types';
 import { colors, radius, spacing, typeScale } from '../../theme';
 import { BackHeader } from '../components/BackHeader';
+import { ChipGrid } from '../components/ChipGrid';
 import { DirectorLoading } from '../components/DirectorLoading';
+import { useApp } from '../AppContext';
 import { useAppNav } from '../navigation';
 
 /** 저장된 홈페이지 문서에서 홍보 글에 쓸 사실만 꺼낸다 (지어내지 않는다). */
@@ -47,6 +49,7 @@ function shopFacts(doc: VaultDocument | null): ShopFacts | null {
  */
 export function SnsWriterScreen({ siteId }: { siteId?: string }) {
   const nav = useAppNav();
+  const { bumpVersion } = useApp();
   const [shop, setShop] = useState<ShopFacts | null>(null);
   const [channel, setChannel] = useState<SnsChannel>('instagram');
   const [topic, setTopic] = useState('');
@@ -84,9 +87,22 @@ export function SnsWriterScreen({ siteId }: { siteId?: string }) {
       setText(result.text);
       setSource(result.source);
       setNote(result.note);
+      // 첫 화면 1→2→3→4 진행 표시 — 03을 했다고 기록한다.
+      await remember({ snsAt: Date.now() });
     } finally {
       setBusy(false);
     }
+  };
+
+  /** 이 매장 문서에 진행 상태를 적어 둔다 (첫 화면의 '완료' 표시가 읽는다). */
+  const remember = async (patch: Partial<DocumentMeta>) => {
+    if (!siteId) return;
+    const store = await getStore();
+    const found = await store.getDocument(siteId);
+    if (!found) return;
+    await store.updateDocument(siteId, { meta: { ...found.meta, ...patch } });
+    // 첫 화면의 '완료' 표시가 바로 바뀌도록 목록을 다시 읽게 한다.
+    bumpVersion();
   };
 
   const copy = async () => {
@@ -121,12 +137,14 @@ export function SnsWriterScreen({ siteId }: { siteId?: string }) {
         ) : null}
 
         <Text style={styles.sectionLabel}>01 올릴 곳</Text>
-        <View style={styles.chipWrap}>
-          {SNS_CHANNELS.map((item) => {
+        <ChipGrid
+          items={SNS_CHANNELS}
+          keyOf={(item) => `channel-${item}`}
+          testID="sns-channel-grid"
+          renderItem={(item) => {
             const active = channel === item;
             return (
               <Pressable
-                key={item}
                 testID={`sns-channel-${item}`}
                 accessibilityRole="button"
                 accessibilityLabel={`채널 ${SNS_CHANNEL_LABELS[item]}`}
@@ -138,13 +156,18 @@ export function SnsWriterScreen({ siteId }: { siteId?: string }) {
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                <Text
+                  style={[styles.chipText, active && styles.chipTextActive]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                >
                   {SNS_CHANNEL_LABELS[item]}
                 </Text>
               </Pressable>
             );
-          })}
-        </View>
+          }}
+        />
         <Text style={styles.helper}>{SNS_CHANNEL_HINTS[channel]}</Text>
 
         <Text style={styles.sectionLabel}>02 홍보할 내용 한 줄</Text>
@@ -212,6 +235,14 @@ export function SnsWriterScreen({ siteId }: { siteId?: string }) {
         ) : null}
 
         <View style={{ height: spacing.xxl }} />
+        <Pressable
+          accessibilityLabel="첫 화면으로"
+          onPress={() => nav.reset()}
+          style={({ pressed }) => [styles.homeLink, pressed && styles.pressed]}
+        >
+          <Ionicons name="arrow-back" size={20} color={colors.textMuted} />
+          <Text style={styles.homeLinkLabel}>첫 화면으로</Text>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );
@@ -239,15 +270,8 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   helper: { ...typeScale.helper, marginTop: spacing.sm, color: colors.textMuted },
-  chipWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: 10,
-    marginTop: 2,
-  },
   chip: {
-    width: '48.5%',
+    width: '100%',
     minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
@@ -316,5 +340,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceMuted,
     color: colors.text,
   },
+  homeLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: spacing.xl,
+    minHeight: 52,
+  },
+  homeLinkLabel: { fontSize: 16, fontWeight: '700', color: colors.textMuted },
   pressed: { opacity: 0.65 },
 });

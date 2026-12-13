@@ -167,6 +167,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
         link: url ? url.replace(/^https?:\/\//, '') : '',
         accent: tone.accent,
         accentInk: tone.accentInk,
+        tone: input.tone,
         photo: meta.photo ?? null,
       };
       const image = await renderPromoCard(data);
@@ -299,6 +300,10 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
     const text = composeShareText(greeting, url);
     const result = await shareText(text, savedRef.current?.title ?? '가게 안내');
     setNotice(result.message);
+    if (result.ok !== false) {
+      await patchMeta({ sharedAt: Date.now() });
+      bumpVersion();
+    }
   };
 
   const copyGreeting = async () => {
@@ -306,6 +311,19 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
     const text = composeShareText(greeting, url);
     await Clipboard.setStringAsync(text);
     setNotice(url ? '인사말과 링크를 함께 복사했습니다.' : '인사말을 복사했습니다. 링크는 발급 후 함께 복사됩니다.');
+    const stored = savedRef.current;
+    if (stored) {
+      const store = await getStore();
+      const next = await store.updateDocument(stored.id, {
+        meta: { ...stored.meta, sharedAt: Date.now() },
+      });
+      if (next) {
+        savedRef.current = next;
+        setSite(next);
+        // 첫 화면의 '02 완료' 표시가 바로 바뀌도록 목록을 다시 읽게 한다.
+        bumpVersion();
+      }
+    }
   };
 
   const shareCard = async () => {
@@ -513,7 +531,8 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
               </View>
             )}
             <Text style={styles.helper}>
-              손님 문자·카톡에 사진처럼 보낼 수 있는 카드입니다. 링크 미리보기 그림으로도 쓰입니다.
+              손님 문자·카톡에 사진처럼 보낼 수 있는 카드입니다. 카톡 링크 미리보기 그림(1200×630)으로도
+              쓰입니다.
             </Text>
             <Pressable
               accessibilityLabel="이미지 공유"
@@ -568,6 +587,14 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
           </View>
 
           <View style={{ height: spacing.xxl }} />
+          <Pressable
+            accessibilityLabel="첫 화면으로"
+            onPress={() => nav.reset()}
+            style={({ pressed }) => [styles.homeLink, pressed && styles.pressed]}
+          >
+            <Ionicons name="arrow-back" size={20} color={colors.textMuted} />
+            <Text style={styles.homeLinkLabel}>첫 화면으로</Text>
+          </Pressable>
         </ScrollView>
       )}
     </SafeAreaView>
@@ -667,7 +694,7 @@ const styles = StyleSheet.create({
   },
   cardImage: {
     width: '100%',
-    aspectRatio: 0.8,
+    aspectRatio: 1200 / 630,
     borderRadius: radius.md,
     backgroundColor: colors.surfaceMuted,
   },
@@ -681,5 +708,16 @@ const styles = StyleSheet.create({
   },
   deleteLink: { alignItems: 'center', paddingVertical: 14, marginTop: 4 },
   deleteLabel: { fontSize: 15.5, fontWeight: '600', color: colors.textMuted },
+  homeLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginHorizontal: spacing.xl,
+    minHeight: 56,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceMuted,
+  },
+  homeLinkLabel: { fontSize: 16, fontWeight: '700', color: colors.textMuted },
   pressed: { opacity: 0.65 },
 });

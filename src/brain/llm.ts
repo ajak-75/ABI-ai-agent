@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 
+import { NATURAL_KOREAN_RULES } from '../docs/korean';
 import type { CompanyProfile, SearchOutcome, SearchSource, Staff } from '../store/types';
 
 /**
@@ -54,6 +55,7 @@ export function buildSystemPrompt(
     ...NO_HALLUCINATION_RULES,
     '',
     '한국어로, 모바일에서 읽기 쉽게 짧은 문단과 · 목록으로 400~700자 분량으로 답한다.',
+    NATURAL_KOREAN_RULES,
     '호칭은 반드시 "' + profile.brandTitle + '님"으로 쓴다.',
     '',
     '검색 결과:',

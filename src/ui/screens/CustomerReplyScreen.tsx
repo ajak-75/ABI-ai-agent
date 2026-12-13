@@ -13,10 +13,12 @@ import {
   REPLY_SITUATION_LABELS,
 } from '../../docs/replyCopy';
 import { getStore } from '../../store';
-import type { VaultDocument } from '../../store/types';
+import type { DocumentMeta, VaultDocument } from '../../store/types';
 import { colors, radius, spacing, typeScale } from '../../theme';
 import { BackHeader } from '../components/BackHeader';
+import { ChipGrid } from '../components/ChipGrid';
 import { DirectorLoading } from '../components/DirectorLoading';
+import { useApp } from '../AppContext';
 import { useAppNav } from '../navigation';
 
 /**
@@ -27,6 +29,7 @@ import { useAppNav } from '../navigation';
  */
 export function CustomerReplyScreen({ siteId }: { siteId?: string }) {
   const nav = useAppNav();
+  const { bumpVersion } = useApp();
   const [shopName, setShopName] = useState('');
   const [phone, setPhone] = useState('');
   const [situation, setSituation] = useState<ReplySituation>('booking');
@@ -73,9 +76,21 @@ export function CustomerReplyScreen({ siteId }: { siteId?: string }) {
       setText(result.text);
       setSource(result.source);
       setNote(result.note);
+      await remember({ replyAt: Date.now() });
     } finally {
       setBusy(false);
     }
+  };
+
+  /** 이 매장 문서에 진행 상태를 적어 둔다 (첫 화면의 '완료' 표시가 읽는다). */
+  const remember = async (patch: Partial<DocumentMeta>) => {
+    if (!siteId) return;
+    const store = await getStore();
+    const found = await store.getDocument(siteId);
+    if (!found) return;
+    await store.updateDocument(siteId, { meta: { ...found.meta, ...patch } });
+    // 첫 화면의 '완료' 표시가 바로 바뀌도록 목록을 다시 읽게 한다.
+    bumpVersion();
   };
 
   const copy = async () => {
@@ -110,12 +125,14 @@ export function CustomerReplyScreen({ siteId }: { siteId?: string }) {
         ) : null}
 
         <Text style={styles.sectionLabel}>01 어떤 문의인가요</Text>
-        <View style={styles.chipWrap}>
-          {REPLY_SITUATIONS.map((item) => {
+        <ChipGrid
+          items={REPLY_SITUATIONS}
+          keyOf={(item) => `situation-${item}`}
+          testID="reply-situation-grid"
+          renderItem={(item) => {
             const active = situation === item;
             return (
               <Pressable
-                key={item}
                 testID={`reply-situation-${item}`}
                 accessibilityRole="button"
                 accessibilityLabel={`상황 ${REPLY_SITUATION_LABELS[item]}`}
@@ -127,13 +144,18 @@ export function CustomerReplyScreen({ siteId }: { siteId?: string }) {
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                <Text
+                  style={[styles.chipText, active && styles.chipTextActive]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                >
                   {REPLY_SITUATION_LABELS[item]}
                 </Text>
               </Pressable>
             );
-          })}
-        </View>
+          }}
+        />
 
         <Text style={styles.sectionLabel}>02 손님이 보낸 말</Text>
         <TextInput
@@ -198,6 +220,14 @@ export function CustomerReplyScreen({ siteId }: { siteId?: string }) {
         ) : null}
 
         <View style={{ height: spacing.xxl }} />
+        <Pressable
+          accessibilityLabel="첫 화면으로"
+          onPress={() => nav.reset()}
+          style={({ pressed }) => [styles.homeLink, pressed && styles.pressed]}
+        >
+          <Ionicons name="arrow-back" size={20} color={colors.textMuted} />
+          <Text style={styles.homeLinkLabel}>첫 화면으로</Text>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );
@@ -225,15 +255,8 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   helper: { ...typeScale.helper, marginTop: spacing.sm, color: colors.textMuted },
-  chipWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: 10,
-    marginTop: 2,
-  },
   chip: {
-    width: '48.5%',
+    width: '100%',
     minHeight: 54,
     alignItems: 'center',
     justifyContent: 'center',
@@ -302,5 +325,14 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceMuted,
     color: colors.text,
   },
+  homeLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: spacing.xl,
+    minHeight: 52,
+  },
+  homeLinkLabel: { fontSize: 16, fontWeight: '700', color: colors.textMuted },
   pressed: { opacity: 0.65 },
 });
