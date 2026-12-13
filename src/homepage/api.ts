@@ -1,8 +1,10 @@
-import { Platform, Share } from 'react-native';
+import { Platform } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import * as SecureStore from 'expo-secure-store';
 
 import {
   ABI_HOME_FUNCTION_URL,
+  KAKAO_COPY_NOTICE,
   homepageShareMessage,
   reservationEndpointForSlug,
 } from './model';
@@ -196,15 +198,16 @@ export async function updateHomepageReservationStatus(args: {
   return result.reservation;
 }
 
-export async function shareHomepageLink(args: {
+/**
+ * 카톡은 복사 기능이다 (사용자 결정 2026-12-13).
+ * 인사말+홈페이지 링크를 복사하고 안내 문구를 돌려준다. 공유창은 열지 않는다.
+ */
+export async function copyHomepageLinkForKakao(args: {
   businessName: string;
   tagline?: string;
   directorName?: string;
   url: string;
-}): Promise<void> {
-  await Share.share({
-    title: args.businessName,
-    message: homepageShareMessage(args),
-    url: args.url,
-  });
+}): Promise<string> {
+  await Clipboard.setStringAsync(homepageShareMessage(args));
+  return KAKAO_COPY_NOTICE;
 }

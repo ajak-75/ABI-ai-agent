@@ -101,11 +101,11 @@ test('사장님 화면의 아비 본부장은 그대로다', () => {
   assert.ok(read('src/ui/screens/SettingsScreen.tsx').includes('아비 본부장이 맡아서'));
 });
 
-test('버전이 5.7.2 / versionCode 21이다', () => {
+test('버전이 5.7.3 / versionCode 22이다', () => {
   const app = JSON.parse(read('app.json'));
-  assert.strictEqual(app.expo.version, '5.7.2');
-  assert.strictEqual(app.expo.android.versionCode, 21);
-  assert.strictEqual(JSON.parse(read('package.json')).version, '5.7.2');
+  assert.strictEqual(app.expo.version, '5.7.3');
+  assert.strictEqual(app.expo.android.versionCode, 22);
+  assert.strictEqual(JSON.parse(read('package.json')).version, '5.7.3');
 });
 
 console.log(`v5.6.1 customer-page tests: ${passed} passed`);

@@ -81,7 +81,7 @@ test('홈페이지 완성은 공유창을 자동으로 열지 않는다', () => 
   const start = site.indexOf('const completeHomepage');
   const end = site.indexOf('const sendSms');
   const body = site.slice(start, end);
-  assert.ok(!body.includes('shareHomepageLink'), '완성 안에서 공유창을 열면 안 된다');
+  assert.ok(!body.includes('copyHomepageLinkForKakao'), '완성 안에서 복사하면 안 된다');
   assert.ok(!site.includes('공유창을 열겠습니다'));
 });
 
@@ -90,16 +90,16 @@ test('완성 뒤에는 주소와 카톡·문자 보내기 버튼만 남는다', 
   assert.ok(site.includes('accessibilityLabel="홈페이지 링크 카카오톡 보내기"'));
   assert.ok(site.includes('accessibilityLabel="홈페이지 링크 문자 보내기"'));
   assert.ok(site.includes('사진도 같이 가요'));
-  assert.ok(read('src/ui/screens/ReservationsScreen.tsx').includes('사진도 같이 가요'));
+  assert.ok(read('src/ui/screens/ReservationsScreen.tsx').includes('사진까지 문자 보내기'));
   assert.ok(home.includes('누르면 홈페이지가 완성되고 보낼 수 있어요'));
 });
 
-test('버전이 5.7.2 / versionCode 21이다', () => {
+test('버전이 5.7.3 / versionCode 22이다', () => {
   const app = JSON.parse(read('app.json'));
-  assert.strictEqual(app.expo.version, '5.7.2');
-  assert.strictEqual(app.expo.android.versionCode, 21);
-  assert.strictEqual(JSON.parse(read('package.json')).version, '5.7.2');
-  assert.strictEqual(JSON.parse(read('package-lock.json')).version, '5.7.2');
+  assert.strictEqual(app.expo.version, '5.7.3');
+  assert.strictEqual(app.expo.android.versionCode, 22);
+  assert.strictEqual(JSON.parse(read('package.json')).version, '5.7.3');
+  assert.strictEqual(JSON.parse(read('package-lock.json')).version, '5.7.3');
 });
 
 console.log(`v5.7.2 homepage-complete tests: ${passed} passed`);

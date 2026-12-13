@@ -21,7 +21,7 @@ import type { SalesCopy, SalesSiteInput } from '../../docs/salesTemplate';
 import { SalesCardCapture } from '../../docs/salesCard';
 import type { SalesCardCaptureHandle } from '../../docs/salesCard';
 import { generateSalesSite } from '../../docs/salesSite';
-import { publishHomepage, shareHomepageLink } from '../../homepage/api';
+import { copyHomepageLinkForKakao, publishHomepage } from '../../homepage/api';
 import { syncAccountBackup } from '../../account/api';
 import { AccountLinkCard } from '../components/AccountLinkCard';
 import { homepageThemeFor } from '../../homepage/hero';
@@ -330,14 +330,22 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
     }
   };
 
-  const shareAgain = async () => {
+  // 카톡은 복사 기능이다. 인사말+홈페이지 링크를 복사하고 안내를 보여준다.
+  const copyForKakao = async () => {
     if (!result) return;
-    await shareHomepageLink({
-      businessName: clean(name),
-      tagline: clean(tagline),
-      directorName,
-      url: result.url,
-    });
+    try {
+      await copyHomepageLinkForKakao({
+        businessName: clean(name),
+        tagline: clean(tagline),
+        directorName,
+        url: result.url,
+      });
+      setCopyError(null);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+      setCopyError('복사가 안 됐어요. 위 홈페이지 주소를 길게 눌러 복사해주세요.');
+    }
   };
 
   const copyLink = async () => {
@@ -394,7 +402,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
           </Pressable>
           {copied ? (
             <Text style={styles.copiedNote}>
-              카카오톡 대화창에 길게 눌러 붙여넣으시면 됩니다.
+              복사했어요. 카톡에 붙여넣어주세요.
             </Text>
           ) : null}
           {copyError ? <Text style={styles.copyError}>{copyError}</Text> : null}
@@ -402,7 +410,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="홈페이지 링크 카카오톡 보내기"
-            onPress={() => void shareAgain()}
+            onPress={() => void copyForKakao()}
             style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
           >
             <Ionicons name="chatbubble-ellipses" size={22} color={colors.text} />

@@ -9,7 +9,7 @@ import { SalesCardCapture } from '../../docs/salesCard';
 import type { SalesCardCaptureHandle } from '../../docs/salesCard';
 import { localSalesCopy, renderSalesSite } from '../../docs/salesTemplate';
 import type { SalesCopy, SalesSiteInput } from '../../docs/salesTemplate';
-import { publishHomepage, shareHomepageLink } from '../../homepage/api';
+import { copyHomepageLinkForKakao, publishHomepage } from '../../homepage/api';
 import { sendHomepageSms } from '../../homepage/sms';
 import { buildHomepagePayload } from '../../homepage/model';
 import { homepagePhotoDataUrl } from '../../homepage/photo';
@@ -82,14 +82,16 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
     return { input, copy };
   };
 
-  const shareLink = async () => {
+  // 카톡은 복사 기능이다. 인사말+홈페이지 링크를 복사하고 안내를 보여준다.
+  const copyForKakao = async () => {
     if (!site?.meta.publishedUrl || busy) return;
-    await shareHomepageLink({
+    const message = await copyHomepageLinkForKakao({
       businessName: site.meta.businessName ?? site.title,
       tagline: site.meta.tagline,
       directorName,
       url: site.meta.publishedUrl,
     });
+    setNotice(message);
   };
 
   /**
@@ -286,7 +288,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
                   accessibilityRole="button"
                   accessibilityLabel="홈페이지 링크 카카오톡 보내기"
                   disabled={busy}
-                  onPress={() => void shareLink()}
+                  onPress={() => void copyForKakao()}
                   style={({ pressed }) => [
                     styles.primary,
                     pressed && styles.pressed,

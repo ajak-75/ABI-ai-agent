@@ -76,8 +76,10 @@ echo "== 14/15 v5.7 사진+링크 문자 보내기 =="
 node scripts/v57_test.js
 echo "== 15/16 v5.7.1 홈 화면 다듬기 =="
 node scripts/v571_test.js
-echo "== 16/16 v5.7.2 가게 전화번호·홈페이지 완성 =="
+echo "== 16/17 v5.7.2 가게 전화번호·홈페이지 완성 =="
 node scripts/v572_test.js
+echo "== 17/17 v5.7.3 문자 바로 보내기·카톡 복사 =="
+node scripts/v573_test.js
 
 echo
 echo "ALL TESTS PASSED"

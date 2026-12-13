@@ -3,7 +3,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { listHomepageReservations, shareHomepageLink } from '../../homepage/api';
+import { copyHomepageLinkForKakao, listHomepageReservations } from '../../homepage/api';
 import { formatRelativeTime, getStore } from '../../store';
 import type { VaultDocument } from '../../store/types';
 import { DOCUMENT_KIND_SHORT } from '../../store/types';
@@ -24,6 +24,7 @@ export function HomeScreen() {
   const [recent, setRecent] = useState<VaultDocument[]>([]);
   const [homepage, setHomepage] = useState<VaultDocument | null>(null);
   const [newReservations, setNewReservations] = useState<number | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [input, setInput] = useState('');
 
   const load = useCallback(async () => {
@@ -56,14 +57,15 @@ export function HomeScreen() {
   const shopName = profile.companyName.trim();
   const directorName = director?.name ?? '';
 
+  // 카톡은 복사 기능이다. 인사말+홈페이지 링크를 복사하고 안내를 보여준다.
   const sendHomepageToKakao = () => {
     if (homepage?.meta.publishedUrl) {
-      void shareHomepageLink({
+      void copyHomepageLinkForKakao({
         businessName: homepage.meta.businessName ?? homepage.title,
         tagline: homepage.meta.tagline,
         directorName,
         url: homepage.meta.publishedUrl,
-      });
+      }).then(setNotice);
     } else if (homepage) {
       nav.push({ name: 'salesSite', siteId: homepage.id });
     } else {
@@ -181,12 +183,13 @@ export function HomeScreen() {
             'send-outline',
             '홈페이지 링크 카카오톡 보내기',
             homepage?.meta.publishedUrl
-              ? '누르면 카톡으로 바로 보낼 수 있어요'
+              ? '누르면 복사돼요. 카톡에 붙여넣어주세요'
               : homepage
                 ? '누르면 홈페이지가 완성되고 보낼 수 있어요'
                 : '먼저 홈페이지를 만들어주세요',
             sendHomepageToKakao
           )}
+          {notice ? <Text style={styles.notice}>{notice}</Text> : null}
           {bigButton('create-outline', '인스타·스레드 글 써주세요', '인스타그램·스레드에 올릴 글을 써드려요', () =>
             nav.push({ name: 'write', mode: 'sns' })
           )}
@@ -283,6 +286,7 @@ const styles = StyleSheet.create({
   },
   badgeText: { fontSize: 15, fontWeight: '700', color: colors.onAccent },
   buttons: { gap: spacing.md },
+  notice: { fontSize: 15, lineHeight: 21, color: colors.textMuted, textAlign: 'center' },
   bigButton: {
     minHeight: 76,
     flexDirection: 'row',

@@ -104,7 +104,7 @@ test('홈은 네 가지 기능이 정해진 순서로 있다', () => {
   ].map((label) => home.indexOf(label));
   assert.ok(order.every((index) => index >= 0), '네 버튼이 모두 있다');
   assert.deepStrictEqual([...order].sort((a, b) => a - b), order, '순서가 맞다');
-  assert.ok(home.includes('shareHomepageLink'), '카톡 버튼이 바로 공유창을 연다');
+  assert.ok(home.includes('copyHomepageLinkForKakao'), '카톡 버튼은 복사 기능이다');
 });
 
 test('홈페이지 만들기는 카톡 공유창을 자동으로 열지 않는다', () => {
@@ -115,7 +115,7 @@ test('홈페이지 만들기는 카톡 공유창을 자동으로 열지 않는�
     builder.indexOf('const publishHomepageOnly'),
     builder.indexOf('const build =')
   );
-  assert.ok(!publishBody.includes('shareHomepageLink'), '만들기 뒤 자동 공유 없음');
+  assert.ok(!publishBody.includes('copyHomepageLinkForKakao'), '만들기 뒤 자동 복사 없음');
   assert.ok(builder.includes('홈페이지 링크 카카오톡 보내기'));
 });
 

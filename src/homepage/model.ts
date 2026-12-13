@@ -149,6 +149,36 @@ export function homepageSmsMessage(args: {
   return lines.join('\n');
 }
 
+/**
+ * 카톡은 복사 기능이다 (사용자 결정 2026-12-13).
+ * "홈페이지 링크 카카오톡 보내기"를 누르면 인사말+홈페이지 링크가 복사되고
+ * 이 안내가 뜬다. 공유창은 열지 않는다.
+ */
+export const KAKAO_COPY_NOTICE = '복사했어요. 카톡에 붙여넣어주세요.';
+
+/**
+ * 문자 바로 보내기가 안 됐을 때 사장님께 보여줄 쉬운 말.
+ * 이유는 알리고, 이어서 문자 화면 방식으로 보낼 수 있게 한다.
+ */
+export function directSmsFailureMessage(code: string): string {
+  switch (code) {
+    case 'sms_permission_denied':
+      return '문자 허용이 안 됐어요.';
+    case 'sms_no_service':
+      return '전파가 안 잡혀 문자를 바로 못 보냈어요.';
+    case 'sms_radio_off':
+      return '비행기 모드라 문자를 바로 못 보냈어요.';
+    case 'sms_limit_exceeded':
+      return '문자를 너무 많이 보내 잠시 막혔어요.';
+    case 'sms_timeout':
+      return '문자 발송 확인이 늦어지고 있어요.';
+    case 'sms_unavailable':
+      return '이 폰에서는 문자를 바로 보낼 수 없어요.';
+    default:
+      return '문자를 바로 보내지 못했어요.';
+  }
+}
+
 /** 문자 보낼 번호만 남긴다. 하이픈·공백은 지운다. */
 export function normalizeSmsPhone(phone: string): string {
   return phone.replace(/[^0-9+]/g, '');

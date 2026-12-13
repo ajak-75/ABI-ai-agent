@@ -19,6 +19,7 @@ import {
   updateHomepageReservationStatus,
 } from '../../homepage/api';
 import type { HomepageReservation, ReservationStatus } from '../../homepage/api';
+import { sendHomepageSmsDirect } from '../../homepage/directSms';
 import { sendHomepageSms } from '../../homepage/sms';
 import { SalesCardCapture } from '../../docs/salesCard';
 import type { SalesCardCaptureHandle } from '../../docs/salesCard';
@@ -99,8 +100,12 @@ export function ReservationsScreen({ siteId }: { siteId: string }) {
     }
   };
 
-  /** 손님 번호로 사진이랑 홈페이지 주소를 문자로 보낸다. 보내기만 누르면 된다. */
-  const sendSms = async (reservation: HomepageReservation) => {
+  /**
+   * 손님 예약 번호로 버튼만 누르면 문자가 바로 간다 (사용자 결정).
+   * 처음 한 번 문자 허용을 묻고, 안 되거나 실패하면 이유를 알리고
+   * 사진 문자 화면 방식으로 이어서 보낸다.
+   */
+  const sendDirectSms = async (reservation: HomepageReservation) => {
     if (sendingId) return;
     if (!site?.meta.publishedUrl) {
       setError('홈페이지가 완성되면 보낼 수 있어요.');
@@ -108,6 +113,42 @@ export function ReservationsScreen({ siteId }: { siteId: string }) {
     }
     setSendingId(reservation.id);
     setNotice(null);
+    try {
+      const result = await sendHomepageSmsDirect({
+        phone: reservation.phone,
+        businessName: site.meta.businessName ?? site.title,
+        url: site.meta.publishedUrl,
+        reservation: true,
+      });
+      if (result.ok) {
+        setNotice(result.message);
+        return;
+      }
+      if (result.fallback) {
+        const composer = await sendPhotoSms(reservation, true);
+        setNotice(composer ? `${result.message} ${composer}` : result.message);
+        return;
+      }
+      setNotice(result.message);
+    } finally {
+      setSendingId(null);
+    }
+  };
+
+  /** 사진까지 문자 화면으로 보낸다. 문자 화면에서 보내기만 누르면 된다. */
+  const sendPhotoSms = async (
+    reservation: HomepageReservation,
+    alreadySending = false
+  ): Promise<string | null> => {
+    if (!alreadySending && sendingId) return null;
+    if (!site?.meta.publishedUrl) {
+      setError('홈페이지가 완성되면 보낼 수 있어요.');
+      return null;
+    }
+    if (!alreadySending) {
+      setSendingId(reservation.id);
+      setNotice(null);
+    }
     try {
       let cardDataUrl: string | null = null;
       if (!site.meta.photoUri && !site.meta.photoUrl && cardRef.current) {
@@ -135,9 +176,10 @@ export function ReservationsScreen({ siteId }: { siteId: string }) {
         photoUrl: site.meta.photoUrl,
         cardDataUrl,
       });
-      setNotice(result.message);
+      if (!alreadySending) setNotice(result.message);
+      return result.message;
     } finally {
-      setSendingId(null);
+      if (!alreadySending) setSendingId(null);
     }
   };
 
@@ -224,7 +266,7 @@ export function ReservationsScreen({ siteId }: { siteId: string }) {
                   accessibilityRole="button"
                   accessibilityLabel={`${reservation.customerName}님에게 홈페이지 링크 문자 보내기`}
                   disabled={sendingId === reservation.id}
-                  onPress={() => void sendSms(reservation)}
+                  onPress={() => void sendDirectSms(reservation)}
                   style={({ pressed }) => [styles.smsButton, pressed && styles.pressed]}
                 >
                   {sendingId === reservation.id ? (
@@ -234,7 +276,16 @@ export function ReservationsScreen({ siteId }: { siteId: string }) {
                   )}
                   <Text style={styles.smsButtonText}>홈페이지 링크 문자 보내기</Text>
                 </Pressable>
-                <Text style={styles.smsCaption}>사진도 같이 가요</Text>
+                <Text style={styles.smsCaption}>버튼만 누르면 바로 가요</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${reservation.customerName}님에게 사진까지 문자 보내기`}
+                  disabled={sendingId === reservation.id}
+                  onPress={() => void sendPhotoSms(reservation)}
+                  style={({ pressed }) => [styles.photoSmsButton, pressed && styles.pressed]}
+                >
+                  <Text style={styles.photoSmsButtonText}>사진까지 문자 보내기</Text>
+                </Pressable>
 
                 {reservation.status === 'new' ? (
                   <View style={styles.actions}>
@@ -318,6 +369,13 @@ const styles = StyleSheet.create({
   },
   smsButtonText: { fontSize: 17, fontWeight: '700', color: colors.text },
   smsCaption: { fontSize: 14, color: colors.textMuted, textAlign: 'center', marginTop: 4 },
+  photoSmsButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    marginTop: 2,
+  },
+  photoSmsButtonText: { fontSize: 15, fontWeight: '700', color: colors.textMuted },
   actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
   confirm: {
     flex: 1,
