@@ -63,6 +63,15 @@ async function saveOwnerToken(token: string): Promise<void> {
   }
 }
 
+/** 구글 계정에 묶을 때 주인 열쇠를 보관·복구하기 위한 통로. */
+export async function readHomepageOwnerToken(): Promise<string | null> {
+  return readOwnerToken();
+}
+
+export async function saveHomepageOwnerToken(token: string): Promise<void> {
+  await saveOwnerToken(token);
+}
+
 async function requestJson<T>(
   path: string,
   init: RequestInit,

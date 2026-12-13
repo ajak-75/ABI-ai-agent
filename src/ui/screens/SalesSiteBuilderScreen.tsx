@@ -21,6 +21,8 @@ import { SalesCardCapture } from '../../docs/salesCard';
 import type { SalesCardCaptureHandle } from '../../docs/salesCard';
 import { generateSalesSite } from '../../docs/salesSite';
 import { publishHomepage, shareHomepageLink } from '../../homepage/api';
+import { syncAccountBackup } from '../../account/api';
+import { AccountLinkCard } from '../components/AccountLinkCard';
 import { heroPaletteFor } from '../../homepage/hero';
 import type { HeroMode, HeroPalette } from '../../homepage/hero';
 import { buildHomepagePayload } from '../../homepage/model';
@@ -225,6 +227,8 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
     bumpVersion();
     setResult({ docId: homepage.docId, slug: published.slug, url: published.url });
     setBusyStage(null);
+    // 묶어둔 계정이 있으면 최신 홈페이지까지 보관한다. 실패해도 흐름은 계속.
+    void syncAccountBackup();
     await shareHomepageLink({
       businessName: homepage.input.businessName,
       tagline: homepage.copy.tagline || homepage.input.tagline,
@@ -389,6 +393,8 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
               <Text style={styles.textAction}>내용 고치기</Text>
             </Pressable>
           </View>
+
+          <AccountLinkCard mode="prompt" />
         </ScrollView>
       </SafeAreaView>
     );

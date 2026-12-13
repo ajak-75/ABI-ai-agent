@@ -54,6 +54,11 @@ npx tsc src/homepage/hero.ts src/homepage/model.ts src/docs/salesTemplate.ts src
   --ignoreConfig --outDir "$SCRATCH" --module commonjs --target es2020 \
   --skipLibCheck --moduleResolution node --ignoreDeprecations 6.0
 node scripts/v52_test.js
+echo "== 10/10 v5.4 구글 계정에 묶기 =="
+npx tsc src/account/model.ts src/store/types.ts \
+  --ignoreConfig --outDir "$SCRATCH" --module commonjs --target es2020 \
+  --skipLibCheck --moduleResolution node --ignoreDeprecations 6.0
+node scripts/v54_test.js
 
 echo
 echo "ALL TESTS PASSED"

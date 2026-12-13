@@ -29,6 +29,7 @@ import { colors, radius, spacing } from '../../theme';
 import { useApp } from '../AppContext';
 import { confirmAction } from '../confirm';
 import { noFocusRing } from '../inputStyles';
+import { AccountLinkCard } from '../components/AccountLinkCard';
 import { Card } from '../components/Card';
 import { Chip } from '../components/Chip';
 import { PrimaryButton } from '../components/PrimaryButton';
@@ -461,6 +462,9 @@ export function SettingsScreen() {
               style={styles.saveButton}
             />
           </Card>
+
+          <SectionHeader title="구글 계정" caption="폰을 바꿔도 가게 정보 되찾기" />
+          <AccountLinkCard mode="settings" />
 
           <SectionHeader title="AI 두뇌" caption="설치 직후 자동 연결 · 키 입력 없음" />
           <Card style={styles.formCard}>

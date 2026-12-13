@@ -596,6 +596,10 @@ export const SETTING_KEYS = {
   directorMigrated: 'director_migrated_v1',
   /** '1' once the latest sales site meta has been copied into empty shop fields. */
   profileSalesMetaImported: 'profile_sales_meta_imported_v1',
+  /** '1'이면 구글 계정 묶기 카드를 다시 조르지 않는다(내 가게에서만 가능). */
+  accountLinkDismissed: 'account_link_dismissed_v1',
+  /** 묶은 구글 계정 이메일 표시용. 세션 자체는 SecureStore에 둔다. */
+  accountLinkedEmail: 'account_linked_email',
 } as const;
 
 /**
