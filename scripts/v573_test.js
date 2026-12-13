@@ -126,12 +126,12 @@ test('네이티브 모듈이 SEND_SMS 권한과 SmsManager 발송을 선언한�
   assert.ok(app.expo.android.permissions.includes('android.permission.SEND_SMS'));
 });
 
-test('버전이 5.7.3 / versionCode 22이다', () => {
+test('버전이 5.7.4 / versionCode 23이다', () => {
   const app = JSON.parse(read('app.json'));
-  assert.strictEqual(app.expo.version, '5.7.3');
-  assert.strictEqual(app.expo.android.versionCode, 22);
-  assert.strictEqual(JSON.parse(read('package.json')).version, '5.7.3');
-  assert.strictEqual(JSON.parse(read('package-lock.json')).version, '5.7.3');
+  assert.strictEqual(app.expo.version, '5.7.4');
+  assert.strictEqual(app.expo.android.versionCode, 23);
+  assert.strictEqual(JSON.parse(read('package.json')).version, '5.7.4');
+  assert.strictEqual(JSON.parse(read('package-lock.json')).version, '5.7.4');
 });
 
 console.log(`v5.7.3 direct-sms/kakao-copy tests: ${passed} passed`);

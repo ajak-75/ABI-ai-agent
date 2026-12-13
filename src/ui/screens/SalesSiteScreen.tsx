@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { shareHtmlFile } from '../../docs/export';
@@ -23,7 +23,9 @@ import { HtmlFrame } from '../components/HtmlFrame';
 import { useAppNav } from '../navigation';
 
 /**
- * 홈페이지 결과 카드 — 링크 보내기와 예약 확인만 크게 보여준다.
+ * 홈페이지 결과 화면 — 사장님 화면이다.
+ * 주소와 보내기 버튼만 보여준다. 손님 홈페이지 미리보기는 같은 화면에
+ * 섞지 않고, "손님이 보는 모습 보기"를 눌렀을 때만 따로 띄운다.
  * 파일 공유는 링크가 안 될 때 쓰는 작은 예비 길로만 남긴다.
  */
 export function SalesSiteScreen({ siteId }: { siteId: string }) {
@@ -37,6 +39,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
   const [copied, setCopied] = useState(false);
   const [sendingSms, setSendingSms] = useState(false);
   const [publishFailed, setPublishFailed] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const cardRef = useRef<SalesCardCaptureHandle>(null);
   const autoCompleteTried = useRef(false);
 
@@ -357,6 +360,16 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
               </View>
             )}
 
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="손님이 보는 모습 보기"
+              onPress={() => setPreviewOpen(true)}
+              style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
+            >
+              <Ionicons name="eye-outline" size={24} color={colors.text} />
+              <Text style={styles.copyLabel}>손님이 보는 모습 보기</Text>
+            </Pressable>
+
             <View style={styles.textActions}>
               {publishedUrl ? (
                 <Pressable
@@ -374,7 +387,29 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
           </View>
 
           <SalesCardCapture ref={cardRef} />
-          <HtmlFrame html={site.html} testID="sales-site-frame" openLinksExternally />
+
+          <Modal
+            visible={previewOpen}
+            animationType="slide"
+            onRequestClose={() => setPreviewOpen(false)}
+          >
+            <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
+              <View style={styles.previewHeader}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="미리보기 닫기"
+                  onPress={() => setPreviewOpen(false)}
+                  style={({ pressed }) => [styles.previewClose, pressed && styles.pressed]}
+                >
+                  <Ionicons name="chevron-back" size={24} color={colors.text} />
+                  <Text style={styles.previewCloseLabel}>닫기</Text>
+                </Pressable>
+                <Text style={styles.previewTitle}>손님이 보는 모습이에요</Text>
+                <View style={styles.previewHeaderSpacer} />
+              </View>
+              <HtmlFrame html={site.html} testID="sales-site-frame" openLinksExternally />
+            </SafeAreaView>
+          </Modal>
         </>
       ) : (
         <View style={styles.center}>
@@ -439,5 +474,19 @@ const styles = StyleSheet.create({
   completingRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
   smsCaption: { fontSize: 14, color: colors.textMuted, textAlign: 'center' },
   notice: { fontSize: 15, lineHeight: 21, color: colors.textMuted, textAlign: 'center' },
+  previewHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  previewClose: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44 },
+  previewCloseLabel: { fontSize: 17, fontWeight: '700', color: colors.text },
+  previewTitle: { fontSize: 17, fontWeight: '700', color: colors.text },
+  previewHeaderSpacer: { width: 64 },
   pressed: { opacity: 0.65 },
 });

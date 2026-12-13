@@ -46,12 +46,12 @@ test('온보딩 아비 설명은 그대로 있다', () => {
   assert.ok(onboarding.includes('아비는 무뚝뚝해도 사랑으로 다 챙기는 아빠 같은 본부장입니다.'));
 });
 
-test('버전이 5.7.3 / versionCode 22이다', () => {
+test('버전이 5.7.4 / versionCode 23이다', () => {
   const app = JSON.parse(read('app.json'));
-  assert.strictEqual(app.expo.version, '5.7.3');
-  assert.strictEqual(app.expo.android.versionCode, 22);
-  assert.strictEqual(JSON.parse(read('package.json')).version, '5.7.3');
-  assert.strictEqual(JSON.parse(read('package-lock.json')).version, '5.7.3');
+  assert.strictEqual(app.expo.version, '5.7.4');
+  assert.strictEqual(app.expo.android.versionCode, 23);
+  assert.strictEqual(JSON.parse(read('package.json')).version, '5.7.4');
+  assert.strictEqual(JSON.parse(read('package-lock.json')).version, '5.7.4');
 });
 
 console.log(`v5.7.1 home-screen tests: ${passed} passed`);

@@ -94,12 +94,12 @@ test('완성 뒤에는 주소와 카톡·문자 보내기 버튼만 남는다', 
   assert.ok(home.includes('누르면 홈페이지가 완성되고 보낼 수 있어요'));
 });
 
-test('버전이 5.7.3 / versionCode 22이다', () => {
+test('버전이 5.7.4 / versionCode 23이다', () => {
   const app = JSON.parse(read('app.json'));
-  assert.strictEqual(app.expo.version, '5.7.3');
-  assert.strictEqual(app.expo.android.versionCode, 22);
-  assert.strictEqual(JSON.parse(read('package.json')).version, '5.7.3');
-  assert.strictEqual(JSON.parse(read('package-lock.json')).version, '5.7.3');
+  assert.strictEqual(app.expo.version, '5.7.4');
+  assert.strictEqual(app.expo.android.versionCode, 23);
+  assert.strictEqual(JSON.parse(read('package.json')).version, '5.7.4');
+  assert.strictEqual(JSON.parse(read('package-lock.json')).version, '5.7.4');
 });
 
 console.log(`v5.7.2 homepage-complete tests: ${passed} passed`);
