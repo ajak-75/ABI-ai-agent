@@ -77,7 +77,7 @@ export function Screen({ title, subtitle, headerRight, children }: ScreenProps) 
               value={draft}
               onChangeText={setDraft}
               placeholder="ABI"
-              placeholderTextColor={colors.textFaint}
+              placeholderTextColor={colors.placeholder}
               autoFocus
               maxLength={20}
               returnKeyType="done"

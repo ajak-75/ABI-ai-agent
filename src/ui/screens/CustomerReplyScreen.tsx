@@ -164,7 +164,7 @@ export function CustomerReplyScreen({ siteId }: { siteId?: string }) {
           value={message}
           onChangeText={setMessage}
           placeholder="예: 오늘 주차 가능한가요?"
-          placeholderTextColor={colors.textFaint}
+          placeholderTextColor={colors.placeholder}
           multiline
           maxLength={400}
           textAlignVertical="top"

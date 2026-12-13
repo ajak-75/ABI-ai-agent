@@ -319,7 +319,7 @@ export function SettingsScreen() {
                 value={brandDraft}
                 onChangeText={setBrandDraft}
                 placeholder="ABI"
-                placeholderTextColor={colors.textFaint}
+                placeholderTextColor={colors.placeholder}
                 maxLength={20}
               />
               <PrimaryButton
@@ -339,7 +339,7 @@ export function SettingsScreen() {
               value={companyName}
               onChangeText={setCompanyName}
               placeholder="예: 단짠살림"
-              placeholderTextColor={colors.textFaint}
+              placeholderTextColor={colors.placeholder}
             />
 
             <Text style={styles.label}>대표자명</Text>
@@ -348,7 +348,7 @@ export function SettingsScreen() {
               value={ownerName}
               onChangeText={setOwnerName}
               placeholder="예: 단짠살림 대표"
-              placeholderTextColor={colors.textFaint}
+              placeholderTextColor={colors.placeholder}
             />
 
             <Text style={styles.label}>주력 업종</Text>
@@ -357,7 +357,7 @@ export function SettingsScreen() {
               value={industry}
               onChangeText={setIndustry}
               placeholder="예: 생활용품 소싱·스마트스토어·콘텐츠"
-              placeholderTextColor={colors.textFaint}
+              placeholderTextColor={colors.placeholder}
             />
 
             <Text style={styles.label}>공통 규칙 (직원 시스템 프롬프트에 자동 주입)</Text>
@@ -366,7 +366,7 @@ export function SettingsScreen() {
               value={rules}
               onChangeText={setRules}
               placeholder="예: 저가 상품에 지친 구매자를 위한 상품만 다룬다. 샘플 확인 뒤 등록한다. 과장 표현 금지."
-              placeholderTextColor={colors.textFaint}
+              placeholderTextColor={colors.placeholder}
               multiline
             />
 
@@ -460,7 +460,7 @@ export function SettingsScreen() {
                         value={keyDraft}
                         onChangeText={setKeyDraft}
                         placeholder="선택 사항 · 내 키 입력"
-                        placeholderTextColor={colors.textFaint}
+                        placeholderTextColor={colors.placeholder}
                         secureTextEntry
                         autoCapitalize="none"
                         autoCorrect={false}

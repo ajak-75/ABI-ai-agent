@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 
+import { purgeLegacySalesPages } from '../docs/legacySites';
 import {
   completeOnboarding,
   getStore,
@@ -64,6 +65,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         await getStore();
         const nextProfile = await loadProfile();
         const store = await getStore();
+        // v5.9.7 — 덮어 설치한 폰에 남은 옛 `*.workers.dev` 매장은 켤 때 스스로 지운다.
+        await purgeLegacySalesPages(store);
         const staffList = await store.listStaff();
         const onboarded = await hasFinishedOnboarding();
         if (cancelled) return;

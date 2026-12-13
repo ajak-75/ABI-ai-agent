@@ -116,7 +116,7 @@ export function OnboardingScreen() {
             value={title}
             onChangeText={setTitle}
             placeholder="ABI"
-            placeholderTextColor="#C7C7CE"
+            placeholderTextColor={colors.placeholder}
             maxLength={20}
             returnKeyType="done"
             accessibilityLabel="사장님 호칭 또는 회사명"

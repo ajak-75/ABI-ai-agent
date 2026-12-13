@@ -430,7 +430,7 @@ export function ChatRoomScreen({ staffId }: ChatRoomScreenProps) {
                 ? '전체 회의에 올릴 안건을 입력하세요'
                 : '지시 · 문서 요청 · 미니앱 요청을 입력하세요'
             }
-            placeholderTextColor={colors.textFaint}
+            placeholderTextColor={colors.placeholder}
             multiline
             maxLength={1000}
             editable={!busyLabel}

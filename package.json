@@ -1,6 +1,6 @@
 {
   "name": "abiceo",
-  "version": "5.9.6",
+  "version": "5.9.7",
   "private": true,
   "main": "index.ts",
   "description": "ABI — 1인 사업자 AI 직원 사령부 (Expo + React Native + TypeScript + SQLite). 아비 영업본부장이 가게 정보 몇 칸으로 홈페이지를 만들고 실제 https 링크·손님 인사말·홍보 카드까지 건네는 발송 키트, 키 없는 기본 AI 두뇌, 1:1 대화·전체 회의, 문서·PPT·미니앱 제작.",

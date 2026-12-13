@@ -27,6 +27,12 @@ export const colors = {
   /** v5.9 — 보조 글자도 진하게. 50대 대표님이 안경 없이 읽는 대비. */
   textMuted: '#3F3F46',
   textFaint: '#52525B',
+  /**
+   * v5.9.7 — 입력칸 예시(placeholder) 글자.
+   * 실제 입력값(`text` #111111)과 한눈에 구분되도록 연한 회색 하나만 쓴다.
+   * 설명·안내문은 여전히 `textMuted`/`textFaint`로 진하게 둔다.
+   */
+  placeholder: '#9CA3AF',
 
   /** The only "color" for actions: deep charcoal ink. */
   accent: '#111111',

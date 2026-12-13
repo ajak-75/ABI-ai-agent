@@ -9,13 +9,13 @@ interface ConfirmOptions {
 }
 
 /**
- * One confirmation for both platforms.
+ * One confirmation for both platforms, answered as a promise.
  *
  * react-native-web's Alert is a no-op, so on the web preview (which is how the
  * owner checks screens before an APK build) a destructive tap would silently do
  * nothing. Native keeps the system dialog; web asks with the browser confirm.
  */
-export function confirmAction(options: ConfirmOptions, onConfirm: () => void): void {
+export function confirmActionAsync(options: ConfirmOptions): Promise<boolean> {
   const { title, message, confirmLabel, cancelLabel = '취소' } = options;
 
   if (Platform.OS === 'web') {
@@ -24,12 +24,25 @@ export function confirmAction(options: ConfirmOptions, onConfirm: () => void): v
       typeof window !== 'undefined' && typeof window.confirm === 'function'
         ? window.confirm(text)
         : false;
-    if (accepted) onConfirm();
-    return;
+    return Promise.resolve(accepted);
   }
 
-  Alert.alert(title, message, [
-    { text: cancelLabel, style: 'cancel' },
-    { text: confirmLabel, style: 'destructive', onPress: onConfirm },
-  ]);
+  return new Promise<boolean>((resolve) => {
+    Alert.alert(
+      title,
+      message,
+      [
+        { text: cancelLabel, style: 'cancel', onPress: () => resolve(false) },
+        { text: confirmLabel, style: 'destructive', onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) }
+    );
+  });
+}
+
+/** Callback form kept for the screens that already use it. */
+export function confirmAction(options: ConfirmOptions, onConfirm: () => void): void {
+  void confirmActionAsync(options).then((accepted) => {
+    if (accepted) onConfirm();
+  });
 }

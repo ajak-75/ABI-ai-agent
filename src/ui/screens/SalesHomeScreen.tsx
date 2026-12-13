@@ -4,10 +4,12 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { prettyUrl } from '../../docs/hosting';
+import { splitLegacySalesPages } from '../../docs/legacySites';
 import { getStore } from '../../store';
 import type { VaultDocument } from '../../store/types';
 import { colors, radius, spacing, typeScale } from '../../theme';
 import { useApp } from '../AppContext';
+import { confirmAction } from '../confirm';
 import { DirectorCharacter } from '../components/DirectorCharacter';
 import { useAppNav } from '../navigation';
 
@@ -64,28 +66,51 @@ const FEATURES: Feature[] = [
  */
 export function SalesHomeScreen() {
   const nav = useAppNav();
-  const { version } = useApp();
+  const { version, bumpVersion } = useApp();
   const [sites, setSites] = useState<VaultDocument[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
 
+  const loadSites = useCallback(async () => {
+    const store = await getStore();
+    const documents = await store.listDocuments();
+    // 옛 `*.workers.dev` 주소가 남은 매장은 목록에 올리지 않는다(켤 때 한 번 지운다).
+    const pages = splitLegacySalesPages(documents).kept.filter(
+      (document) => document.kind === 'sales_page'
+    );
+    setSites(pages);
+    setSelectedId((current) => {
+      if (current && pages.some((page) => page.id === current)) return current;
+      return pages[0]?.id ?? null;
+    });
+  }, []);
+
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const store = await getStore();
-      const documents = await store.listDocuments();
-      if (cancelled) return;
-      const pages = documents.filter((document) => document.kind === 'sales_page');
-      setSites(pages);
-      setSelectedId((current) => {
-        if (current && pages.some((page) => page.id === current)) return current;
-        return pages[0]?.id ?? null;
-      });
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [version]);
+    void loadSites();
+  }, [loadSites, version]);
+
+  /** 매장 지우기 — 실수로 눌러도 되돌릴 수 없으니 한 번 물어본다. */
+  const removeSite = useCallback(
+    (site: VaultDocument) => {
+      confirmAction(
+        {
+          title: `'${site.title}' 매장을 지울까요?`,
+          message: '이 매장의 홈페이지 내용과 링크가 함께 지워집니다. 되돌릴 수 없습니다.',
+          confirmLabel: '지우기',
+        },
+        () => {
+          void (async () => {
+            const store = await getStore();
+            await store.deleteDocument(site.id);
+            setSelectedId((current) => (current === site.id ? null : current));
+            await loadSites();
+            bumpVersion();
+          })();
+        }
+      );
+    },
+    [bumpVersion, loadSites]
+  );
 
   const selected = sites.find((site) => site.id === selectedId) ?? null;
 
@@ -189,49 +214,72 @@ export function SalesHomeScreen() {
           ))}
         </View>
 
-        <View style={styles.shopBlock}>
-          <Text style={styles.shopLabel}>지금 보는 매장</Text>
-          {sites.length === 0 ? (
-            <Text style={styles.shopEmpty}>아직 만든 매장이 없습니다.</Text>
-          ) : (
-            <>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.shopChips}
-              >
-                {sites.map((site) => {
-                  const active = site.id === selectedId;
-                  return (
+        {sites.length > 0 ? (
+          <View style={styles.shopBlock} testID="home-shop-block">
+            <Text style={styles.shopLabel}>지금 보는 매장</Text>
+            <Text style={styles.shopHint}>
+              03·04번 글을 쓸 때 기준이 되는 매장입니다. 필요 없는 매장은 × 로 지우세요.
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.shopChips}
+            >
+              {sites.map((site) => {
+                const active = site.id === selectedId;
+                return (
+                  <View
+                    key={site.id}
+                    style={[styles.shopChip, active && styles.shopChipActive]}
+                  >
                     <Pressable
-                      key={site.id}
                       testID={`home-shop-${site.id}`}
                       accessibilityLabel={`매장 ${site.title} 선택`}
                       accessibilityState={{ selected: active }}
                       onPress={() => setSelectedId(site.id)}
                       style={({ pressed }) => [
-                        styles.shopChip,
-                        active && styles.shopChipActive,
+                        styles.shopChipSelect,
                         pressed && styles.cardPressed,
                       ]}
                     >
-                      <Text style={[styles.shopChipText, active && styles.shopChipTextActive]} numberOfLines={1}>
+                      <Text
+                        style={[styles.shopChipText, active && styles.shopChipTextActive]}
+                        numberOfLines={1}
+                      >
                         {site.title}
                       </Text>
                     </Pressable>
-                  );
-                })}
-              </ScrollView>
-              {selected ? (
-                <Text style={styles.shopMeta} numberOfLines={1}>
-                  {selected.meta.siteUrl
-                    ? prettyUrl(selected.meta.siteUrl)
-                    : '링크를 아직 만들지 않았습니다'}
-                </Text>
-              ) : null}
-            </>
-          )}
-        </View>
+                    <Pressable
+                      testID={`home-shopRemove-${site.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`매장 ${site.title} 지우기`}
+                      hitSlop={10}
+                      onPress={() => removeSite(site)}
+                      style={({ pressed }) => [
+                        styles.shopChipRemove,
+                        active && styles.shopChipRemoveActive,
+                        pressed && styles.cardPressed,
+                      ]}
+                    >
+                      <Ionicons
+                        name="close"
+                        size={17}
+                        color={active ? colors.onAccent : colors.textMuted}
+                      />
+                    </Pressable>
+                  </View>
+                );
+              })}
+            </ScrollView>
+            {selected ? (
+              <Text style={styles.shopMeta} numberOfLines={1}>
+                {selected.meta.siteUrl
+                  ? prettyUrl(selected.meta.siteUrl)
+                  : '링크를 아직 만들지 않았습니다'}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
 
         <View style={{ height: spacing.xl }} />
       </ScrollView>
@@ -315,17 +363,29 @@ const styles = StyleSheet.create({
     borderTopColor: colors.divider,
   },
   shopLabel: { fontSize: 15.5, fontWeight: '700', color: colors.textMuted },
-  shopEmpty: { ...typeScale.helper, marginTop: 6, color: colors.textMuted },
+  shopHint: { fontSize: 14, lineHeight: 20, marginTop: 4, color: colors.textMuted },
   shopChips: { gap: 8, paddingTop: spacing.sm, paddingRight: spacing.lg },
   shopChip: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 46,
+    paddingLeft: spacing.md,
+    paddingRight: 6,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.borderStrong,
   },
   shopChipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+  shopChipSelect: { justifyContent: 'center', paddingVertical: 10 },
+  shopChipRemove: {
+    width: 30,
+    height: 30,
+    marginLeft: 2,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shopChipRemoveActive: { backgroundColor: 'rgba(255,255,255,0.14)' },
   shopChipText: { fontSize: 16, fontWeight: '700', color: colors.text },
   shopChipTextActive: { color: colors.onAccent },
   shopMeta: { fontSize: 15, marginTop: 8, color: colors.textMuted },

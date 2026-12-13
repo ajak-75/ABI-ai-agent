@@ -302,6 +302,24 @@ OG·커버 이미지 → 인사말 복사 → 카드 생성 → 수정 PUT 같�
   `abi-v596-og-cover.png`, `abi-v596-og-kakao-crop.png`, `abi-v596-home-flow.png`, `abi-v596-home.png`, `abi-v596-home-done.png`,
   `abi-v596-card-store/teacher/b2b/pro.png`.
 
+## v5.9.7 — 입력칸 예시 연한 회색 · 옛 링크 매장 자동 정리 · 매장 지우기(×) (2026-12-14)
+
+대표님 실기기 피드백 두 가지(`#56542`, `#56549`): 첫 화면 맨 밑 `지금 보는 매장`이 무슨 버튼인지 모르겠고
+옛 `…workers.dev` 매장이 아직 남아 있었고, 입력칸 예시(`예: 모모네 빵집`)가 너무 진해 이미 적힌 글처럼 보였다.
+
+| 무엇을 | 어떻게 |
+| --- | --- |
+| **예시 글자 연하게** | `theme/index.ts`에 `colors.placeholder = '#9CA3AF'` 토큰 신설. `src/` 전체 `placeholderTextColor` 26곳(01 빌더·03 SNS·04 답장·온보딩·설정·대화·문서 작성 등)을 이 토큰으로 통일. 실제 입력값 `#111111`·안내문 `#3F3F46/#52525B`는 그대로 |
+| **옛 링크 자동 정리** | `src/docs/legacySites.ts` 신설 — `isLegacyHostedUrl`/`isLegacySalesPage`/`splitLegacySalesPages`/`purgeLegacySalesPages`. 앱 부팅(`AppContext`) 때 한 번 저장된 문서를 훑어 `siteUrl`·`publishedUrl`·`hostUrl`에 `workers.dev`가 든 **영업 사이트만** 삭제하고 감사 기록(`sales_site.legacy_removed`)을 남긴다. 저장소가 막혀 있으면 앱 시작을 막지 않는다. 첫 화면·빌더 최근 목록도 같은 필터로 한 번 더 거른다 |
+| **칩 지우기(×)** | `SalesHomeScreen` 칩 = 선택 영역 + `×` 버튼(testID `home-shopRemove-<id>`). 누르면 `confirmActionAsync`로 한 번 물어본 뒤 `deleteDocument`. 지운 매장이 선택 중이었으면 다음 매장으로 넘기고, **매장 0개면 `지금 보는 매장` 칸을 숨긴다**. 칩 위에 "03·04번 글을 쓸 때 기준이 되는 매장입니다. 필요 없는 매장은 × 로 지우세요." 설명 추가 |
+| **같은 상호 중복 방지** | `src/docs/shopIndex.ts` 신설 — `normalizeShopName`(공백·대소문자 무시) + `findSameShopName`(가장 최근 수정본). 01에서 새로 만들 때 같은 상호가 있으면 「'모모네 빵집' 매장이 이미 있습니다 — 그 매장 고치기 / 새로 만들기」로 묻고, 고치기를 고르면 그 매장의 링크(hostId·hostKey)를 그대로 두고 내용만 갱신 |
+| **확인 대화상자** | `ui/confirm.ts`에 `confirmActionAsync`(Promise) 추가 — 기존 `confirmAction`은 그대로 위임. 웹 미리보기에서도 `window.confirm`으로 동작해 자동 검증이 가능 |
+
+검증
+- `npx tsc --noEmit` 0건 · `npm test` **11단계**(사이트 18 · 발송 키트 14 · SNS/답장 17 · 한국어 9 · 옛 링크/상호 7).
+- Playwright 390×844 **19/19** (`scripts/verify_v597_web.py`): 옛 `workers.dev` 매장 2개+살아 있는 1개를 저장소에 심고 새로고침 → 화면·저장소 모두 옛 매장 0, `live-1`만 남음 · 칩 1개+× 1개 · × → 확인 창 → 저장소 0 · 0개면 칸 숨김 · 상호 예시 `rgb(156,163,175)`·입력값 `rgb(17,17,17)` · 01 입력칸 9개 전부 `#9CA3AF` · 03·04 예시도 `#9CA3AF` · 같은 상호로 01 → 「매장이 이미 있습니다」 · 콘솔 오류 0. (검증 중 `abi-biz.pages.dev` 요청은 라우트 차단 — 실제 호스팅에 테스트 매장을 올리지 않았다.)
+- 스크린샷: `downloads/abi-v597-builder.png`(예시 연한 회색 vs 입력값 검정), `downloads/abi-v597-home.png`(× 버튼·설명·살아 있는 주소만).
+
 ## v5.9.5 — 2×2 고정 칩 · 스레드 반말 · 자연스러운 문구 · 카톡 1.91:1 카드 (2026-12-14)
 
 대표님 실기기 피드백 세 갈래를 반영한 판입니다(`#56264`, `#56271`, `#56279`, `#56300`, `#56311`):

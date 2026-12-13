@@ -231,7 +231,7 @@ export function ComposerScreen({
                 value={topic}
                 onChangeText={setTopic}
                 placeholder={TOPIC_HINTS[kind] ?? `예: ${KIND_PLACEHOLDER[kind] ?? '문서'} 주제`}
-                placeholderTextColor={colors.textFaint}
+                placeholderTextColor={colors.placeholder}
                 maxLength={80}
               />
 
@@ -242,7 +242,7 @@ export function ComposerScreen({
                 value={client}
                 onChangeText={setClient}
                 placeholder="예: 천안 맘카페 (없으면 비워 두세요)"
-                placeholderTextColor={colors.textFaint}
+                placeholderTextColor={colors.placeholder}
                 maxLength={40}
               />
 
@@ -257,7 +257,7 @@ export function ComposerScreen({
                         value={amount}
                         onChangeText={setAmount}
                         placeholder={kind === 'detail_page' ? '예: 19900' : '예: 5900'}
-                        placeholderTextColor={colors.textFaint}
+                        placeholderTextColor={colors.placeholder}
                         keyboardType="number-pad"
                         maxLength={12}
                       />
@@ -271,7 +271,7 @@ export function ComposerScreen({
                           value={quantity}
                           onChangeText={setQuantity}
                           placeholder="1"
-                          placeholderTextColor={colors.textFaint}
+                          placeholderTextColor={colors.placeholder}
                           keyboardType="number-pad"
                           maxLength={6}
                         />
@@ -330,7 +330,7 @@ export function ComposerScreen({
                     value={audience}
                     onChangeText={setAudience}
                     placeholder="예: 30~50대 생활 구매자, 소규모 사업자"
-                    placeholderTextColor={colors.textFaint}
+                    placeholderTextColor={colors.placeholder}
                     maxLength={50}
                   />
                 </>
@@ -368,7 +368,7 @@ export function ComposerScreen({
                 value={notes}
                 onChangeText={setNotes}
                 placeholder="예: 납품 후 7일 결제, 배송비 별도, 톤은 차분하게"
-                placeholderTextColor={colors.textFaint}
+                placeholderTextColor={colors.placeholder}
                 multiline
                 maxLength={300}
               />
@@ -413,7 +413,7 @@ export function ComposerScreen({
                 value={prompt}
                 onChangeText={setPrompt}
                 placeholder="예: 동네 빵집 일일 판매 기록장 만들어줘. 날짜, 품목, 수량, 단가, 판매액을 기록하고 오늘 총매출을 보여줘."
-                placeholderTextColor={colors.textFaint}
+                placeholderTextColor={colors.placeholder}
                 multiline
                 maxLength={500}
               />

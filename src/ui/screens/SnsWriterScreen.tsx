@@ -184,7 +184,7 @@ export function SnsWriterScreen({ siteId }: { siteId?: string }) {
           value={topic}
           onChangeText={setTopic}
           placeholder={SNS_TOPIC_PLACEHOLDER[channel]}
-          placeholderTextColor={colors.textFaint}
+          placeholderTextColor={colors.placeholder}
           multiline
           maxLength={200}
           textAlignVertical="top"

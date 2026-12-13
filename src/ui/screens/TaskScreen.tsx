@@ -154,7 +154,7 @@ export function TaskScreen() {
             value={newTitle}
             onChangeText={setNewTitle}
             placeholder={`${filterLabel} 직원에게 할 일 추가`}
-            placeholderTextColor={colors.textFaint}
+            placeholderTextColor={colors.placeholder}
             maxLength={80}
             returnKeyType="done"
             onSubmitEditing={() => void addTask()}

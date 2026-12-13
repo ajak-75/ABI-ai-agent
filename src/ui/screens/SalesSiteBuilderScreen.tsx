@@ -16,6 +16,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { generateSalesSite } from '../../docs/salesSite';
+import { findSameShopName } from '../../docs/shopIndex';
+import { splitLegacySalesPages } from '../../docs/legacySites';
 import type { SalesSiteInput } from '../../docs/salesTemplate';
 import { prettyUrl } from '../../docs/hosting';
 import { getStore, formatRelativeTime } from '../../store';
@@ -23,6 +25,7 @@ import type { SalesTone, VaultDocument } from '../../store/types';
 import { SALES_TONE_HINTS, SALES_TONE_LABELS } from '../../store/types';
 import { colors, radius, spacing, typeScale } from '../../theme';
 import { useApp } from '../AppContext';
+import { confirmActionAsync } from '../confirm';
 import { noFocusRing } from '../inputStyles';
 import { BackHeader } from '../components/BackHeader';
 import { ChipGrid } from '../components/ChipGrid';
@@ -124,7 +127,11 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
     if (siteId) return;
     const store = await getStore();
     const documents = await store.listDocuments();
-    setRecent(documents.filter((document) => document.kind === 'sales_page').slice(0, 6));
+    setRecent(
+      splitLegacySalesPages(documents)
+        .kept.filter((document) => document.kind === 'sales_page')
+        .slice(0, 6)
+    );
   }, [siteId]);
 
   useEffect(() => {
@@ -174,8 +181,33 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
     setGenerating(true);
     setError(null);
     try {
+      const store = await getStore();
+      const shopName = clean(name);
+      // 같은 상호의 매장이 이미 있으면 새로 쌓지 않고 그 매장을 고칠지 물어본다.
+      let targetId = siteId;
+      let baseHost = host;
+      if (!targetId) {
+        const same = await findSameShopName(store, shopName);
+        if (same) {
+          const editExisting = await confirmActionAsync({
+            title: `'${same.title}' 매장이 이미 있습니다`,
+            message:
+              '지금 적은 내용으로 그 매장을 고칠까요? 「새로 만들기」를 누르면 매장이 하나 더 생깁니다.',
+            confirmLabel: '그 매장 고치기',
+            cancelLabel: '새로 만들기',
+          });
+          if (editExisting) {
+            targetId = same.id;
+            baseHost = {
+              siteUrl: same.meta.siteUrl,
+              hostId: same.meta.hostId,
+              hostKey: same.meta.hostKey,
+            };
+          }
+        }
+      }
       const input: SalesSiteInput = {
-        businessName: clean(name),
+        businessName: shopName,
         tagline: clean(tagline),
         strengths: strengths.map(clean).filter(Boolean),
         phone: clean(phone),
@@ -194,11 +226,10 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
         greeting: undefined,
         greetingSource: undefined,
         coverStamp: undefined,
-        ...host,
+        ...baseHost,
       };
-      const store = await getStore();
-      if (siteId) {
-        const updated = await store.updateDocument(siteId, {
+      if (targetId) {
+        const updated = await store.updateDocument(targetId, {
           title: generated.title,
           text: generated.text,
           html: generated.html,
@@ -247,7 +278,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={colors.textFaint}
+        placeholderTextColor={colors.placeholder}
         keyboardType={options.keyboardType ?? 'default'}
         maxLength={options.maxLength ?? 60}
         autoCapitalize="none"
@@ -329,7 +360,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
               value={value}
               onChangeText={(next) => setStrength(index, next)}
               placeholder={STRENGTH_PLACEHOLDERS[index]}
-              placeholderTextColor={colors.textFaint}
+              placeholderTextColor={colors.placeholder}
               maxLength={40}
             />
           </View>

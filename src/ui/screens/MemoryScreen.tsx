@@ -142,7 +142,7 @@ export function MemoryScreen() {
             value={draft}
             onChangeText={setDraft}
             placeholder="예: 나는 짧고 숫자 중심의 답을 좋아한다"
-            placeholderTextColor={colors.textFaint}
+            placeholderTextColor={colors.placeholder}
             multiline
             maxLength={300}
           />

@@ -202,7 +202,7 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
               value={name}
               onChangeText={setName}
               placeholder="예: 단짠 소싱"
-              placeholderTextColor={colors.textFaint}
+              placeholderTextColor={colors.placeholder}
               maxLength={20}
             />
 
@@ -212,7 +212,7 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
               value={role}
               onChangeText={setRole}
               placeholder="예: 소싱·원가 분석"
-              placeholderTextColor={colors.textFaint}
+              placeholderTextColor={colors.placeholder}
               maxLength={24}
             />
 
@@ -222,7 +222,7 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
               value={duties}
               onChangeText={setDuties}
               placeholder="이 직원이 매일 하는 일, 판단 기준, 결과물 형식을 적어 주세요."
-              placeholderTextColor={colors.textFaint}
+              placeholderTextColor={colors.placeholder}
               multiline
               maxLength={500}
             />
@@ -233,7 +233,7 @@ export function StaffEditorModal({ visible, staff, onClose, onSaved }: StaffEdit
               value={tone}
               onChangeText={setTone}
               placeholder="예: 숫자 먼저, 짧고 근거 있게"
-              placeholderTextColor={colors.textFaint}
+              placeholderTextColor={colors.placeholder}
               maxLength={60}
             />
 
