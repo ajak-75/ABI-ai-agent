@@ -292,6 +292,11 @@ OG·커버 이미지 → 인사말 복사 → 카드 생성 → 수정 PUT 같�
   `https://abi-biz.pages.dev/{id}` 200 · og:image 1200×630 · 카드 1200×630 · 카톡 크롭 흰 픽셀 0% ·
   스레드 본문에 전화·링크·해시태그 0 · 존댓말 어미 0 · 첫 댓글 박스·복사 값 일치 · 01~04 `완료` · 콘솔 오류 0.
 - Pages API: `POST /api/site` → `GET /{id}` 200 · `GET /{id}/cover.jpg` 200 image/jpeg · `GET /health` `{"ok":true,"kv":true}`.
+- APK `ABI-v5.9.6-standalone.apk` · 30,284,221 bytes · GitHub Actions run `49166133397` success ·
+  번들에 `abi-biz.pages.dev`·`sns-first-comment` 포함, `…workers.dev`·전화번호 문자열 0,
+  AndroidManifest versionName **5.9.6**.
+- Google Drive 비공개(소유자 1명 · k.culture75@gmail.com): id `18KYxHWV20IW8TC5zCRG1AsLgRdZ93bJq`
+  https://drive.google.com/file/d/18KYxHWV20IW8TC5zCRG1AsLgRdZ93bJq/view?usp=drivesdk
 - 스크린샷: `downloads/abi-v596-sns-threads.png`, `abi-v596-sns-comment.png`(첫 댓글 링크),
   `abi-v596-builder.png`, `abi-v596-reply.png`, `abi-v596-sendkit.png`, `abi-v596-sendkit-card.png`,
   `abi-v596-og-cover.png`, `abi-v596-og-kakao-crop.png`, `abi-v596-home-flow.png`, `abi-v596-home.png`, `abi-v596-home-done.png`,
