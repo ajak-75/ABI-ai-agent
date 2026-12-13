@@ -41,7 +41,7 @@ test('payload keeps owner words and director name', () => {
     '사장님이 붙인 이름'
   );
   assert.strictEqual(payload.businessName, '행복빵집');
-  assert.strictEqual(payload.directorName, '사장님이 붙인 이름');
+  assert.strictEqual(payload.directorName, '', '손님 화면에 본부장을 내세우지 않는다');
   assert.strictEqual(payload.strengths[0].title, '직접 굽습니다');
 });
 
@@ -52,7 +52,8 @@ test('share message is short, plain and carries the link', () => {
     directorName: '사장님이 붙인 이름',
     url: 'https://example.com/s/shop',
   });
-  assert.ok(message.includes('행복빵집 사장님이 붙인 이름 본부장입니다.'));
+  assert.ok(message.includes('안녕하세요, 행복빵집입니다.'));
+  assert.ok(!message.includes('본부장'));
   assert.ok(message.endsWith('https://example.com/s/shop'));
   assert.ok(!message.includes('최고'));
 });

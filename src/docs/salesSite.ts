@@ -2,7 +2,12 @@ import { askAutoFree, cleanModelMarkdown } from '../brain/llm';
 import { loadBrain } from '../store';
 import type { DocumentMeta, SalesTone } from '../store/types';
 import { SALES_TONE_LABELS } from '../store/types';
-import { localSalesCopy, renderSalesSite, salesPlainText } from './salesTemplate';
+import {
+  customerText,
+  localSalesCopy,
+  renderSalesSite,
+  salesPlainText,
+} from './salesTemplate';
 import type { SalesCopy, SalesSiteInput } from './salesTemplate';
 
 /**
@@ -46,6 +51,7 @@ const AI_SYSTEM = [
   '5. strengths는 입력한 강점과 같은 개수·같은 순서로, title은 입력 문구를 그대로 쓰고 body만 60자 이내 한 문장으로 쓴다.',
   '6. closing은 30자 이내 한 문장. 없으면 빈 문자열.',
   '7. 이모지·따옴표·마크다운·과장 형용사(최고, 완벽, 압도적, 업계 1위) 금지. 담백한 존댓말.',
+  '8. 본부장·아비·AI 같은 만드는 쪽 이야기는 쓰지 않는다. 손님을 맞는 건 가게다.',
 ].join('\n');
 
 const AI_SHAPE =
@@ -90,17 +96,17 @@ function mergeCopy(base: SalesCopy, raw: Record<string, unknown>): SalesCopy {
     const candidate = aiStrengths[index];
     const body =
       candidate && typeof candidate === 'object'
-        ? oneLine((candidate as Record<string, unknown>).body, 70)
+        ? customerText(oneLine((candidate as Record<string, unknown>).body, 70))
         : '';
     return { title: item.title, body };
   });
 
   return {
-    headline: oneLine(raw.headline, 28) || base.headline,
-    tagline: oneLine(raw.tagline, 50) || base.tagline,
-    intro: oneLine(raw.intro, 140) || base.intro,
+    headline: customerText(oneLine(raw.headline, 28)) || base.headline,
+    tagline: customerText(oneLine(raw.tagline, 50)) || base.tagline,
+    intro: customerText(oneLine(raw.intro, 140)) || base.intro,
     strengths,
-    closing: oneLine(raw.closing, 70),
+    closing: customerText(oneLine(raw.closing, 70)),
   };
 }
 

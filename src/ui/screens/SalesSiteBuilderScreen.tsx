@@ -597,11 +597,6 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
                     {clean(tagline)}
                   </Text>
                 ) : null}
-                {directorName ? (
-                  <Text style={[styles.heroDirector, { color: palette.heroMuted }]}>
-                    {directorName} 본부장
-                  </Text>
-                ) : null}
               </View>
             )}
 
@@ -780,7 +775,6 @@ const styles = StyleSheet.create({
   heroKicker: { fontSize: 14, fontWeight: '700', letterSpacing: 2.4 },
   heroName: { fontSize: 34, lineHeight: 42, fontWeight: '700', color: colors.text },
   heroTagline: { fontSize: 17, lineHeight: 26, color: colors.textMuted },
-  heroDirector: { fontSize: 14, fontWeight: '700', letterSpacing: 1.2, marginTop: spacing.sm },
   heroActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   heroActionButton: {
     flex: 1,

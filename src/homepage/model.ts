@@ -1,3 +1,4 @@
+import { customerText } from '../docs/salesTemplate';
 import type { SalesCopy, SalesSiteInput } from '../docs/salesTemplate';
 import { designTokensOf, heroPaletteFor, isHomepageTheme } from './hero';
 import type { HomepageDesignTokens, HomepageTheme } from './hero';
@@ -25,6 +26,7 @@ export interface HomepagePayload {
   kakao: string;
   naver: string;
   tone: SalesSiteInput['tone'];
+  /** 손님 화면에 본부장을 내세우지 않는다. 구서버 호환용으로 빈 값만 보낸다. */
   directorName: string;
   /**
    * 구서버용 히어로 색. 구서버는 design을 모르므로 이 세 색으로 그린다.
@@ -65,17 +67,12 @@ function clean(value: string, limit: number): string {
   return value.replace(/\s+/g, ' ').trim().slice(0, limit);
 }
 
-/** 옛 기본 이름은 홈페이지와 카톡 인사말에서도 아비로 보낸다. */
-function cleanDirectorName(value: string): string {
-  const name = clean(value, 20);
-  return name === '민수' ? '아비' : name;
-}
-
 /** 앱에서 만든 문구를 서버가 그대로 렌더링할 수 있는 작은 꾸러미로 바꾼다. */
 export function buildHomepagePayload(
   input: SalesSiteInput,
   copy: SalesCopy,
-  directorName: string,
+  // 옛 호출 호환용. 손님 화면에는 본부장을 내세우지 않아 쓰지 않는다.
+  _directorName: string,
   palette: HomepageTheme = heroPaletteFor({
     businessName: input.businessName,
     tagline: copy.tagline || input.tagline,
@@ -93,19 +90,23 @@ export function buildHomepagePayload(
       });
   return {
     businessName: clean(input.businessName, 40),
-    headline: clean(copy.headline || input.businessName, 60),
-    tagline: clean(copy.tagline || input.tagline, 100),
-    intro: clean(copy.intro, 240),
+    headline: clean(customerText(copy.headline) || input.businessName, 60),
+    tagline: clean(customerText(copy.tagline) || customerText(input.tagline), 100),
+    intro: clean(customerText(copy.intro), 240),
     strengths: copy.strengths
-      .map((item) => ({ title: clean(item.title, 60), body: clean(item.body, 140) }))
+      .map((item) => ({
+        title: clean(customerText(item.title), 60),
+        body: clean(customerText(item.body), 140),
+      }))
       .filter((item) => item.title)
       .slice(0, 3),
-    closing: clean(copy.closing, 120),
+    closing: clean(customerText(copy.closing), 120),
     phone: clean(input.phone, 30),
     kakao: clean(input.kakao, 160),
     naver: clean(input.naver, 200),
     tone: input.tone,
-    directorName: cleanDirectorName(directorName),
+    // 구서버도 본부장 줄을 그리지 않게 비워 보낸다. 손님을 맞는 건 가게다.
+    directorName: '',
     heroAccent: theme.accent,
     heroAccentInk: theme.accentInk,
     heroSoft: theme.heroBg,
@@ -121,12 +122,9 @@ export function homepageShareMessage(args: {
   url: string;
 }): string {
   const shop = clean(args.businessName, 40) || '내 가게';
-  const director = cleanDirectorName(args.directorName ?? '');
-  const intro = director
-    ? `안녕하세요, ${shop} ${director} 본부장입니다.`
-    : `안녕하세요, ${shop}입니다.`;
-  const lines = [intro];
-  const tagline = clean(args.tagline ?? '', 100);
+  // 손님에게 보내는 인사말이다. 본부장이 아니라 가게가 인사한다.
+  const lines = [`안녕하세요, ${shop}입니다.`];
+  const tagline = clean(customerText(args.tagline ?? ''), 100);
   if (tagline) lines.push(tagline);
   lines.push('홈페이지에서 소개를 보고 예약하실 수 있습니다.', args.url);
   return lines.join('\n');

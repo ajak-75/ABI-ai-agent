@@ -468,6 +468,20 @@ function sanitizeDesign(raw: unknown, fallback: DesignTokens): DesignTokens {
   };
 }
 
+/**
+ * 손님에게 나가는 문구에서 본부장 언급을 걷어낸다.
+ * 손님을 맞는 건 아비 본부장이 아니라 가게다. 옛 저장 자료도 여기서 걸러진다.
+ */
+function customerText(value: string): string {
+  const text = value.trim();
+  if (!text.includes('본부장')) return text;
+  return text
+    .split(/(?<=[.!?…])\s+/)
+    .filter((sentence) => !sentence.includes('본부장'))
+    .join(' ')
+    .trim();
+}
+
 function sanitizePayload(raw: unknown): HomepagePayload | null {
   if (!raw || typeof raw !== 'object') return null;
   const data = raw as JsonRecord;
@@ -478,12 +492,15 @@ function sanitizePayload(raw: unknown): HomepagePayload | null {
     .map((item) => {
       if (!item || typeof item !== 'object') return { title: '', body: '' };
       const row = item as JsonRecord;
-      return { title: clean(row.title, 60), body: clean(row.body, 140) };
+      return {
+        title: clean(customerText(clean(row.title, 80)), 60),
+        body: clean(customerText(clean(row.body, 180)), 140),
+      };
     })
     .filter((item) => item.title)
     .slice(0, 3);
   const tone = TONES.has(clean(data.tone, 20)) ? clean(data.tone, 20) : 'store';
-  const tagline = clean(data.tagline, 100);
+  const tagline = clean(customerText(clean(data.tagline, 140)), 100);
   const fallbackTheme = deriveTheme(
     [businessName, tagline, ...strengths.map((item) => item.title)].join(' '),
     tone
@@ -491,16 +508,17 @@ function sanitizePayload(raw: unknown): HomepagePayload | null {
   const design = sanitizeDesign(data.design, fallbackTheme);
   return {
     businessName,
-    headline: clean(data.headline, 60) || businessName,
+    headline: clean(customerText(clean(data.headline, 90)), 60) || businessName,
     tagline,
-    intro: clean(data.intro, 240),
+    intro: clean(customerText(clean(data.intro, 320)), 240),
     strengths,
-    closing: clean(data.closing, 120),
+    closing: clean(customerText(clean(data.closing, 160)), 120),
     phone: clean(data.phone, 30),
     kakao: clean(data.kakao, 160),
     naver: clean(data.naver, 200),
     tone,
-    directorName: clean(data.directorName, 20),
+    // 손님 화면에 본부장을 내세우지 않는다. 옛 자료의 이름도 버린다.
+    directorName: '',
     heroAccent: design.accent,
     heroAccentInk: design.accentInk,
     heroSoft: design.heroBg,
@@ -661,8 +679,6 @@ const PAGE_CSS = `
   .tagline { font-size: 19px; line-height: 1.82; color: var(--muted); margin: 0; max-width: 26em; word-break: keep-all; }
   .hero-auto .tagline, .hero-poster .tagline { color: var(--hero-muted); }
   .align-center .tagline { margin-left: auto; margin-right: auto; }
-  .director { margin: 26px 0 0; font-size: 14px; letter-spacing: 2.2px; font-weight: 700; color: var(--muted); }
-  .hero-auto .director, .hero-poster .director { color: var(--hero-muted); }
   .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 40px; }
   .align-center .actions { justify-content: center; }
   .btn {
@@ -852,7 +868,6 @@ function renderHomepage(site: SiteRow, base: string): string {
       <p class="kicker"><span class="kicker-rule" aria-hidden="true"></span>${esc(theme.kicker)}</p>
       <h1>${esc(payload.headline)}</h1>
       ${payload.tagline ? `<p class="tagline">${esc(payload.tagline)}</p>` : ''}
-      ${payload.directorName ? `<p class="director">${esc(payload.directorName)} 본부장</p>` : ''}
       ${actions}
     </div>`;
   const photoFigure = (framed: boolean) =>
@@ -911,7 +926,7 @@ ${ogImage ? `<meta property="og:image" content="${esc(ogImage)}" />\n<meta name=
   </section>
   ${contacts.length ? `<section><div class="label">연락처</div><div class="contact">${contacts.join('')}</div></section>` : ''}
   ${payload.closing ? `<section class="closing-block"><div class="closing-rule" aria-hidden="true"></div><p class="closing">${esc(payload.closing)}</p></section>` : ''}
-  <div class="foot"><span>© ${new Date().getFullYear()} ${esc(payload.businessName)}</span><span>${payload.directorName ? `${esc(payload.directorName)} 본부장이 만들었습니다` : 'ABI 홈페이지'}</span></div>
+  <div class="foot"><span>© ${new Date().getFullYear()} ${esc(payload.businessName)}</span></div>
   <div class="bar"><span class="who">${esc(payload.businessName)}</span><a class="call" href="#reserve">예약하기</a></div>
 </div>
 <script>

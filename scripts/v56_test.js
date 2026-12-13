@@ -2,7 +2,8 @@
 /**
  * v5.6 — 아비 본부장, 홈 4가지 기능, 더 고급스러운 홈페이지.
  *
- * - 본부장 기본 이름은 아비, 옛 기본 이름은 홈페이지·카톡·보관 자료에서 아비로 바뀐다.
+ * - 본부장 기본 이름은 아비. 손님 홈페이지·카톡에는 본부장이 나오지 않고,
+ *   보관 자료에서만 옛 이름이 아비로 바뀐다.
  * - 홈은 홈페이지 만들기 → 고객님 카톡으로 홈페이지 주소 보내기 → 글 → 답장 순서다.
  * - 홈페이지 만들기는 카톡 공유창을 자동으로 열지 않는다 (보내기는 따로).
  * - 홈페이지 CSS는 앱과 서버가 같고, 여백·자간·얇은 액자선이 들어간다.
@@ -45,7 +46,7 @@ test('본부장 기본 이름은 아비이고 옛 기본 이름은 자동으로 
   assert.ok(store.includes('staff.director_renamed'));
 });
 
-test('홈페이지와 카톡 인사말, 보관 자료에서 옛 이름이 아비로 바뀐다', () => {
+test('홈페이지와 카톡 인사말에는 본부장이 없고, 보관 자료에서 옛 이름이 아비로 바뀐다', () => {
   const input = {
     businessName: '행복빵집',
     tagline: '매일 아침 굽습니다',
@@ -58,13 +59,14 @@ test('홈페이지와 카톡 인사말, 보관 자료에서 옛 이름이 아비
     directorName: '민수',
   };
   const payload = buildHomepagePayload(input, localSalesCopy(input), '민수');
-  assert.strictEqual(payload.directorName, '아비');
+  assert.strictEqual(payload.directorName, '', '손님 화면에 본부장을 내세우지 않는다');
   const message = homepageShareMessage({
     businessName: '행복빵집',
     directorName: '민수',
     url: 'https://example.com/shop',
   });
-  assert.ok(message.includes('행복빵집 아비 본부장입니다'));
+  assert.ok(message.includes('안녕하세요, 행복빵집입니다.'));
+  assert.ok(!message.includes('본부장'));
   assert.ok(!message.includes('민수'));
 
   const backup = buildAccountBackup({
@@ -136,11 +138,11 @@ test('홈페이지가 더 고급스러운 결로 그려지고 앱·서버 CSS가
     '.hero-auto:before',
     'outline-offset: 10px',
     'padding: 64px 36px',
-    '아비 본부장',
   ]) {
     assert.ok(html.includes(marker), marker);
   }
   assert.ok(!/gradient/i.test(html), '그라데이션 없음');
+  assert.ok(!html.includes('본부장'), '손님 홈페이지에 본부장 없음');
 
   const appCss = read('src/docs/salesTemplate.ts').match(
     /export const SALES_PAGE_CSS = `([\s\S]*?)`;/

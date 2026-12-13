@@ -1,6 +1,6 @@
 {
   "name": "abiceo",
-  "version": "5.6.0",
+  "version": "5.6.1",
   "private": true,
   "main": "index.ts",
   "description": "ABI — 무뚝뚝해도 사랑으로 다 챙기는 아빠 같은 영업 본부장. 한장 홈페이지 링크와 예약, SNS 글, 고객 답장, 견적서를 맡긴다.",
@@ -15,7 +15,8 @@
     "build:apk:eas": "npx eas-cli build --platform android --profile development",
     "build:apk:local": "npx eas-cli build --platform android --profile development --local",
     "build:aab:eas": "npx eas-cli build --platform android --profile production",
-    "test": "bash scripts/run-tests.sh"
+    "test": "bash scripts/run-tests.sh",
+    "lint": "expo lint"
   },
   "dependencies": {
     "@expo/metro-runtime": "~58.0.19",
@@ -47,6 +48,8 @@
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~58.0.4",
     "typescript": "~6.0.3"
   }
 }

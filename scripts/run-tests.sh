@@ -70,6 +70,8 @@ npx tsc src/homepage/hero.ts src/homepage/model.ts src/account/model.ts src/docs
   --ignoreConfig --outDir "$SCRATCH" --module commonjs --target es2020 \
   --skipLibCheck --moduleResolution node --ignoreDeprecations 6.0
 node scripts/v56_test.js
+echo "== 13/13 v5.6.1 손님 홈페이지에 본부장 없음 =="
+node scripts/v561_test.js
 
 echo
 echo "ALL TESTS PASSED"

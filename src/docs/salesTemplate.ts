@@ -39,7 +39,10 @@ export interface SalesSiteInput {
   publicUrl?: string;
   /** 예약 접수 주소. 있으면 홈페이지 안에 예약 칸이 열린다. */
   reservationEndpoint?: string;
-  /** 사장님이 이름을 붙인 본부장. 홈페이지 인사말에 쓴다. */
+  /**
+   * 옛 입력 호환용. 손님 화면에는 본부장을 내세우지 않는다 —
+   * 손님을 맞는 건 아비 본부장이 아니라 가게다.
+   */
   directorName?: string;
   /** 업종 테마. 없으면 가게 정보로 자동 선택한다. */
   heroPalette?: HomepageTheme;
@@ -114,6 +117,21 @@ function naverHref(name: string, raw: string): string | null {
   const keyword = raw.trim() || name.trim();
   if (!keyword) return null;
   return `https://search.naver.com/search.naver?query=${encodeURIComponent(keyword)}`;
+}
+
+/**
+ * 손님에게 나가는 문구에서 본부장 언급을 걷어낸다.
+ * "편하게 들러주세요. 아비 본부장이 챙기겠습니다." → "편하게 들러주세요."
+ * 본부장이 들어간 문장만 빼고, 가게가 손님을 맞는 문장은 그대로 둔다.
+ */
+export function customerText(value: string): string {
+  const text = value.trim();
+  if (!text.includes('본부장')) return text;
+  return text
+    .split(/(?<=[.!?…])\s+/)
+    .filter((sentence) => !sentence.includes('본부장'))
+    .join(' ')
+    .trim();
 }
 
 /** What we can honestly write without the AI: the owner's own words. */
@@ -347,8 +365,6 @@ export const SALES_PAGE_CSS = `
   .tagline { font-size: 19px; line-height: 1.82; color: var(--muted); margin: 0; max-width: 26em; word-break: keep-all; }
   .hero-auto .tagline, .hero-poster .tagline { color: var(--hero-muted); }
   .align-center .tagline { margin-left: auto; margin-right: auto; }
-  .director { margin: 26px 0 0; font-size: 14px; letter-spacing: 2.2px; font-weight: 700; color: var(--muted); }
-  .hero-auto .director, .hero-poster .director { color: var(--hero-muted); }
   .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 40px; }
   .align-center .actions { justify-content: center; }
   .btn {
@@ -469,16 +485,19 @@ export const SALES_PAGE_CSS = `
 export function renderSalesSite(input: SalesSiteInput, copy: SalesCopy): string {
   const theme = salesThemeOf(input, copy);
   const name = input.businessName.trim();
-  const headline = copy.headline.trim() || name;
-  const tagline = copy.tagline.trim();
+  const headline = customerText(copy.headline) || name;
+  const tagline = customerText(copy.tagline);
+  const intro = customerText(copy.intro);
   const primary = heroAction(input);
   const secondary = secondaryAction(input);
   const rows = contactRows(input);
-  const strengths = copy.strengths.filter((item) => item.title.trim()).slice(0, 3);
+  const strengths = copy.strengths
+    .map((item) => ({ title: customerText(item.title), body: customerText(item.body) }))
+    .filter((item) => item.title)
+    .slice(0, 3);
   const photoUrl = input.photoUrl?.trim() ?? '';
   const publicUrl = normalizeLink(input.publicUrl ?? '');
   const ogImage = /^https:\/\//i.test(photoUrl) ? photoUrl : '';
-  const directorName = input.directorName?.trim() ?? '';
 
   const actions =
     primary || secondary
@@ -493,7 +512,6 @@ export function renderSalesSite(input: SalesSiteInput, copy: SalesCopy): string 
       <p class="kicker"><span class="kicker-rule" aria-hidden="true"></span>${esc(theme.kicker)}</p>
       <h1>${esc(headline)}</h1>
       ${tagline ? `<p class="tagline">${esc(tagline)}</p>` : ''}
-      ${directorName ? `<p class="director">${esc(directorName)} 본부장</p>` : ''}
       ${actions}
     </div>`;
 
@@ -517,10 +535,10 @@ export function renderSalesSite(input: SalesSiteInput, copy: SalesCopy): string 
     heroBlock = `<header class="hero">${heroInner}</header>${photoFigure(true)}`;
   }
 
-  const introSection = copy.intro.trim()
+  const introSection = intro
     ? `<section>
       <div class="label">소개</div>
-      <p class="intro">${esc(copy.intro.trim())}</p>
+      <p class="intro">${esc(intro)}</p>
     </section>`
     : '';
 
@@ -540,8 +558,9 @@ export function renderSalesSite(input: SalesSiteInput, copy: SalesCopy): string 
     </section>`
       : '';
 
-  const closing = copy.closing.trim()
-    ? `<section class="closing-block"><div class="closing-rule" aria-hidden="true"></div><p class="closing">${esc(copy.closing.trim())}</p></section>`
+  const closingText = customerText(copy.closing);
+  const closing = closingText
+    ? `<section class="closing-block"><div class="closing-rule" aria-hidden="true"></div><p class="closing">${esc(closingText)}</p></section>`
     : '';
 
   const bar = primary
@@ -558,10 +577,10 @@ export function renderSalesSite(input: SalesSiteInput, copy: SalesCopy): string 
 <html lang="ko"><head><meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="theme-color" content="${esc(theme.paper)}" />
-<meta name="description" content="${esc(tagline || copy.intro.trim() || name)}" />
+<meta name="description" content="${esc(tagline || intro || name)}" />
 <meta property="og:type" content="website" />
 <meta property="og:title" content="${esc(title)}" />
-<meta property="og:description" content="${esc(tagline || copy.intro.trim() || name)}" />
+<meta property="og:description" content="${esc(tagline || intro || name)}" />
 ${publicUrl ? `<meta property="og:url" content="${esc(publicUrl)}" />` : ''}
 ${ogImage ? `<meta property="og:image" content="${esc(ogImage)}" />
 <meta name="twitter:card" content="summary_large_image" />` : ''}
@@ -574,7 +593,7 @@ ${ogImage ? `<meta property="og:image" content="${esc(ogImage)}" />
   ${reservationHtml(input)}
   ${contactSection}
   ${closing}
-  <div class="foot"><span>© ${new Date().getFullYear()} ${esc(name)}</span><span>${directorName ? `${esc(directorName)} 본부장이 만들었어요` : 'ABI 홈페이지'}</span></div>
+  <div class="foot"><span>© ${new Date().getFullYear()} ${esc(name)}</span></div>
   ${bar}
 </div>
 <script>
@@ -661,16 +680,16 @@ ${ogImage ? `<meta property="og:image" content="${esc(ogImage)}" />
 export function salesPlainText(input: SalesSiteInput, copy: SalesCopy): string {
   const lines: string[] = [];
   const name = input.businessName.trim();
-  lines.push(copy.headline.trim() || name);
-  if (copy.tagline.trim()) lines.push(copy.tagline.trim());
-  if (copy.intro.trim()) lines.push('', copy.intro.trim());
-  const strengths = copy.strengths.filter((item) => item.title.trim());
+  lines.push(customerText(copy.headline) || name);
+  if (customerText(copy.tagline)) lines.push(customerText(copy.tagline));
+  if (customerText(copy.intro)) lines.push('', customerText(copy.intro));
+  const strengths = copy.strengths
+    .map((item) => ({ title: customerText(item.title), body: customerText(item.body) }))
+    .filter((item) => item.title);
   if (strengths.length > 0) {
     lines.push('', '자랑할 점');
     strengths.forEach((item, index) => {
-      lines.push(
-        `0${index + 1} ${item.title.trim()}${item.body.trim() ? ` — ${item.body.trim()}` : ''}`
-      );
+      lines.push(`0${index + 1} ${item.title}${item.body ? ` — ${item.body}` : ''}`);
     });
   }
   const rows = contactRows(input);
@@ -678,7 +697,7 @@ export function salesPlainText(input: SalesSiteInput, copy: SalesCopy): string {
     lines.push('', '연락처');
     rows.forEach((row) => lines.push(`${row.label} ${row.raw}`));
   }
-  if (copy.closing.trim()) lines.push('', copy.closing.trim());
+  if (customerText(copy.closing)) lines.push('', customerText(copy.closing));
   return lines.join('\n');
 }
 
