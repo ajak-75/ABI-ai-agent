@@ -299,6 +299,8 @@ export interface DocumentMeta {
   tone?: SalesTone;
   /** 대표 사진의 기기 안 주소. 웹에서는 data URL일 수 있다. */
   photoUri?: string;
+  /** 히어로 방식. auto면 본부장이 만든 디자인 카드, photo면 사장님 사진. */
+  heroMode?: 'auto' | 'photo';
   /** 서버에 올린 대표 사진 주소. */
   photoUrl?: string;
   /** AI가 다듬은 홈페이지 문구. 링크를 다시 만들 때 그대로 쓴다. */

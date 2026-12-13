@@ -18,6 +18,9 @@ interface HomepagePayload {
   naver: string;
   tone: string;
   directorName: string;
+  heroAccent: string;
+  heroAccentInk: string;
+  heroSoft: string;
 }
 
 interface SiteRow {
@@ -95,6 +98,10 @@ async function sha256Hex(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+function heroColor(value: unknown, fallback: string): string {
+  return typeof value === 'string' && /^#[0-9A-Fa-f]{6}$/.test(value) ? value : fallback;
+}
+
 function sanitizePayload(raw: unknown): HomepagePayload | null {
   if (!raw || typeof raw !== 'object') return null;
   const data = raw as JsonRecord;
@@ -122,6 +129,9 @@ function sanitizePayload(raw: unknown): HomepagePayload | null {
     naver: clean(data.naver, 200),
     tone: TONES.has(tone) ? tone : 'store',
     directorName: clean(data.directorName, 20),
+    heroAccent: heroColor(data.heroAccent, '#F0C4B8'),
+    heroAccentInk: heroColor(data.heroAccentInk, '#7A3B2E'),
+    heroSoft: heroColor(data.heroSoft, '#FDF1EC'),
   };
 }
 
@@ -199,6 +209,9 @@ function renderHomepage(site: SiteRow, base: string): string {
     naver: '',
     tone: 'store',
     directorName: '',
+    heroAccent: '#F0C4B8',
+    heroAccentInk: '#7A3B2E',
+    heroSoft: '#FDF1EC',
   };
   const title = payload.tagline
     ? `${payload.businessName} — ${payload.tagline}`
@@ -262,6 +275,8 @@ ${ogImage ? `<meta property="og:image" content="${esc(ogImage)}" />\n<meta name=
   .page { background: #FFFFFF; max-width: 760px; margin: 0 auto; min-height: 100vh; }
   .hero-photo { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #F4F3F0; }
   .hero { padding: 54px 26px 42px; }
+  .hero-auto { background: ${payload.heroSoft}; border-top: 10px solid ${payload.heroAccent}; }
+  .hero-auto .kicker { color: ${payload.heroAccentInk}; }
   .kicker { font-size: 14px; letter-spacing: 1.6px; font-weight: 700; color: #71717A; }
   h1 { font-size: clamp(34px, 8vw, 54px); line-height: 1.14; letter-spacing: -1.4px; margin: 18px 0 14px; word-break: keep-all; }
   .tagline { font-size: 18px; line-height: 1.65; color: #3A3A40; margin: 0; word-break: keep-all; }
@@ -306,7 +321,7 @@ ${ogImage ? `<meta property="og:image" content="${esc(ogImage)}" />\n<meta name=
 </style></head>
 <body><div class="page">
   ${site.photo_url ? `<img class="hero-photo" src="${esc(site.photo_url)}" alt="${esc(payload.businessName)} 대표 사진" />` : ''}
-  <div class="hero">
+  <div class="hero${site.photo_url ? '' : ' hero-auto'}">
     <div class="kicker">${payload.directorName ? `${esc(payload.directorName)} 본부장` : 'ABI 홈페이지'}</div>
     <h1>${esc(payload.headline)}</h1>
     ${payload.tagline ? `<p class="tagline">${esc(payload.tagline)}</p>` : ''}
@@ -448,7 +463,11 @@ export default {
 
         const photo = decodeImageDataUrl(body.photoDataUrl);
         const ogImage = decodeImageDataUrl(body.ogImageDataUrl);
-        const photoUrl = photo ? await uploadImage(admin, site.slug, 'photo', photo) : site.photo_url;
+        const photoUrl = photo
+          ? await uploadImage(admin, site.slug, 'photo', photo)
+          : body.clearPhoto === true
+            ? null
+            : site.photo_url;
         const ogImageUrl = ogImage
           ? await uploadImage(admin, site.slug, 'card', ogImage)
           : site.og_image_url;

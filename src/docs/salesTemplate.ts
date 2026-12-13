@@ -12,7 +12,11 @@
  */
 
 import type { SalesTone } from '../store/types';
+import { heroPaletteFor } from '../homepage/hero';
+import type { HeroPalette } from '../homepage/hero';
 import { PAPER_FONT, PASTEL, esc } from './templates';
+
+export type { HeroPalette };
 
 export interface SalesSiteInput {
   businessName: string;
@@ -35,6 +39,8 @@ export interface SalesSiteInput {
   reservationEndpoint?: string;
   /** 사장님이 이름을 붙인 본부장. 홈페이지 인사말에 쓴다. */
   directorName?: string;
+  /** 자동 히어로 디자인 카드 색. 없으면 가게 정보로 자동 선택한다. */
+  heroPalette?: HeroPalette;
 }
 
 export interface SalesStrength {
@@ -319,6 +325,14 @@ export function renderSalesSite(input: SalesSiteInput, copy: SalesCopy): string 
       : '';
 
   const photoUrl = input.photoUrl?.trim() ?? '';
+  const palette =
+    input.heroPalette ??
+    heroPaletteFor({
+      businessName: name,
+      tagline,
+      strengths: input.strengths,
+      tone: input.tone,
+    });
   const publicUrl = normalizeLink(input.publicUrl ?? '');
   const ogImage = /^https:\/\//i.test(photoUrl) ? photoUrl : '';
   const directorName = input.directorName?.trim() ?? '';
@@ -363,6 +377,9 @@ ${ogImage ? `<meta property="og:image" content="${esc(ogImage)}" />
   }
   .page { background: #FFFFFF; max-width: 760px; margin: 0 auto; min-height: 100vh; }
   .hero { padding: 62px 26px 46px; }
+  .hero-auto { background: ${palette.soft}; border-top: 10px solid ${palette.accent}; }
+  .hero-auto .kicker { color: ${palette.accentInk}; }
+  .hero-auto .kicker:before { background: ${palette.accent}; }
   .kicker { display: flex; align-items: center; gap: 10px; font-size: 9.5px; letter-spacing: 2.2px; font-weight: 700; text-transform: uppercase; color: ${tone.accentInk}; }
   .kicker:before { content: ''; width: 22px; height: 1px; background: ${tone.accent}; display: block; }
   h1 { font-size: clamp(32px, 7.6vw, 52px); line-height: 1.14; letter-spacing: -1.6px; font-weight: 600; margin: 22px 0 16px; word-break: keep-all; }
@@ -436,7 +453,7 @@ ${ogImage ? `<meta property="og:image" content="${esc(ogImage)}" />
 </style></head>
 <body><div class="page">
   ${photoUrl ? `<img class="hero-photo" src="${esc(photoUrl)}" alt="${esc(name)} 대표 사진" />` : ''}
-  <div class="hero">
+  <div class="hero${photoUrl ? '' : ' hero-auto'}">
     <div class="kicker">${esc(tone.kicker)}</div>
     <h1>${esc(headline)}</h1>
     ${tagline ? `<p class="tagline">${esc(tagline)}</p>` : ''}
@@ -576,10 +593,24 @@ export interface SalesCardData {
   contacts: Array<{ label: string; value: string }>;
   accent: string;
   accentInk: string;
+  soft: string;
 }
 
-export function salesCardData(input: SalesSiteInput, copy?: SalesCopy): SalesCardData {
+export function salesCardData(
+  input: SalesSiteInput,
+  copy?: SalesCopy,
+  palette?: HeroPalette
+): SalesCardData {
   const tone = TONES[input.tone];
+  const hero =
+    palette ??
+    input.heroPalette ??
+    heroPaletteFor({
+      businessName: input.businessName,
+      tagline: copy?.tagline || input.tagline,
+      strengths: input.strengths,
+      tone: input.tone,
+    });
   const name = input.businessName.trim();
   const strengths = (copy?.strengths ?? [])
     .map((item) => item.title.trim())
@@ -594,8 +625,9 @@ export function salesCardData(input: SalesSiteInput, copy?: SalesCopy): SalesCar
         ? strengths
         : input.strengths.map((item) => item.trim()).filter(Boolean).slice(0, 3),
     contacts: contactRows(input).map((row) => ({ label: row.label, value: row.value })),
-    accent: tone.accent,
-    accentInk: tone.accentInk,
+    accent: hero.accent,
+    accentInk: hero.accentInk,
+    soft: hero.soft,
   };
 }
 
@@ -621,7 +653,7 @@ export function renderSalesCardHtml(input: SalesSiteInput, copy?: SalesCopy): st
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
   body { font-family: ${PAPER_FONT}; background: #F4F3F0; color: #111111; }
-  .card { width: 1200px; height: 630px; max-width: 100vw; background: #FFFFFF; padding: 56px 64px; display: flex; flex-direction: column; border-top: 14px solid ${card.accent}; }
+  .card { width: 1200px; height: 630px; max-width: 100vw; background: ${card.soft}; padding: 56px 64px; display: flex; flex-direction: column; border-top: 14px solid ${card.accent}; }
   .kicker { font-size: 15px; letter-spacing: 3px; font-weight: 700; color: ${card.accentInk}; text-transform: uppercase; }
   h1 { font-size: 64px; line-height: 1.15; letter-spacing: -1.5px; margin: 18px 0 12px; word-break: keep-all; }
   .tagline { font-size: 30px; line-height: 1.5; color: #3A3A40; margin: 0 0 28px; word-break: keep-all; }
@@ -674,7 +706,7 @@ export function salesCardCanvasScript(data: SalesCardData): string {
     }
     return lines;
   };
-  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = data.soft || '#FFFFFF'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = data.accent; ctx.fillRect(0, 0, W, 14);
   var y = 86;
   ctx.fillStyle = data.accentInk; ctx.font = font('700', 17);

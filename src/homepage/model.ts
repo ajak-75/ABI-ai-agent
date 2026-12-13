@@ -1,4 +1,9 @@
 import type { SalesCopy, SalesSiteInput } from '../docs/salesTemplate';
+import { heroPaletteFor } from './hero';
+import type { HeroPalette } from './hero';
+
+export { heroPaletteFor } from './hero';
+export type { HeroMode, HeroPalette } from './hero';
 
 /** 링크 홈페이지 서버의 공개 주소. 비밀키는 앱에 넣지 않는다. */
 export const ABI_HOME_FUNCTION_URL =
@@ -16,6 +21,10 @@ export interface HomepagePayload {
   naver: string;
   tone: SalesSiteInput['tone'];
   directorName: string;
+  /** 자동 히어로 디자인 카드 색. 사진이 없을 때 서버가 이 색으로 히어로를 그린다. */
+  heroAccent: string;
+  heroAccentInk: string;
+  heroSoft: string;
 }
 
 export interface PublishedHomepage {
@@ -47,7 +56,13 @@ function clean(value: string, limit: number): string {
 export function buildHomepagePayload(
   input: SalesSiteInput,
   copy: SalesCopy,
-  directorName: string
+  directorName: string,
+  palette: HeroPalette = heroPaletteFor({
+    businessName: input.businessName,
+    tagline: copy.tagline || input.tagline,
+    strengths: input.strengths,
+    tone: input.tone,
+  })
 ): HomepagePayload {
   return {
     businessName: clean(input.businessName, 40),
@@ -64,6 +79,9 @@ export function buildHomepagePayload(
     naver: clean(input.naver, 200),
     tone: input.tone,
     directorName: clean(directorName, 20),
+    heroAccent: palette.accent,
+    heroAccentInk: palette.accentInk,
+    heroSoft: palette.soft,
   };
 }
 

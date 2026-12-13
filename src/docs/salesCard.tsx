@@ -5,7 +5,7 @@ import type { WebViewMessageEvent } from 'react-native-webview';
 import { sharePngDataUrl } from './export';
 import type { ExportResult } from './export';
 import { salesCardCanvasScript, salesCardData } from './salesTemplate';
-import type { SalesCopy, SalesSiteInput } from './salesTemplate';
+import type { HeroPalette, SalesCopy, SalesSiteInput } from './salesTemplate';
 
 /**
  * 대표 이미지 카드(PNG) 캡처 (발견 9).
@@ -29,7 +29,7 @@ import type { SalesCopy, SalesSiteInput } from './salesTemplate';
 
 export interface SalesCardCaptureHandle {
   /** PNG data URL을 만든다. 실패하면 reject. */
-  capture: (input: SalesSiteInput, copy?: SalesCopy) => Promise<string>;
+  capture: (input: SalesSiteInput, copy?: SalesCopy, palette?: HeroPalette) => Promise<string>;
   /** 만들어서 바로 사진으로 공유한다. */
   captureAndShare: (input: SalesSiteInput, copy?: SalesCopy) => Promise<ExportResult>;
 }
@@ -51,7 +51,11 @@ export const SalesCardCapture = forwardRef<SalesCardCaptureHandle>(
     const readyRef = useRef(false);
     const queuedRef = useRef<Array<() => void>>([]);
 
-    const runCapture = (input: SalesSiteInput, copy?: SalesCopy): Promise<string> =>
+    const runCapture = (
+      input: SalesSiteInput,
+      copy?: SalesCopy,
+      palette?: HeroPalette
+    ): Promise<string> =>
       new Promise<string>((resolve, reject) => {
         if (pendingRef.current) {
           reject(new Error('사진 카드를 만드는 중입니다. 잠시 후 다시 눌러 주세요.'));
@@ -63,7 +67,7 @@ export const SalesCardCapture = forwardRef<SalesCardCaptureHandle>(
           reject(new Error('사진 카드를 만드는 데 시간이 오래 걸립니다.'));
         }, CAPTURE_TIMEOUT_MS);
         pendingRef.current = { id, resolve, reject, timer };
-        const script = salesCardCanvasScript(salesCardData(input, copy));
+        const script = salesCardCanvasScript(salesCardData(input, copy, palette));
         webViewRef.current?.injectJavaScript(
           `(function(){try{var url=${script};` +
             `window.ReactNativeWebView.postMessage(JSON.stringify({id:${id},dataUrl:url}));` +
@@ -71,8 +75,12 @@ export const SalesCardCapture = forwardRef<SalesCardCaptureHandle>(
         );
       });
 
-    const capture = (input: SalesSiteInput, copy?: SalesCopy): Promise<string> => {
-      if (readyRef.current) return runCapture(input, copy);
+    const capture = (
+      input: SalesSiteInput,
+      copy?: SalesCopy,
+      palette?: HeroPalette
+    ): Promise<string> => {
+      if (readyRef.current) return runCapture(input, copy, palette);
       return new Promise<string>((resolve, reject) => {
         const timer = setTimeout(
           () => reject(new Error('사진 카드 준비가 늦어지고 있습니다. 다시 눌러 주세요.')),
@@ -80,7 +88,7 @@ export const SalesCardCapture = forwardRef<SalesCardCaptureHandle>(
         );
         queuedRef.current.push(() => {
           clearTimeout(timer);
-          runCapture(input, copy).then(resolve, reject);
+          runCapture(input, copy, palette).then(resolve, reject);
         });
       });
     };

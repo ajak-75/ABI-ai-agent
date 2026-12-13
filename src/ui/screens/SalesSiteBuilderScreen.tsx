@@ -21,6 +21,8 @@ import { SalesCardCapture } from '../../docs/salesCard';
 import type { SalesCardCaptureHandle } from '../../docs/salesCard';
 import { generateSalesSite } from '../../docs/salesSite';
 import { publishHomepage, shareHomepageLink } from '../../homepage/api';
+import { heroPaletteFor } from '../../homepage/hero';
+import type { HeroMode, HeroPalette } from '../../homepage/hero';
 import { buildHomepagePayload } from '../../homepage/model';
 import { homepagePhotoDataUrl, keepHomepagePhoto } from '../../homepage/photo';
 import { getStore } from '../../store';
@@ -35,6 +37,8 @@ interface SavedHomepage {
   docId: string;
   input: SalesSiteInput;
   copy: SalesCopy;
+  heroMode: HeroMode;
+  palette: HeroPalette;
 }
 
 interface LinkResult {
@@ -48,7 +52,8 @@ function clean(value: string): string {
 }
 
 /**
- * 홈페이지 만들기 — 사장님은 사진 한 장과 짧은 말만 주면 된다.
+ * 홈페이지 만들기 — 히어로는 본부장이 먼저 자동으로 만들어 보여준다.
+ * 마음에 안 들면 사장님이 자기 사진으로 바꿀 수 있다.
  * 큰 버튼 하나로 문구 작성, 예약 칸, 링크 발급, 카카오톡 공유까지 이어진다.
  */
 export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
@@ -69,7 +74,8 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
       : [profile.strengths?.[0] ?? '', profile.strengths?.[1] ?? '', profile.strengths?.[2] ?? '']
   );
   const [phone, setPhone] = useState(siteId ? '' : profile.phone ?? '');
-  const [photoUri, setPhotoUri] = useState(siteId ? '' : profile.photoUri ?? '');
+  const [heroMode, setHeroMode] = useState<HeroMode>('auto');
+  const [photoUri, setPhotoUri] = useState('');
   const [photoBase64, setPhotoBase64] = useState<string | null>(null);
   const [photoMime, setPhotoMime] = useState<string | null>(null);
   const [busyStage, setBusyStage] = useState<string | null>(null);
@@ -97,6 +103,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
         setStrengths([savedStrengths[0] ?? '', savedStrengths[1] ?? '', savedStrengths[2] ?? '']);
         setPhone(meta.phone ?? '');
         setPhotoUri(meta.photoUri ?? '');
+        setHeroMode(meta.heroMode ?? (meta.photoUri ? 'photo' : 'auto'));
         setTone(meta.tone ?? 'store');
       } catch (caught) {
         if (!cancelled) {
@@ -112,6 +119,16 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
   }, [siteId]);
 
   const busy = busyStage !== null;
+  const palette = useMemo(
+    () =>
+      heroPaletteFor({
+        businessName: name,
+        tagline,
+        strengths,
+        tone,
+      }),
+    [name, tagline, strengths, tone]
+  );
   const canBuild = useMemo(
     () => !busy && !loading && clean(name).length > 0,
     [busy, loading, name]
@@ -144,6 +161,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
       setPhotoUri(kept);
       setPhotoBase64(asset.base64 ?? null);
       setPhotoMime(asset.mimeType ?? null);
+      setHeroMode('photo');
     } catch {
       setError('사진을 불러오지 못했어요. 다른 사진으로 다시 골라주세요.');
     }
@@ -151,18 +169,31 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
 
   const publishAndShare = async (homepage: SavedHomepage) => {
     setBusyStage('카카오톡으로 보낼 링크를 준비하고 있어요…');
-    const photoDataUrl = await homepagePhotoDataUrl(photoUri, photoBase64, photoMime);
+    const usePhoto = homepage.heroMode === 'photo';
+    const photoDataUrl = usePhoto
+      ? await homepagePhotoDataUrl(photoUri, photoBase64, photoMime)
+      : null;
     let ogImageDataUrl: string | null = null;
     if (!photoDataUrl) {
-      if (!cardRef.current) throw new Error('미리보기 사진을 준비하지 못했어요. 대표 사진을 골라주세요.');
-      ogImageDataUrl = await cardRef.current.capture(homepage.input, homepage.copy);
+      if (!cardRef.current) throw new Error('미리보기 카드를 준비하지 못했어요. 다시 눌러주세요.');
+      ogImageDataUrl = await cardRef.current.capture(
+        homepage.input,
+        homepage.copy,
+        homepage.palette
+      );
     }
 
     const published = await publishHomepage({
       slug: existingMeta?.publishedSlug,
-      payload: buildHomepagePayload(homepage.input, homepage.copy, directorName),
+      payload: buildHomepagePayload(
+        homepage.input,
+        homepage.copy,
+        directorName,
+        homepage.palette
+      ),
       photoDataUrl,
       ogImageDataUrl: photoDataUrl ? undefined : ogImageDataUrl,
+      clearPhoto: !usePhoto,
     });
 
     const store = await getStore();
@@ -170,29 +201,26 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
     if (current?.meta) {
       const publicInput: SalesSiteInput = {
         ...homepage.input,
-        photoUrl: published.photoUrl || photoDataUrl || current.meta.photoUrl,
+        photoUrl: usePhoto
+          ? published.photoUrl || photoDataUrl || current.meta.photoUrl
+          : undefined,
         publicUrl: published.url,
         reservationEndpoint: published.reservationEndpoint,
       };
-      await store.updateDocument(homepage.docId, {
-        html: renderSalesSite(publicInput, homepage.copy),
-        meta: {
-          ...current.meta,
-          photoUri: photoUri || undefined,
-          photoUrl: published.photoUrl || current.meta.photoUrl,
-          publishedSlug: published.slug,
-          publishedUrl: published.url,
-          publishedAt: Date.now(),
-        },
-      });
-      setExistingMeta({
+      const nextMeta: DocumentMeta = {
         ...current.meta,
-        photoUri: photoUri || undefined,
-        photoUrl: published.photoUrl || current.meta.photoUrl,
+        photoUri: usePhoto ? photoUri || undefined : current.meta.photoUri,
+        heroMode: homepage.heroMode,
+        photoUrl: usePhoto ? published.photoUrl || current.meta.photoUrl : undefined,
         publishedSlug: published.slug,
         publishedUrl: published.url,
         publishedAt: Date.now(),
+      };
+      await store.updateDocument(homepage.docId, {
+        html: renderSalesSite(publicInput, homepage.copy),
+        meta: nextMeta,
       });
+      setExistingMeta(nextMeta);
     }
     bumpVersion();
     setResult({ docId: homepage.docId, slug: published.slug, url: published.url });
@@ -220,7 +248,8 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
         naver: existingMeta?.naver ?? profile.naver ?? '',
         booking: existingMeta?.booking ?? profile.booking ?? '',
         tone,
-        photoUrl: photoUri || undefined,
+        photoUrl: heroMode === 'photo' ? photoUri || undefined : undefined,
+        heroPalette: palette,
         directorName,
       };
       const generated = await generateSalesSite(input);
@@ -229,7 +258,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
         tagline: input.tagline,
         strengths: input.strengths,
         phone: input.phone,
-        photoUri,
+        photoUri: heroMode === 'photo' ? photoUri : profile.photoUri,
         tone: input.tone,
       });
 
@@ -237,8 +266,10 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
       const meta: DocumentMeta = {
         ...existingMeta,
         ...generated.meta,
-        photoUri: photoUri || undefined,
-        photoUrl: existingMeta?.photoUrl,
+        photoUri:
+          heroMode === 'photo' ? photoUri || undefined : existingMeta?.photoUri,
+        heroMode,
+        photoUrl: heroMode === 'photo' ? existingMeta?.photoUrl : undefined,
         publishedSlug: existingMeta?.publishedSlug,
         publishedUrl: existingMeta?.publishedUrl,
         publishedAt: existingMeta?.publishedAt,
@@ -268,7 +299,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
       if (generated.aiNote) await store.recordAudit('sales_site.ai_fallback', generated.aiNote);
       bumpVersion();
 
-      const homepage = { docId, input, copy: generated.copy };
+      const homepage = { docId, input, copy: generated.copy, heroMode, palette };
       setSaved(homepage);
       await publishAndShare(homepage);
     } catch (caught) {
@@ -388,35 +419,63 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
             showsVerticalScrollIndicator={false}
           >
             <Text style={styles.lede}>
-              사진 한 장, 짧은 말만 주세요. 나머지는 제가 챙기겠습니다.
+              맨 위 화면은 제가 먼저 만들어뒀습니다. 짧은 말만 주세요.
             </Text>
 
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="대표 사진 고르기"
-              onPress={() => void pickPhoto()}
-              style={({ pressed }) => [styles.photoButton, pressed && styles.pressed]}
-            >
-              {photoUri ? (
+            {heroMode === 'photo' && photoUri ? (
+              <View style={styles.photoButton}>
                 <Image source={{ uri: photoUri }} style={styles.photoPreview} resizeMode="cover" />
-              ) : (
-                <View style={styles.photoEmpty}>
-                  <Ionicons name="image-outline" size={34} color={colors.textMuted} />
-                  <Text style={styles.photoTitle}>대표 사진 고르기</Text>
-                  <Text style={styles.photoCaption}>카카오톡 카드에도 이 사진이 나옵니다</Text>
-                </View>
-              )}
-            </Pressable>
-            {photoUri ? (
+              </View>
+            ) : (
+              <View
+                style={[
+                  styles.heroCard,
+                  { backgroundColor: palette.soft, borderTopColor: palette.accent },
+                ]}
+              >
+                <Text style={[styles.heroKicker, { color: palette.accentInk }]}>
+                  {directorName ? `${directorName} 본부장` : '영업 본부장'}
+                </Text>
+                <Text style={styles.heroName}>{clean(name) || '가게 이름'}</Text>
+                {clean(tagline) ? <Text style={styles.heroTagline}>{clean(tagline)}</Text> : null}
+              </View>
+            )}
+
+            {heroMode === 'photo' && photoUri ? (
+              <View style={styles.heroActions}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="사진 바꾸기"
+                  onPress={() => void pickPhoto()}
+                  style={({ pressed }) => [styles.heroActionButton, pressed && styles.pressed]}
+                >
+                  <Text style={styles.heroActionText}>사진 바꾸기</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="자동 카드로 되돌리기"
+                  onPress={() => setHeroMode('auto')}
+                  style={({ pressed }) => [styles.heroActionButton, pressed && styles.pressed]}
+                >
+                  <Text style={styles.heroActionText}>자동 카드로 되돌리기</Text>
+                </Pressable>
+              </View>
+            ) : (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="대표 사진 바꾸기"
+                accessibilityLabel="내 사진 넣기"
                 onPress={() => void pickPhoto()}
-                style={styles.photoChange}
+                style={({ pressed }) => [styles.photoPickButton, pressed && styles.pressed]}
               >
-                <Text style={styles.textAction}>사진 바꾸기</Text>
+                <Ionicons name="image-outline" size={22} color={colors.text} />
+                <Text style={styles.photoPickText}>내 사진 넣기</Text>
               </Pressable>
-            ) : null}
+            )}
+            <Text style={styles.heroNote}>
+              {heroMode === 'photo' && photoUri
+                ? '카카오톡 카드에도 이 사진이 나옵니다.'
+                : '이 카드가 홈페이지 맨 위와 카카오톡 카드에 나옵니다.'}
+            </Text>
 
             <Text style={styles.label}>가게 이름</Text>
             <TextInput
@@ -536,16 +595,50 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   photoPreview: { width: '100%', height: 220 },
-  photoEmpty: {
+  heroCard: {
     minHeight: 190,
+    borderRadius: radius.lg,
+    borderTopWidth: 10,
+    justifyContent: 'center',
+    padding: spacing.xl,
+    gap: spacing.sm,
+  },
+  heroKicker: { fontSize: 15, fontWeight: '700', letterSpacing: 1 },
+  heroName: { fontSize: 32, lineHeight: 40, fontWeight: '700', color: colors.text },
+  heroTagline: { fontSize: 17, lineHeight: 25, color: colors.textMuted },
+  heroActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  heroActionButton: {
+    flex: 1,
+    minHeight: 56,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
+  heroActionText: { fontSize: 16, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  photoPickButton: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    padding: spacing.lg,
+    minHeight: 60,
+    marginTop: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
   },
-  photoTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
-  photoCaption: { fontSize: 14, lineHeight: 20, color: colors.textMuted, textAlign: 'center' },
-  photoChange: { alignSelf: 'flex-end', paddingVertical: spacing.sm },
+  photoPickText: { fontSize: 17, fontWeight: '700', color: colors.text },
+  heroNote: {
+    marginTop: spacing.sm,
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
   label: {
     fontSize: 17,
     fontWeight: '700',

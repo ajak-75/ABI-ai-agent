@@ -126,6 +126,8 @@ export async function publishHomepage(args: {
   payload: HomepagePayload;
   photoDataUrl?: string | null;
   ogImageDataUrl?: string | null;
+  /** 자동 카드로 되돌릴 때 서버에 올라간 대표 사진을 내린다. */
+  clearPhoto?: boolean;
 }): Promise<PublishedHomepage> {
   const ownerToken = await readOwnerToken();
   const result = await requestJson<PublishResponse>('/api/publish', {
@@ -136,6 +138,7 @@ export async function publishHomepage(args: {
       payload: args.payload,
       photoDataUrl: args.photoDataUrl || undefined,
       ogImageDataUrl: args.ogImageDataUrl || undefined,
+      clearPhoto: args.clearPhoto || undefined,
     }),
   });
   if (result.ownerToken) await saveOwnerToken(result.ownerToken);

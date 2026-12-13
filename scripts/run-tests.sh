@@ -49,5 +49,11 @@ npx tsc src/homepage/model.ts src/docs/salesTemplate.ts src/store/types.ts src/d
   --skipLibCheck --moduleResolution node --ignoreDeprecations 6.0
 node scripts/v51_test.js
 
+echo "== 9/9 v5.2 자동 히어로 디자인 카드 =="
+npx tsc src/homepage/hero.ts src/homepage/model.ts src/docs/salesTemplate.ts src/store/types.ts src/docs/templates.ts \
+  --ignoreConfig --outDir "$SCRATCH" --module commonjs --target es2020 \
+  --skipLibCheck --moduleResolution node --ignoreDeprecations 6.0
+node scripts/v52_test.js
+
 echo
 echo "ALL TESTS PASSED"
