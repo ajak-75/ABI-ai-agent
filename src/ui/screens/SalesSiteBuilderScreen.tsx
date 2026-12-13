@@ -25,6 +25,8 @@ import { colors, radius, spacing, typeScale } from '../../theme';
 import { useApp } from '../AppContext';
 import { noFocusRing } from '../inputStyles';
 import { BackHeader } from '../components/BackHeader';
+import { DirectorCharacter } from '../components/DirectorCharacter';
+import { DirectorLoading } from '../components/DirectorLoading';
 import { useAppNav } from '../navigation';
 
 const TONES: SalesTone[] = ['store', 'teacher', 'b2b', 'pro'];
@@ -276,8 +278,17 @@ export function SalesSiteBuilderScreen({
       >
         {embedded ? (
           <View style={styles.intro}>
-            <Text style={styles.brandLine}>ABI · 영업본부장</Text>
-            <Text style={styles.display}>아비 영업본부장</Text>
+            <View style={styles.heroRow}>
+              <DirectorCharacter
+                size={96}
+                testID="director-character"
+                accessibilityLabel="아비 영업본부장 캐릭터"
+              />
+              <View style={styles.heroText}>
+                <Text style={styles.brandLine}>ABI · 영업본부장</Text>
+                <Text style={styles.display}>아비 영업본부장</Text>
+              </View>
+            </View>
             <Text style={styles.lede}>
               가게 이야기만 적어 주세요. 홈페이지와 손님께 보낼 링크·인사말·홍보 카드를
               한 번에 만들어 드립니다.
@@ -400,8 +411,12 @@ export function SalesSiteBuilderScreen({
 
         {generating ? (
           <View style={styles.busyBox}>
-            <ActivityIndicator size="small" color={colors.text} />
-            <Text style={styles.busyText}>홈페이지를 만들고 있어요…</Text>
+            <DirectorLoading
+              size={128}
+              message="홈페이지를 만들고 있어요…"
+              testID="director-loading"
+            />
+            <Text style={styles.busyNote}>손님께 보낼 링크까지 한 번에 만들고 있습니다.</Text>
           </View>
         ) : null}
 
@@ -491,13 +506,14 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxl,
   },
   intro: { marginBottom: spacing.xl },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  heroText: { flex: 1, gap: 2 },
   brandLine: {
     ...typeScale.wordmark,
     color: colors.textMuted,
   },
   display: {
     ...typeScale.hero,
-    marginTop: 8,
     color: colors.text,
   },
   lede: {
@@ -621,15 +637,18 @@ const styles = StyleSheet.create({
   },
   error: { marginTop: spacing.md, ...typeScale.helper, color: colors.danger },
   busyBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
     marginTop: spacing.lg,
-    padding: spacing.md,
-    borderRadius: radius.md,
+    paddingVertical: spacing.md,
+    borderRadius: radius.lg,
     backgroundColor: colors.surfaceMuted,
+    alignItems: 'center',
   },
-  busyText: { ...typeScale.body, fontWeight: '600', color: colors.text },
+  busyNote: {
+    ...typeScale.helper,
+    color: colors.textMuted,
+    textAlign: 'center',
+    paddingBottom: spacing.sm,
+  },
   primary: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ABI v5.9.0 웹 검증 (390×844 · 실제 흐름).
+ABI v5.9.1 웹 검증 (390×844 · 실제 흐름).
 
 앱을 열면 바로 아비 영업본부장 화면인지, 하단 탭·온보딩이 사라졌는지, 글자가
 충분히 큰지, 가게 정보를 적으면 실제 https 링크·인사말·홍보 카드가 나오고
@@ -105,7 +105,34 @@ def main():
             check("버튼 높이 54px 이상", (sizes["buttonH"] or 0) >= 54, str(sizes["buttonH"]))
             check("업종 칩 16px 이상", (sizes["chip"] or 0) >= 16, str(sizes["chip"]))
 
-            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v59-home.png"))
+            avatar = page.get_by_test_id("director-character")
+            check("영업본부장 아바타 보임", avatar.count() == 1 and avatar.first.is_visible())
+            box = avatar.first.bounding_box() if avatar.count() else None
+            check("아바타가 충분히 큼(80dp 이상)", bool(box) and box["width"] >= 80, str(box and round(box["width"])))
+            check(
+                "아바타 그림이 실제로 로드됨",
+                avatar.locator("img").count() == 1
+                and bool(avatar.locator("img").first.get_attribute("src", timeout=5000)),
+            )
+            geo = page.evaluate(
+                """() => {
+                  const t = [...document.querySelectorAll('div,span')].find(
+                    (n) => n.textContent.trim() === '아비 영업본부장' && n.children.length === 0
+                  );
+                  const a = document.querySelector('[data-testid=director-character]');
+                  if (!t || !a) return null;
+                  const tb = t.getBoundingClientRect();
+                  const ab = a.getBoundingClientRect();
+                  return {t: [tb.x, tb.y, tb.width, tb.height], a: [ab.x, ab.y, ab.width, ab.height]};
+                }"""
+            )
+            check(
+                "아바타와 제목이 나란히",
+                bool(geo) and abs((geo["a"][1] + geo["a"][3] / 2) - (geo["t"][1] + geo["t"][3] / 2)) < 40,
+                json.dumps(geo),
+            )
+
+            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v591-home.png"))
 
             # 3) 가게 이야기 입력 → 홈페이지 만들기
             page.get_by_label("상호").fill("모모네 빵집")
@@ -115,6 +142,14 @@ def main():
             page.get_by_label("강점 3").fill("예약 손님은 기다리지 않습니다")
             page.get_by_label("전화번호").fill("010-4024-5785")
             page.get_by_test_id("sales-build-button").last.click()
+
+            # 3-1) 만드는 동안 본부장이 노트북으로 일하는 그림
+            try:
+                page.wait_for_selector("[data-testid=director-loading]", timeout=10000)
+                page.screenshot(path=os.path.join(DOWNLOADS, "abi-v591-loading.png"))
+                check("만드는 동안 아바타 로딩", True)
+            except Exception:  # noqa: BLE001
+                check("만드는 동안 아바타 로딩", False, "10초 안에 잡히지 않음")
 
             # 4) 발송 키트 — 실제 링크
             page.wait_for_selector("[data-testid=sales-site-url]", timeout=120000)
@@ -133,7 +168,7 @@ def main():
                 html = ""
 
             page.wait_for_timeout(2500)
-            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v59-sendkit.png"))
+            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v591-sendkit.png"))
 
             # 5) 인사말 — 자동 작성되고 고칠 수 있다
             greeting = page.get_by_label("손님용 인사말")
@@ -197,7 +232,7 @@ def main():
                 }"""
             )
             page.wait_for_timeout(1200)
-            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v59-sendkit-lower.png"))
+            page.screenshot(path=os.path.join(DOWNLOADS, "abi-v591-sendkit-lower.png"))
             check("홈페이지 미리보기 있음", page.get_by_test_id("sales-site-frame").count() == 1)
             for gone in ["HTML 파일", "코드 복사", "PDF·인쇄"]:
                 check(f"개발자용 버튼 '{gone}' 제거", page.get_by_text(gone, exact=True).count() == 0)
@@ -207,7 +242,7 @@ def main():
             page.wait_for_timeout(1500)
             dupes = page.evaluate("""() => [...document.querySelectorAll('[aria-label=\"한 줄 소개\"]')].map((n) => ({v: n.value, r: n.getBoundingClientRect().toJSON(), vis: !!(n.offsetWidth||n.offsetHeight)}))""")
             print("   한 줄 소개 inputs:", json.dumps(dupes, ensure_ascii=False))
-            page.get_by_label("한 줄 소개").last.fill("매일 아침 굽는 무첨가 빵 · 천연발효종")
+            page.get_by_label("강점 3").last.fill("천연발효종으로 천천히 숙성합니다")
             page.get_by_test_id("sales-build-button").last.click()
             page.wait_for_selector("[data-testid=sales-site-url]", timeout=120000)
             page.wait_for_timeout(1500)
