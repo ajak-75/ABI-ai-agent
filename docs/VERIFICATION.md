@@ -265,7 +265,7 @@ cd android && ./gradlew assembleDebug   # 6번 (JDK·SDK 필요)
 | 빌드 | GitHub Actions run `49109915934` **success** (debug + standalone) |
 | APK | `downloads/ABI-v5.8.0-standalone.apk` · 30,812,270 bytes · arm64-v8a · 번들 2.65MB |
 | 번들 확인 | `SALES DIRECTOR` · `abi-biz.pages.dev` 문자열 포함 |
-| Google Drive | 비공개(소유자 1명 · k.culture75@gmail.com) · id `1hAymC207D9Vn37CIJaMvnrdXbn7aBKwN` |
+| Google Drive | 비공개(소유자 1명 · 연결된 Google 계정) · id `1hAymC207D9Vn37CIJaMvnrdXbn7aBKwN` |
 | 드라이브 링크 | https://drive.google.com/file/d/1hAymC207D9Vn37CIJaMvnrdXbn7aBKwN/view?usp=drivesdk |
 
 검증: `npx tsc --noEmit` 0건 · `npm test` 8단계(발송 키트 10 checks) 통과 ·
@@ -295,12 +295,41 @@ OG·커버 이미지 → 인사말 복사 → 카드 생성 → 수정 PUT 같�
 - APK `ABI-v5.9.6-standalone.apk` · 30,284,221 bytes · GitHub Actions run `49166133397` success ·
   번들에 `abi-biz.pages.dev`·`sns-first-comment` 포함, `…workers.dev`·전화번호 문자열 0,
   AndroidManifest versionName **5.9.6**.
-- Google Drive 비공개(소유자 1명 · k.culture75@gmail.com): id `18KYxHWV20IW8TC5zCRG1AsLgRdZ93bJq`
+- Google Drive 비공개(소유자 1명 · 연결된 Google 계정): id `18KYxHWV20IW8TC5zCRG1AsLgRdZ93bJq`
   https://drive.google.com/file/d/18KYxHWV20IW8TC5zCRG1AsLgRdZ93bJq/view?usp=drivesdk
 - 스크린샷: `downloads/abi-v596-sns-threads.png`, `abi-v596-sns-comment.png`(첫 댓글 링크),
   `abi-v596-builder.png`, `abi-v596-reply.png`, `abi-v596-sendkit.png`, `abi-v596-sendkit-card.png`,
   `abi-v596-og-cover.png`, `abi-v596-og-kakao-crop.png`, `abi-v596-home-flow.png`, `abi-v596-home.png`, `abi-v596-home-done.png`,
   `abi-v596-card-store/teacher/b2b/pro.png`.
+
+## v5.9.8 — A·BI 새 아이콘 · 바통터치 · 원터치 상황 버튼 8종 · 4종 광고페이지 리디자인 · 14일 무료 체험 (2026-12-21)
+
+대표님 지시: *"손보는데, 아작 진짜 하기쉽게하는데, 결과물은 좋아야 한다! 최적이여야 해!"* ·
+*"광고페이지라도 퀄리티 상위급으로 만들어줘!"* · *"AI가 만든 느낌 빼고"* · *"색상에 맞는 폰트도"* · *"네가 마케팅까지 생각해서 최적으로 맞춰놔"*
+
+| 무엇을 | 어떻게 |
+| --- | --- |
+| **A·BI 새 아이콘** | `scripts/make_icon_v598.py` — `downloads/abi-icon-navy-gold-dot.png`에서 골드기(R−B)로 글자를 뽑아 네이비를 언믹싱, 딥 네이비 그라디언트(`#1C2B41→#162235`) 위에 얹었다. `adaptive-icon.png`(1024·투명+글자 폭 **599px** — 66% safe zone 676px 안, **잘림 0px**) · `android-icon-foreground.png`(512) · `android-icon-background.png`(512, `#1C2B41`) · `icon.png`(1024, 꽉 찬 네이비·모서리 `#1C2B41~#162235`) · `favicon.png`(96) · `splash-icon.png`(1024, 글자 82%) · `android-icon-monochrome.png`. `app.json` adaptiveIcon 배경 `#1C2B41` · 스플래시 배경 `#162235` |
+| **1→2→3→4 바통터치** | `BatonButton` 신설. 1번 완성 화면(`SalesSiteScreen`) 아래 `[2. 단골에게 문자·카톡 보내기 →]` → 인사말 칸으로 스크롤·강조(`stepBoxOn`). 인사말 복사·전송(`sharedAt`) 후 `[3. 오늘 SNS 홍보 글도 써 보기 →]`(인사말 아래 + 하단) → `SnsWriterScreen`. SNS 글 복사 후 `[4. 고객·리뷰 답장 준비하기 →]` → `CustomerReplyScreen`. 매장 기본 정보(상호·업종 `tone`·영업시간 `hours`·전화·카카오·네이버·예약·`siteUrl`)는 `documents.meta`(SQLite/localStorage)에 저장. 01에 `영업시간(선택)` 입력칸 + 광고페이지 연락처에 영업시간 줄 추가 |
+| **원터치 상황 버튼 8종** | `src/docs/quickCopy.ts` 신설. SNS `open·closed·deal·thanks` = 오늘 영업 안내·오늘 휴무 안내·신메뉴·할인·단골 감사 인사 / 답장 `price_booking·hours_location·review5·apology` = 가격·예약 문의·위치·영업시간·별점 5점 감사·불만 정중 사과. 버튼 하나로 로컬 완성 문구 즉시 출력(스레드 반말·무해시태그·전화/링크 0, 인스타 해요체·해시태그 2~3, 당근 친근·전화/링크, 네이버 `[상호]` 공지). 자유 입력칸·`SNS 글 써 주기`·`고객 답장 써 주기` 유지, 자유 입력 답장은 `detectReplyQuick`으로 상황 자동 판별 |
+| **4종 광고페이지 리디자인** | `src/docs/salesTemplate.ts` 전면 재작성 — 톤이 고른 업종의 CSS 변수만 페이지에 내보낸다(`toneCss`·`heroCardCss`). 1px 헤어라인·번호 인덱스 01/02/03·영문 섹션 캡션·프레임 히어로 워터마크·라벨/값 방문 정보·풀블리드 사진 히어로. 업종별 폰트 페어링: 크림 `Gowun Batang / Noto Serif KR + Cormorant Garamond`, 로즈 `Hahmlet / Noto Serif KR + Playfair Display`(히어로만 가운데), 아이보리 `Pretendard / Noto Sans KR + Montserrat`, 블랙 `Pretendard / Noto Sans KR 900 + Cinzel`(딥 블랙 페이지 `#0F0F10` + 샴페인 골드 `#C9A96B`). 그라디언트·둥근 카드 나열·이모지·별점 배지 0. 푸터 `Powered by A·BI` → `https://ajak-75.github.io/`(새 창), 손님 인사말에는 미포함 |
+| **명칭 통일** | 앱 화면·버튼·안내문·오류 문구·체험 시트의 "홈페이지" → "광고페이지" (예: 01 버튼 `매장 광고페이지 만들기`) |
+| **14일 무료 체험(로컬)** | `src/docs/trial.ts` · `SETTING_KEYS.trialStartAt = 'trial_start_at'` · `loadTrialStart()`(첫 실행 시각만 기기 저장·감사 기록 `trial.started`). 첫 화면 오른쪽 위 `무료 체험 D-14` 배지 → 이용 안내 시트(카드 등록 없이 14일 전체 무료 체험 · 14일 후에도 광고페이지 1장 유지(`Powered by A·BI`) · 정식 유료 플랜 출시 예정 월 9,900원(3·4번 무제한 · 표기 제거 · 추가 수정/매장 확장) · 결제 버튼 없음 "정식 오픈 시 안내") |
+
+검증
+- `npx tsc --noEmit` 0건 · `npm test` **12단계**: SQL/논리 6 · 사이트 **20** · 발송 키트 14 · SNS/답장 17 · 한국어 9 · 옛 링크/상호 7 · **원터치/체험 13**.
+- Playwright 390×844 **65/65** (`scripts/verify_v598_web.py`; 호스팅 API는 가짜 응답으로 모의 — 실제 `abi-biz.pages.dev`에 테스트 매장을 올리지 않았고, AI 공용 게이트웨이는 차단해 로컬 폴백 경로를 검증):
+  첫 화면 `광고페이지` 표기·`홈페이지` 0건 · 4버튼 · `무료 체험 D-14` 배지·`trial_start_at` 저장 → 시트 문구·결제 버튼 없음 → 01 빌더(톤 2×2·영업시간 칸) → 링크 발급·생성 HTML(푸터 `Powered by A·BI`→`ajak-75.github.io`, 프레임·번호 인덱스·`SIGNATURE`, 크림 폰트 3종, 다른 톤 색 0) → 인사말 자동 생성(A·BI 문구 없음) →
+  `[2]` 바통터치 → 인사말 칸 보임 · 로컬 저장소 `businessName/tone/hours/phone/siteUrl` · 인사말+링크 복사 값 · `sharedAt` → `[3]` → SNS 화면(모모네 빵집 기준·상황 버튼 4종 2×2) → 스레드·오늘 영업(반말·`#`0·영업시간 반영·전화/링크 0) · 인스타·신메뉴(해시태그 3) · 당근·휴무(전화·링크) · 네이버·감사(`[모모네 빵집]` 공지) · 자유 입력칸 유지 · 글 복사 → `[4]` →
+  답장 화면(모모네 빵집 기준·상황 버튼 4종 2×2) → 4종 답장(인사·매장명·가격 단정 0·저장된 영업시간·별점 감사·사과) · 자유 입력 "영업시간 몇 시까지예요?"→위치·영업시간 답장 · 복사 → 첫 화면 **4/4 완료** · 새로고침 후 유지 · 콘솔/페이지 오류 **0**.
+- 스크린샷: `downloads/abi-v598-home.png` · `abi-v598-trial-sheet.png` · `abi-v598-step1-baton.png` · `abi-v598-step3-chips.png` · `abi-v598-step4-chips.png`
+  · 페이지 비교: `abi-v598-page-before.png`(4종 나란히) / `abi-v598-page-before-{cream,rose,ivory,black}.png` → `abi-v598-page-after.png` / `abi-v598-page-after-{cream,rose,ivory,black}.png` (390×844 전체 페이지, Google Fonts 로딩 확인).
+- 아이콘: adaptive 글자 상자 x 212..810(폭 599px, 66% safe zone 676px 안) y 385..639 · 잘림 0px · `icon.png` 모서리 `(28,43,65)…(22,34,53)` · 근접 흰 픽셀 8개(가장자리 안티앨리어스).
+- 개인정보: 테스트·예시·스크린샷·코드·웹 번들·Hermes 번들에서 대표님 전화번호·계정명·이메일·가족 실명 **0건**(`SalesSiteBuilderScreen`의 예시 이름을 가상 `온새미 스튜디오`로, 이력 문서의 이메일은 `연결된 Google 계정`으로 정리). 저장소에 남은 1건은 기존 `LICENSE`의 저작권자 이름뿐.
+- 커밋 `0b79258` · APK `ABI-v5.9.8-standalone.apk` · **30,274,157 bytes** · sha256 `1ea4482112a323500e87308aefbc6b4ba57b5b3cc748fe9c69fd167efd0788c6` ·
+  GitHub Actions run **`50730526758`** success · `AndroidManifest` versionName **5.9.8** · Hermes 번들에서 `무료 체험 D-`·`매장 광고페이지 만들기`·상황 버튼 8종·`Powered by`·`https://ajak-75.github.io/`·`월 9,900원`·`trial_start_at` 확인, 개인정보·`홈페이지` 0.
+- Google Drive 비공개(소유자 1명): id `1CQI97zSTkXR4vV6nmZXmjmlPeT2RtAb3`
+  https://drive.google.com/file/d/1CQI97zSTkXR4vV6nmZXmjmlPeT2RtAb3/view?usp=drivesdk
 
 ## v5.9.7 — 입력칸 예시 연한 회색 · 옛 링크 매장 자동 정리 · 매장 지우기(×) (2026-12-14)
 
@@ -323,7 +352,7 @@ OG·커버 이미지 → 인사말 복사 → 카드 생성 → 수정 PUT 같�
   `app.config` versionName **5.9.7** / versionCode **35**, Hermes 번들에서 `#9CA3AF`·`sales_site.legacy_removed`·
   `workers.dev`·`abi-biz.pages.dev`·「매장을 지울까요」·「매장이 이미 있습니다」 확인,
   전화번호·계정 이름 문자열 0.
-- Google Drive 비공개(소유자 1명 · k.culture75@gmail.com): id `1tdDcgyjnkIM6zmK31eVmjrYjPheceVeN`
+- Google Drive 비공개(소유자 1명 · 연결된 Google 계정): id `1tdDcgyjnkIM6zmK31eVmjrYjPheceVeN`
   https://drive.google.com/file/d/1tdDcgyjnkIM6zmK31eVmjrYjPheceVeN/view?usp=drivesdk
 
 ## v5.9.5 — 2×2 고정 칩 · 스레드 반말 · 자연스러운 문구 · 카톡 1.91:1 카드 (2026-12-14)
@@ -377,7 +406,7 @@ OG·커버 이미지 → 인사말 복사 → 카드 생성 → 수정 PUT 같�
 - APK `ABI-v5.9.4-standalone.apk` · 30,252,313 bytes · GitHub Actions run `49155470200` success.
   Hermes 번들에 `매장 홈페이지 만들기`·`SNS 글 써 드릴게요`·`인사말 + 링크 복사`·`Gowun Batang`·
   `Gowun Dodum` 포함, `AndroidManifest` versionName **5.9.4** 확인.
-- Google Drive 비공개(소유자 1명 · k.culture75@gmail.com): id `1pu1yGdtdeSBP_yepYYi7dfNxC4JVvp9R`
+- Google Drive 비공개(소유자 1명 · 연결된 Google 계정): id `1pu1yGdtdeSBP_yepYYi7dfNxC4JVvp9R`
   https://drive.google.com/file/d/1pu1yGdtdeSBP_yepYYi7dfNxC4JVvp9R/view?usp=drivesdk
 - v5.9.1 APK도 지시대로 먼저 올렸다: id `15Z3pw9kNoBzbMxXNAFEy8sqVcad60xNF` (30,199,057 bytes).
 - 참고: `8061c14`(5.9.3) 첫 빌드가 Gradle 플러그인(`foojay-resolver-convention`) 일시 오류로 실패해
