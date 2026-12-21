@@ -12,6 +12,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { shareText } from '../../docs/export';
+import { splitLegacySalesPages } from '../../docs/legacySites';
+import { localQuickSns, SNS_QUICK_ICONS, SNS_QUICK_LABELS, SNS_QUICK_TOPICS, SNS_QUICKS } from '../../docs/quickCopy';
+import type { SnsQuick } from '../../docs/quickCopy';
 import { generateSnsPost } from '../../docs/social';
 import type { ShopFacts, SnsChannel } from '../../docs/snsCopy';
 import {
@@ -24,12 +27,15 @@ import { getStore } from '../../store';
 import type { DocumentMeta, VaultDocument } from '../../store/types';
 import { colors, radius, spacing, typeScale } from '../../theme';
 import { BackHeader } from '../components/BackHeader';
+import { BatonButton } from '../components/BatonButton';
 import { ChipGrid } from '../components/ChipGrid';
 import { DirectorLoading } from '../components/DirectorLoading';
 import { useApp } from '../AppContext';
 import { useAppNav } from '../navigation';
 
-/** 저장된 홈페이지 문서에서 홍보 글에 쓸 사실만 꺼낸다 (지어내지 않는다). */
+type IconName = keyof typeof Ionicons.glyphMap;
+
+/** 저장된 광고페이지 문서에서 홍보 글에 쓸 사실만 꺼낸다 (지어내지 않는다). */
 function shopFacts(doc: VaultDocument | null): ShopFacts | null {
   if (!doc) return null;
   return {
@@ -38,34 +44,52 @@ function shopFacts(doc: VaultDocument | null): ShopFacts | null {
     strengths: doc.meta.strengths ?? [],
     phone: doc.meta.phone ?? '',
     url: doc.meta.siteUrl ?? null,
+    hours: doc.meta.hours ?? '',
+    tone: doc.meta.tone,
   };
 }
 
 /**
- * SNS 글 써 주세요 (v5.9.2).
+ * SNS 글 써 드릴게요 (v5.9.2 · v5.9.8 원터치 상황 버튼).
  *
- * 채널을 고르고 한 줄만 적으면 인스타·네이버·당근에 올릴 글을 만들어 준다.
- * 비워 두면 지금 매장 소개로 쓰고, AI가 안 되면 앱 안의 문장으로 바로 나온다.
+ * 채널을 고르고, ① 원터치 상황 버튼 하나를 누르면 지금 고른 채널 말투로 글을
+ * 바로 완성해 준다(스레드 반말 · 인스타 감성 · 당근 동네 친근 · 네이버 정중).
+ * ② 직접 한 줄 적어 쓰는 기존 입력칸도 그대로 남아 있다.
+ * 복사·공유를 마치면 [4. 고객·리뷰 답장 준비하기 →] 바통터치가 열린다.
  */
 export function SnsWriterScreen({ siteId }: { siteId?: string }) {
   const nav = useAppNav();
   const { bumpVersion } = useApp();
   const [shop, setShop] = useState<ShopFacts | null>(null);
+  const [resolvedId, setResolvedId] = useState<string | undefined>(siteId);
   const [channel, setChannel] = useState<SnsChannel>('instagram');
+  const [quick, setQuick] = useState<SnsQuick | null>(null);
   const [topic, setTopic] = useState('');
   const [text, setText] = useState('');
   const [source, setSource] = useState<'local' | 'auto' | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      if (!siteId) return;
       const store = await getStore();
-      const found = await store.getDocument(siteId);
-      if (!cancelled) setShop(shopFacts(found));
+      let found: VaultDocument | null = null;
+      if (siteId) {
+        found = await store.getDocument(siteId);
+      } else {
+        // 매장을 따로 고르지 않았으면 가장 최근에 만든 광고페이지를 쓴다.
+        const documents = await store.listDocuments();
+        const pages = splitLegacySalesPages(documents).kept.filter(
+          (document) => document.kind === 'sales_page'
+        );
+        found = pages[0] ?? null;
+      }
+      if (cancelled || !found) return;
+      setResolvedId(found.id);
+      setShop(shopFacts(found));
     })();
     return () => {
       cancelled = true;
@@ -78,15 +102,30 @@ export function SnsWriterScreen({ siteId }: { siteId?: string }) {
     return () => clearTimeout(timer);
   }, [notice]);
 
+  /** 이 매장 문서에 진행 상태를 적어 둔다 (첫 화면의 '완료' 표시가 읽는다). */
+  const remember = async (patch: Partial<DocumentMeta>) => {
+    const target = resolvedId ?? siteId;
+    if (!target) return;
+    const store = await getStore();
+    const found = await store.getDocument(target);
+    if (!found) return;
+    await store.updateDocument(target, { meta: { ...found.meta, ...patch } });
+    // 첫 화면의 '완료' 표시가 바로 바뀌도록 목록을 다시 읽게 한다.
+    bumpVersion();
+  };
+
+  /** 직접 쓴 한 줄로 글 만들기 (기존 흐름 · AI 다듬기 포함). */
   const write = async () => {
     if (busy) return;
     setBusy(true);
     setNote(null);
+    setQuick(null);
     try {
       const result = await generateSnsPost({ channel, topic, shop });
       setText(result.text);
       setSource(result.source);
       setNote(result.note);
+      setCopied(false);
       // 첫 화면 1→2→3→4 진행 표시 — 03을 했다고 기록한다.
       await remember({ snsAt: Date.now() });
     } finally {
@@ -94,21 +133,36 @@ export function SnsWriterScreen({ siteId }: { siteId?: string }) {
     }
   };
 
-  /** 이 매장 문서에 진행 상태를 적어 둔다 (첫 화면의 '완료' 표시가 읽는다). */
-  const remember = async (patch: Partial<DocumentMeta>) => {
-    if (!siteId) return;
-    const store = await getStore();
-    const found = await store.getDocument(siteId);
-    if (!found) return;
-    await store.updateDocument(siteId, { meta: { ...found.meta, ...patch } });
-    // 첫 화면의 '완료' 표시가 바로 바뀌도록 목록을 다시 읽게 한다.
-    bumpVersion();
+  /** 원터치 상황 버튼 — 누르는 즉시 지금 채널 말투로 완성한다. */
+  const pickQuick = async (next: SnsQuick) => {
+    if (busy) return;
+    setQuick(next);
+    setTopic(SNS_QUICK_TOPICS[next]);
+    setNotice(null);
+    const result = localQuickSns(next, channel, shop);
+    setText(result);
+    setSource('local');
+    setCopied(false);
+    setNote('상황 버튼으로 바로 완성한 글입니다. 더할 말이 있으면 위에 적고 다시 써 보세요.');
+    await remember({ snsAt: Date.now() });
+  };
+
+  const pickChannel = (next: SnsChannel) => {
+    setChannel(next);
+    // 상황 버튼으로 만든 글이 있으면 채널 말투가 바뀌므로 그 자리에서 다시 써 준다.
+    if (quick && text) {
+      const result = localQuickSns(quick, next, shop);
+      setText(result);
+      setSource('local');
+      setCopied(false);
+    }
   };
 
   const copy = async () => {
     if (!text.trim()) return;
     await Clipboard.setStringAsync(text);
     setNotice('SNS 글을 복사했습니다. 올릴 곳에 붙여 넣으세요.');
+    setCopied(true);
   };
 
   /** 스레드·인스타그램은 링크를 본문에 넣지 않고 첫 댓글에 단다. */
@@ -122,6 +176,12 @@ export function SnsWriterScreen({ siteId }: { siteId?: string }) {
     if (!text.trim()) return;
     const result = await shareText(text, shop?.businessName ?? 'SNS 홍보 글');
     setNotice(result.message);
+    if (result.ok) setCopied(true);
+  };
+
+  /** 바통터치 4번 — 같은 매장으로 고객 답장 화면을 연다. */
+  const goReply = () => {
+    nav.push({ name: 'reply', siteId: resolvedId ?? siteId });
   };
 
   return (
@@ -156,7 +216,7 @@ export function SnsWriterScreen({ siteId }: { siteId?: string }) {
                 accessibilityRole="button"
                 accessibilityLabel={`채널 ${SNS_CHANNEL_LABELS[item]}`}
                 accessibilityState={{ selected: active }}
-                onPress={() => setChannel(item)}
+                onPress={() => pickChannel(item)}
                 style={({ pressed }) => [
                   styles.chip,
                   active && styles.chipActive,
@@ -177,12 +237,57 @@ export function SnsWriterScreen({ siteId }: { siteId?: string }) {
         />
         <Text style={styles.helper}>{SNS_CHANNEL_HINTS[channel]}</Text>
 
-        <Text style={styles.sectionLabel}>02 홍보할 내용 한 줄</Text>
+        <Text style={styles.sectionLabel}>02 원터치 상황 버튼</Text>
+        <Text style={styles.helperTight}>누르면 지금 채널 말투로 바로 완성됩니다.</Text>
+        <View style={styles.quickGrid}>
+          <ChipGrid
+            items={SNS_QUICKS}
+            keyOf={(item) => `sns-quick-${item}`}
+            testID="sns-quick-grid"
+            renderItem={(item) => {
+              const active = quick === item;
+              return (
+                <Pressable
+                  testID={`sns-quick-${item}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={`상황 버튼 ${SNS_QUICK_LABELS[item]}`}
+                  accessibilityState={{ selected: active }}
+                  onPress={() => void pickQuick(item)}
+                  style={({ pressed }) => [
+                    styles.quickChip,
+                    active && styles.quickChipActive,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Ionicons
+                    name={SNS_QUICK_ICONS[item] as IconName}
+                    size={19}
+                    color={active ? colors.onAccent : colors.text}
+                  />
+                  <Text
+                    style={[styles.quickChipText, active && styles.quickChipTextActive]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.82}
+                  >
+                    {SNS_QUICK_LABELS[item]}
+                  </Text>
+                </Pressable>
+              );
+            }}
+          />
+        </View>
+
+        <Text style={styles.sectionLabel}>03 직접 쓰기 (선택)</Text>
         <TextInput
+          testID="sns-topic-input"
           accessibilityLabel="홍보할 내용"
           style={styles.input}
           value={topic}
-          onChangeText={setTopic}
+          onChangeText={(next) => {
+            setTopic(next);
+            if (quick) setQuick(null);
+          }}
           placeholder={SNS_TOPIC_PLACEHOLDER[channel]}
           placeholderTextColor={colors.placeholder}
           multiline
@@ -211,7 +316,7 @@ export function SnsWriterScreen({ siteId }: { siteId?: string }) {
 
         {text ? (
           <View style={styles.resultBlock}>
-            <Text style={styles.sectionLabel}>03 완성된 글</Text>
+            <Text style={styles.sectionLabel}>04 완성된 글</Text>
             <Text testID="sns-result" style={styles.resultText} selectable>
               {text}
             </Text>
@@ -248,7 +353,7 @@ export function SnsWriterScreen({ siteId }: { siteId?: string }) {
               <Text style={styles.commentTitle}>첫 댓글(고정 댓글)에 달 링크</Text>
             </View>
             <Text style={styles.commentUrl} selectable numberOfLines={2}>
-              {shop?.url ?? '아직 링크가 없습니다. 01에서 매장 홈페이지를 만들면 생깁니다.'}
+              {shop?.url ?? '아직 링크가 없습니다. 01에서 매장 광고페이지를 만들면 생깁니다.'}
             </Text>
             <Pressable
               testID="sns-copy-link"
@@ -268,6 +373,15 @@ export function SnsWriterScreen({ siteId }: { siteId?: string }) {
               본문을 올린 뒤 첫 댓글에 붙여 넣고 고정해 두면 손님이 바로 누를 수 있습니다.
             </Text>
           </View>
+        ) : null}
+
+        {text && copied ? (
+          <BatonButton
+            step={4}
+            label="고객·리뷰 답장 준비하기"
+            testID="baton-step4"
+            onPress={goReply}
+          />
         ) : null}
 
         <View style={{ height: spacing.xxl }} />
@@ -306,6 +420,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   helper: { ...typeScale.helper, marginTop: spacing.sm, color: colors.textMuted },
+  helperTight: { ...typeScale.helper, marginTop: -2, marginBottom: spacing.sm, color: colors.textMuted },
   chip: {
     width: '100%',
     minHeight: 52,
@@ -320,6 +435,23 @@ const styles = StyleSheet.create({
   chipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
   chipText: { ...typeScale.chip, color: colors.text },
   chipTextActive: { color: colors.onAccent },
+  quickGrid: { marginTop: 2 },
+  quickChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    gap: 8,
+    width: '100%',
+    minHeight: 56,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+  },
+  quickChipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+  quickChipText: { flex: 1, fontSize: 15.5, fontWeight: '700', letterSpacing: -0.2, color: colors.text },
+  quickChipTextActive: { color: colors.onAccent },
   input: {
     minHeight: 96,
     borderRadius: radius.md,

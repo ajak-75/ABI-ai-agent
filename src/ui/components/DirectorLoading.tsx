@@ -30,7 +30,7 @@ export interface DirectorLoadingProps {
  *
  * 사용법:
  *   <DirectorLoading />
- *   <DirectorLoading message="홈페이지를 만들고 있어요." />
+ *   <DirectorLoading message="광고페이지를 만들고 있어요." />
  */
 export function DirectorLoading({
   message = '잠깐만 기다려요. 내가 다 하고 있어요.',

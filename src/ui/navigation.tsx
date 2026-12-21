@@ -17,7 +17,7 @@ export type TabNavigation = {
   navigate: (name: keyof RootTabParamList) => void;
 };
 
-/** v4.2 — 영업본부장의 홈페이지가 첫 탭이다. */
+/** v4.2 — 영업본부장의 광고페이지가 첫 탭이다. */
 export const TAB_ORDER: Array<keyof RootTabParamList> = [
   'Sales',
   'Staff',
@@ -28,7 +28,7 @@ export const TAB_ORDER: Array<keyof RootTabParamList> = [
 ];
 
 export const TAB_LABELS: Record<keyof RootTabParamList, string> = {
-  Sales: '홈페이지',
+  Sales: '광고페이지',
   Staff: '직원',
   Chat: '대화',
   Studio: '문서·앱',

@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ComponentRef } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -27,6 +28,7 @@ import { colors, radius, spacing, typeScale } from '../../theme';
 import { confirmAction } from '../confirm';
 import { useApp } from '../AppContext';
 import { BackHeader } from '../components/BackHeader';
+import { BatonButton } from '../components/BatonButton';
 import { HtmlFrame } from '../components/HtmlFrame';
 import { renderPromoCard } from '../components/PromoCardHost';
 import { useAppNav } from '../navigation';
@@ -43,6 +45,7 @@ function inputFromMeta(meta: DocumentMeta, title: string): SalesSiteInput {
     tagline: meta.tagline ?? '',
     strengths: meta.strengths ?? [],
     phone: meta.phone ?? '',
+    hours: meta.hours ?? '',
     kakao: meta.kakao ?? '',
     naver: meta.naver ?? '',
     booking: meta.booking ?? '',
@@ -73,10 +76,14 @@ function splitUrl(url: string): { origin: string; path: string } {
  * 발송 키트 (v5.9).
  *
  * 손님에게 보낼 순서 그대로, 딱 네 가지다.
- *   01 홈페이지 링크 — 크게 보이고 [링크 복사] · [열어보기]
+ *   01 광고페이지 링크 — 크게 보이고 [링크 복사] · [열어보기]
  *   02 손님께 보낼 인사말 — 고칠 수 있고 [인사말+링크 복사] · [카톡·문자 보내기]
  *   03 홍보 카드 이미지 — 1080×1350 카드 · [이미지 공유] · [사진첩 저장]
- *   04 만든 홈페이지 미리보기 — 실제 만들어진 홈페이지
+ *   04 만든 광고페이지 미리보기 — 실제 만들어진 광고페이지
+ *
+ * v5.9.8 — 1→2→3→4 바통터치: 아래의 다음 단계 버튼으로
+ *   ① 1번(광고페이지 완성) → [2. 단골에게 문자·카톡 보내기] → 인사말 칸으로 안내
+ *   ② 2번(인사말 복사·보내기 완료) → [3. 오늘 SNS 홍보 글도 써 보기]
  * 개발자용 보조 수단(HTML 파일·코드·PDF)은 걷어냈다.
  */
 export function SalesSiteScreen({ siteId }: { siteId: string }) {
@@ -90,6 +97,10 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
   const [card, setCard] = useState<string | null>(null);
   const [cardBusy, setCardBusy] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** 2번으로 넘어가는 바통터치 — 인사말 칸을 강조한다. */
+  const [step2Focus, setStep2Focus] = useState(false);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
+  const greetingY = useRef(0);
   const publishing = useRef(false);
   const cardJob = useRef(0);
   const savedRef = useRef<VaultDocument | null>(null);
@@ -102,7 +113,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
         const found = await store.getDocument(siteId);
         if (cancelled) return;
         if (!found || found.kind !== 'sales_page') {
-          setError('홈페이지를 찾지 못했습니다. 지워졌을 수 있습니다.');
+          setError('광고페이지를 찾지 못했습니다. 지워졌을 수 있습니다.');
           return;
         }
         setSite(found);
@@ -116,7 +127,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
         else setLink({ status: 'live', url: found.meta.siteUrl });
       } catch (caught) {
         if (!cancelled) {
-          setError(caught instanceof Error ? caught.message : '홈페이지를 불러오지 못했습니다.');
+          setError(caught instanceof Error ? caught.message : '광고페이지를 불러오지 못했습니다.');
         }
       }
     })();
@@ -278,7 +289,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
   const copyLink = async () => {
     if (!url) return;
     await Clipboard.setStringAsync(url);
-    setNotice('홈페이지 링크를 복사했습니다.');
+    setNotice('광고페이지 링크를 복사했습니다.');
   };
 
   const openLink = async () => {
@@ -351,7 +362,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
   const remove = () => {
     if (!site) return;
     confirmAction(
-      { title: '이 홈페이지를 지울까요?', message: site.title, confirmLabel: '지우기' },
+      { title: '이 광고페이지를 지울까요?', message: site.title, confirmLabel: '지우기' },
       () => {
         void (async () => {
           const store = await getStore();
@@ -369,6 +380,20 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
     void publish(doc);
   };
 
+  /** 바통터치 2번 — 방금 만든 매장명·링크·인사말이 채워진 인사말 칸으로 안내한다. */
+  const focusStep2 = () => {
+    setStep2Focus(true);
+    scrollRef.current?.scrollTo({ y: Math.max(0, greetingY.current - 12), animated: true });
+  };
+
+  /** 바통터치 3번 — 같은 매장으로 SNS 글 화면을 연다. */
+  const goSns = () => {
+    if (!site) return;
+    nav.push({ name: 'sns', siteId: site.id });
+  };
+
+  const shared = Boolean(site?.meta.sharedAt);
+
   const toneLabel = site?.meta.tone ? SALES_TONE_LABELS[site.meta.tone] : null;
   const split = url ? splitUrl(url) : null;
 
@@ -376,7 +401,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
       <BackHeader
         eyebrow="영업본부장"
-        title={site?.title ?? '내 가게 홈페이지'}
+        title={site?.title ?? '내 가게 광고페이지'}
         subtitle={
           site
             ? `${toneLabel ? `${toneLabel} · ` : ''}${
@@ -389,10 +414,11 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
 
       {!site ? (
         <View style={styles.center}>
-          <Text style={styles.error}>{error ?? '홈페이지를 불러오는 중…'}</Text>
+          <Text style={styles.error}>{error ?? '광고페이지를 불러오는 중…'}</Text>
         </View>
       ) : (
         <ScrollView
+          ref={scrollRef}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -405,7 +431,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
 
           {/* 01 — 실제 링크 */}
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>01 홈페이지 링크</Text>
+            <Text style={styles.sectionLabel}>01 광고페이지 링크</Text>
             {link.status === 'live' ? (
               <View testID="sales-site-url" accessibilityLabel={link.url} style={styles.urlBox}>
                 <Text style={styles.urlOrigin} selectable>
@@ -420,7 +446,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
             ) : link.status === 'publishing' ? (
               <View style={styles.statusRow}>
                 <ActivityIndicator size="small" color={colors.textMuted} />
-                <Text style={styles.statusText}>홈페이지 링크를 만들고 있어요…</Text>
+                <Text style={styles.statusText}>광고페이지 링크를 만들고 있어요…</Text>
               </View>
             ) : (
               <>
@@ -469,7 +495,13 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
           </View>
 
           {/* 02 — 손님용 인사말 */}
-          <View style={styles.section}>
+          <View
+            style={styles.section}
+            onLayout={(event) => {
+              greetingY.current = event.nativeEvent.layout.y;
+            }}
+          >
+            <View style={[styles.stepBox, step2Focus && styles.stepBoxOn]}>
             <Text style={styles.sectionLabel}>02 손님께 보낼 인사말</Text>
             <TextInput
               accessibilityLabel="손님용 인사말"
@@ -506,6 +538,15 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
                 <Text style={styles.buttonSubLabel}>카톡·문자</Text>
               </View>
             </Pressable>
+            {shared ? (
+              <BatonButton
+                step={3}
+                label="오늘 SNS 홍보 글도 써 보기"
+                testID="baton-step3"
+                onPress={goSns}
+              />
+            ) : null}
+            </View>
           </View>
 
           {/* 03 — 홍보 카드 */}
@@ -564,13 +605,13 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
 
           {/* 04 — 미리보기 */}
           <View style={styles.section}>
-            <Text style={styles.sectionLabel}>04 만든 홈페이지 미리보기</Text>
+            <Text style={styles.sectionLabel}>04 만든 광고페이지 미리보기</Text>
             <View style={styles.frameWrap}>
               <HtmlFrame html={site.html} testID="sales-site-frame" openLinksExternally />
             </View>
             <Text style={styles.helper}>손님 폰에서 보이는 그대로입니다.</Text>
             <Pressable
-              accessibilityLabel="홈페이지 내용 고치기"
+              accessibilityLabel="광고페이지 내용 고치기"
               onPress={edit}
               style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
             >
@@ -578,15 +619,32 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
               <Text style={styles.secondaryLabel}>내용 고치기</Text>
             </Pressable>
             <Pressable
-              accessibilityLabel="홈페이지 지우기"
+              accessibilityLabel="광고페이지 지우기"
               onPress={remove}
               style={({ pressed }) => [styles.deleteLink, pressed && styles.pressed]}
             >
-              <Text style={styles.deleteLabel}>이 홈페이지 지우기</Text>
+              <Text style={styles.deleteLabel}>이 광고페이지 지우기</Text>
             </Pressable>
           </View>
 
           <View style={{ height: spacing.xxl }} />
+          <View style={styles.batonWrap}>
+            {shared ? (
+              <BatonButton
+                step={3}
+                label="오늘 SNS 홍보 글도 써 보기"
+                testID="baton-step3-bottom"
+                onPress={goSns}
+              />
+            ) : (
+              <BatonButton
+                step={2}
+                label="단골에게 문자·카톡 보내기"
+                testID="baton-step2"
+                onPress={focusStep2}
+              />
+            )}
+          </View>
           <Pressable
             accessibilityLabel="첫 화면으로"
             onPress={() => nav.reset()}
@@ -627,6 +685,17 @@ const styles = StyleSheet.create({
     color: colors.text,
     marginBottom: spacing.sm,
   },
+  stepBox: {
+    marginHorizontal: -spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+    paddingBottom: 4,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  stepBoxOn: { borderColor: colors.borderStrong, backgroundColor: colors.surfaceMuted },
+  batonWrap: { paddingHorizontal: spacing.xl, marginTop: spacing.xs },
   urlBox: { paddingVertical: 4, gap: 2 },
   urlOrigin: { fontSize: 17, fontWeight: '700', letterSpacing: -0.2, color: colors.text, lineHeight: 25 },
   urlPath: { fontSize: 21, fontWeight: '700', letterSpacing: 0.2, color: colors.text, lineHeight: 29 },

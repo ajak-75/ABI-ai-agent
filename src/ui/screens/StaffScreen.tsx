@@ -74,7 +74,7 @@ export function StaffScreen() {
           </View>
           <View style={styles.salesText}>
             <Text style={styles.salesEyebrow}>ABI SALES DIRECTOR</Text>
-            <Text style={styles.salesTitle}>내 가게 홈페이지</Text>
+            <Text style={styles.salesTitle}>내 가게 광고페이지</Text>
             <Text style={styles.salesCaption}>4칸이면 실제 링크·인사말·홍보 카드까지</Text>
           </View>
           <Ionicons name="chevron-forward" size={15} color={colors.textFaint} />

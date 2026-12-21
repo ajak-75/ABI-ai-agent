@@ -132,7 +132,7 @@ export const radius = {
 export const typeScale = {
   /** 화면 제목 — "아비 영업본부장" */
   hero: { fontSize: 29, lineHeight: 38, fontWeight: '700' as const, letterSpacing: -0.7 },
-  /** 섹션 제목 — "01 홈페이지 링크" */
+  /** 섹션 제목 — "01 광고페이지 링크" */
   section: { fontSize: 19, lineHeight: 27, fontWeight: '700' as const, letterSpacing: -0.2 },
   /** 본문 · 입력창 · 생성된 인사말 */
   body: { fontSize: 17.5, lineHeight: 26 },

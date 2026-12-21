@@ -16,6 +16,8 @@ import { hashtagsFor, localSnsPost, SNS_CHANNEL_LABELS, SNS_CHANNEL_TONES } from
 import type { SnsChannel, SnsInput } from './snsCopy';
 import { localReply, looksLikeReply, REPLY_SITUATION_LABELS } from './replyCopy';
 import type { ReplyInput } from './replyCopy';
+import { localQuickReply } from './quickCopy';
+import type { ReplyQuick } from './quickCopy';
 
 export interface SocialResult {
   text: string;
@@ -64,7 +66,7 @@ function shopBlock(input: SnsInput): string[] {
     `한 줄 소개: ${shop?.tagline || '(없음)'}`,
     `핵심 강점: ${shop?.strengths.filter(Boolean).join(' / ') || '(없음)'}`,
     contactFree ? null : `전화: ${shop?.phone || '(없음)'}`,
-    contactFree ? null : `홈페이지 링크: ${shop?.url || '(없음)'}`,
+    contactFree ? null : `광고페이지 링크: ${shop?.url || '(없음)'}`,
     `오늘 알릴 내용: ${input.topic.trim() || '(없음 — 가게 소개로 써 주세요)'}`,
     `해시태그 후보: ${hashtagsFor(input).join(' ') || '(없음 — 해시태그를 쓰지 않는 채널)'}`,
   ].filter((line): line is string => Boolean(line));
@@ -120,8 +122,17 @@ export async function generateSnsPost(input: SnsInput): Promise<SocialResult> {
 }
 
 /** 손님 문의·리뷰 답장. */
-export async function generateCustomerReply(input: ReplyInput): Promise<SocialResult> {
-  const local = localReply(input);
+export async function generateCustomerReply(
+  input: ReplyInput & { quick?: ReplyQuick; hours?: string }
+): Promise<SocialResult> {
+  // 원터치 상황이 정해졌으면 그 상황 전용 문장이 바닥선이다(v5.9.8).
+  const local = input.quick
+    ? localQuickReply(input.quick, {
+        businessName: input.shopName,
+        phone: input.phone,
+        hours: input.hours,
+      })
+    : localReply(input);
   try {
     const brain = await loadBrain();
     if (brain.provider === 'local') return { text: local, source: 'local', note: null };

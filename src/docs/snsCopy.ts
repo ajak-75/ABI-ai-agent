@@ -13,6 +13,7 @@
  * 없는 가격·행사·영업시간·주소는 만들지 않는다.
  */
 
+import type { SalesTone } from '../store/types';
 import { asSentence, keepsTagline, stitch, tidyFragment, toSpeech, withParticle } from './korean';
 
 export type SnsChannel = 'thread' | 'instagram' | 'danggeun' | 'naver';
@@ -53,13 +54,17 @@ export const SNS_TOPIC_PLACEHOLDER: Record<SnsChannel, string> = {
   naver: '예: 12월 신메뉴와 연말 예약 안내',
 };
 
-/** 홈페이지가 있든 없든 글에 쓸 수 있는, 사장님이 확인해 준 사실만. */
+/** 광고페이지가 있든 없든 글에 쓸 수 있는, 사장님이 확인해 준 사실만. */
 export interface ShopFacts {
   businessName: string;
   tagline: string;
   strengths: string[];
   phone: string;
   url: string | null;
+  /** 영업시간 (v5.9.8) — 있으면 원터치 상황 버튼 문구에 쓴다. */
+  hours?: string;
+  /** 업종 톤 (v5.9.8) — 말투를 조금 더 맞춘다. */
+  tone?: SalesTone;
 }
 
 export interface SnsInput {

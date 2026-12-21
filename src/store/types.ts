@@ -257,6 +257,8 @@ export interface DocumentMeta {
   tagline?: string;
   strengths?: string[];
   phone?: string;
+  /** 영업시간 (v5.9.8) — 예: 매일 08:00–20:00 · 월요일 휴무 */
+  hours?: string;
   kakao?: string;
   naver?: string;
   booking?: string;
@@ -277,7 +279,7 @@ export interface DocumentMeta {
   /** 손님 문자·카톡용 인사말 */
   greeting?: string;
   greetingSource?: 'local' | 'auto';
-  /** 홈페이지에 실제로 들어간 문구 — 인사말·카드를 다시 만들 때 쓴다 */
+  /** 광고페이지에 실제로 들어간 문구 — 인사말·카드를 다시 만들 때 쓴다 */
   salesCopy?: {
     headline: string;
     tagline: string;
@@ -518,6 +520,8 @@ export const SETTING_KEYS = {
   seeded: 'staff_seeded_v1',
   /** '1' once the owner has finished the welcome screen. */
   onboardingDone: 'onboarding_done',
+  /** 14일 무료 체험 시계의 첫 실행 시각(ms) — 이 기기에만 저장(v5.9.8). */
+  trialStartAt: 'trial_start_at',
 } as const;
 
 /** How a brand-new owner starts: an empty desk, or the four-person starter team. */

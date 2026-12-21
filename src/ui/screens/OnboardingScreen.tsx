@@ -103,7 +103,7 @@ export function OnboardingScreen() {
           <Text style={styles.eyebrow}>WELCOME</Text>
           <Text style={styles.display}>사령부를 세웁니다</Text>
           <Text style={styles.lede}>
-            아비 영업본부장이 가게 1페이지 홈페이지와{'\n'}
+            아비 영업본부장이 가게 1페이지 광고페이지와{'\n'}
             손님께 보낼 인사말·홍보 카드까지 만들어 드립니다.{'\n'}
             호칭과 시작 방식, 두 가지만 정하면 됩니다.
           </Text>

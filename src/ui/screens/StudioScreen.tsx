@@ -188,7 +188,7 @@ export function StudioScreen() {
       icon: 'globe-outline',
       title: '아직 영업 사이트가 없습니다',
       body: '상호 · 한 줄 소개 · 강점 3가지 · 연락처, 4칸만 채우면\n실제 https 링크·인사말·홍보 카드까지 한 번에 나옵니다.',
-      button: '+ 홈페이지 만들고 링크 받기',
+      button: '+ 광고페이지 만들고 링크 받기',
     },
     office: {
       icon: 'document-text-outline',

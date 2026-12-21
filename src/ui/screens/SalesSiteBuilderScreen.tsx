@@ -38,7 +38,7 @@ const NAME_PLACEHOLDER: Record<SalesTone, string> = {
   store: '예: 모모네 빵집',
   teacher: '예: 다정 요가 클래스',
   b2b: '예: 단짠살림 유통',
-  pro: '예: 서정일 세차 컨설팅',
+  pro: '예: 온새미 스튜디오',
 };
 
 const TAGLINE_PLACEHOLDER: Record<SalesTone, string> = {
@@ -62,7 +62,7 @@ function clean(value: string): string {
  * 아비 영업본부장의 첫 화면 (v5.9).
  *
  * 대표님이 정해 준 네 가지만 남긴 화면이다 — ① 가게 이야기를 적으면 고급스러운
- * 홈페이지를 만들고 ② 그 링크·인사말·이미지를 손님께 보낼 수 있게 하며 ③④ 그대로
+ * 광고페이지를 만들고 ② 그 링크·인사말·이미지를 손님께 보낼 수 있게 하며 ③④ 그대로
  * 실행되게 한다. 앱을 열면 바로 이 화면이고, 아래 탭 바도 온보딩도 없다.
  *
  * 글씨는 50대 대표님이 안경 없이 읽는 크기다(제목 29, 섹션 19, 본문 17.5, 설명 15.5).
@@ -77,6 +77,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
   const [tagline, setTagline] = useState('');
   const [strengths, setStrengths] = useState<string[]>(['', '', '']);
   const [phone, setPhone] = useState('');
+  const [hours, setHours] = useState('');
   const [kakao, setKakao] = useState('');
   const [naver, setNaver] = useState('');
   const [booking, setBooking] = useState('');
@@ -104,6 +105,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
         const saved = meta.strengths ?? [];
         setStrengths([saved[0] ?? '', saved[1] ?? '', saved[2] ?? '']);
         setPhone(meta.phone ?? '');
+        setHours(meta.hours ?? '');
         setKakao(meta.kakao ?? '');
         setNaver(meta.naver ?? '');
         setBooking(meta.booking ?? '');
@@ -211,6 +213,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
         tagline: clean(tagline),
         strengths: strengths.map(clean).filter(Boolean),
         phone: clean(phone),
+        hours: clean(hours) || undefined,
         kakao: clean(kakao),
         naver: clean(naver),
         booking: clean(booking),
@@ -221,7 +224,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
         ...generated.meta,
         salesCopy: generated.copy,
         photo: photo ?? undefined,
-        // 홈페이지 내용이 바뀌었으니 링크에 다시 올리고, 인사말도 새로 쓴다.
+        // 광고페이지 내용이 바뀌었으니 링크에 다시 올리고, 인사말도 새로 쓴다.
         needsPublish: true,
         greeting: undefined,
         greetingSource: undefined,
@@ -373,6 +376,10 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
           maxLength: 30,
           testID: 'sales-phone-input',
         })}
+        {field('영업시간 (선택)', '영업시간', hours, setHours, '예: 매일 08:00–20:00 · 월요일 휴무', {
+          maxLength: 60,
+          testID: 'sales-hours-input',
+        })}
         {field('카카오톡 (선택)', '카카오톡', kakao, setKakao, '예: @momobakery', {
           keyboardType: 'url',
           maxLength: 120,
@@ -428,7 +435,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
           <View style={styles.busyBox}>
             <DirectorLoading
               size={128}
-              message="홈페이지를 만들고 있어요…"
+              message="광고페이지를 만들고 있어요…"
               testID="director-loading"
             />
             <Text style={styles.busyNote}>손님께 보낼 링크까지 한 번에 만들고 있습니다.</Text>
@@ -437,7 +444,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
 
         <Pressable
           testID="sales-build-button"
-          accessibilityLabel={siteId ? '다시 만들고 링크 갱신' : '홈페이지 만들고 링크 받기'}
+          accessibilityLabel={siteId ? '다시 만들고 링크 갱신' : '광고페이지 만들고 링크 받기'}
           onPress={() => void build()}
           disabled={!canGenerate}
           style={({ pressed }) => [
@@ -448,7 +455,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
         >
           <Ionicons name="globe-outline" size={22} color={colors.onAccent} />
           <Text style={styles.primaryText}>
-            {siteId ? '다시 만들고 링크 갱신' : '홈페이지 만들고 링크 받기'}
+            {siteId ? '다시 만들고 링크 갱신' : '광고페이지 만들고 링크 받기'}
           </Text>
         </Pressable>
 
@@ -457,14 +464,14 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
         </Text>
 
         <View style={styles.recentBlock}>
-          <Text style={styles.recentTitle}>내가 만든 홈페이지</Text>
+          <Text style={styles.recentTitle}>내가 만든 광고페이지</Text>
           {recent.length === 0 ? (
-            <Text style={styles.recentEmpty}>아직 없습니다. 위에서 첫 홈페이지를 만들어 보세요.</Text>
+            <Text style={styles.recentEmpty}>아직 없습니다. 위에서 첫 광고페이지를 만들어 보세요.</Text>
           ) : (
             recent.map((document) => (
               <Pressable
                 key={document.id}
-                accessibilityLabel={`최근 홈페이지 ${document.title}`}
+                accessibilityLabel={`최근 광고페이지 ${document.title}`}
                 onPress={() => nav.push({ name: 'salesSite', siteId: document.id })}
                 style={({ pressed }) => [styles.recentRow, pressed && styles.pressed]}
               >
@@ -493,7 +500,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right', 'bottom']}>
       <BackHeader
         eyebrow="영업본부장"
-        title={siteId ? '홈페이지 고치기' : '매장 홈페이지 만들기'}
+        title={siteId ? '광고페이지 고치기' : '매장 광고페이지 만들기'}
         subtitle={siteId ? '고치면 같은 링크에 바로 반영됩니다' : '가게 이야기만 적으면 됩니다'}
         onBack={nav.back}
       />

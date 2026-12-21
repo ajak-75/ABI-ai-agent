@@ -1,10 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { prettyUrl } from '../../docs/hosting';
 import { splitLegacySalesPages } from '../../docs/legacySites';
+import { trialBadgeLabel, TRIAL_COPY } from '../../docs/trial';
 import { getStore } from '../../store';
 import type { VaultDocument } from '../../store/types';
 import { colors, radius, spacing, typeScale } from '../../theme';
@@ -24,22 +32,22 @@ interface Feature {
 }
 
 /**
- * 대표님이 확정한 네 가지 일 (2026-12-14).
+ * 대표님이 확정한 네 가지 일 (2026-12-14 · v5.9.8 "광고페이지" 명칭).
  * 앱을 열면 이 네 버튼만 크게 보이고, 누르면 바로 그 일이 열린다.
  */
 const FEATURES: Feature[] = [
   {
     key: 'build',
     no: '01',
-    title: '매장 홈페이지 만들기',
-    description: '가게 이야기만 적으면 고급 홈페이지 완성',
+    title: '매장 광고페이지 만들기',
+    description: '가게 이야기만 적으면 한 장짜리 모바일 광고페이지 완성',
     icon: 'globe-outline',
   },
   {
     key: 'send',
     no: '02',
     title: '매장 링크 문자·카톡 보내기',
-    description: '만든 홈페이지 링크와 인사말 바로 전송',
+    description: '광고페이지 링크와 인사말 바로 전송',
     icon: 'paper-plane-outline',
   },
   {
@@ -59,17 +67,21 @@ const FEATURES: Feature[] = [
 ];
 
 /**
- * 첫 화면 (v5.9.2).
+ * 첫 화면 (v5.9.2 · v5.9.8).
  *
  * 아비 영업본부장 아바타와 큰 제목 아래에 네 개의 큰 버튼만 둔다. 입력 폼은
  * 01을 누르면 열리고, 02~04는 지금 보고 있는 매장으로 바로 들어간다.
+ * 맨 위 오른쪽에는 카드 등록 없는 14일 무료 체험 배지(`무료 체험 D-14`)가
+ * 조용히 한 줄로 앉고, 누르면 이용 안내 시트가 열린다.
  */
 export function SalesHomeScreen() {
   const nav = useAppNav();
-  const { version, bumpVersion } = useApp();
+  const insets = useSafeAreaInsets();
+  const { version, bumpVersion, trialDaysLeft } = useApp();
   const [sites, setSites] = useState<VaultDocument[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hint, setHint] = useState<string | null>(null);
+  const [trialOpen, setTrialOpen] = useState(false);
 
   const loadSites = useCallback(async () => {
     const store = await getStore();
@@ -95,7 +107,7 @@ export function SalesHomeScreen() {
       confirmAction(
         {
           title: `'${site.title}' 매장을 지울까요?`,
-          message: '이 매장의 홈페이지 내용과 링크가 함께 지워집니다. 되돌릴 수 없습니다.',
+          message: '이 매장의 광고페이지 내용과 링크가 함께 지워집니다. 되돌릴 수 없습니다.',
           confirmLabel: '지우기',
         },
         () => {
@@ -140,7 +152,7 @@ export function SalesHomeScreen() {
       }
       // 02 — 보낼 매장이 없으면 01을 먼저 하도록 안내한다.
       if (!selected) {
-        setHint('먼저 01번에서 매장 홈페이지를 만들어 주세요. 만들면 링크와 인사말이 여기로 모입니다.');
+        setHint('먼저 01번에서 매장 광고페이지를 만들어 주세요. 만들면 링크와 인사말이 여기로 모입니다.');
         return;
       }
       nav.push({ name: 'salesSite', siteId: selected.id });
@@ -148,9 +160,27 @@ export function SalesHomeScreen() {
     [nav, selected]
   );
 
+  const badgeLabel = trialBadgeLabel(trialDaysLeft);
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <View style={styles.topRow}>
+          <Text style={styles.brandLine}>ABI · 영업본부장</Text>
+          <Pressable
+            testID="trial-badge"
+            accessibilityRole="button"
+            accessibilityLabel={`무료 체험 안내 — ${badgeLabel}`}
+            onPress={() => setTrialOpen(true)}
+            hitSlop={8}
+            style={({ pressed }) => [styles.trialBadge, pressed && styles.cardPressed]}
+          >
+            <Ionicons name="hourglass-outline" size={13} color={colors.textMuted} />
+            <Text style={styles.trialBadgeText}>{badgeLabel}</Text>
+            <Ionicons name="chevron-forward" size={13} color={colors.textMuted} />
+          </Pressable>
+        </View>
+
         <View style={styles.heroRow}>
           <DirectorCharacter
             size={96}
@@ -158,7 +188,6 @@ export function SalesHomeScreen() {
             accessibilityLabel="아비 영업본부장 캐릭터"
           />
           <View style={styles.heroText}>
-            <Text style={styles.brandLine}>ABI · 영업본부장</Text>
             <Text style={styles.display}>아비 영업본부장</Text>
           </View>
         </View>
@@ -283,6 +312,57 @@ export function SalesHomeScreen() {
 
         <View style={{ height: spacing.xl }} />
       </ScrollView>
+
+      {/* 14일 무료 체험 안내 시트 — 결제 버튼 없음, 안내만 한다 */}
+      <Modal
+        visible={trialOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setTrialOpen(false)}
+      >
+        <View style={styles.sheetBackdrop}>
+          <Pressable
+            style={styles.sheetDismiss}
+            accessibilityLabel="이용 안내 닫기"
+            onPress={() => setTrialOpen(false)}
+          />
+          <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 18) + 14 }]} testID="trial-sheet">
+            <View style={styles.sheetGrabber} />
+            <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
+              <Text style={styles.sheetEyebrow}>{TRIAL_COPY.eyebrow}</Text>
+              <Text style={styles.sheetTitle}>{TRIAL_COPY.title}</Text>
+              <Text style={styles.sheetLead}>{TRIAL_COPY.lead}</Text>
+
+              <View style={styles.sheetRule} />
+              <Text style={styles.sheetBlockTitle}>{TRIAL_COPY.keepTitle}</Text>
+              <Text style={styles.sheetBody}>{TRIAL_COPY.keepBody}</Text>
+              <Text style={styles.sheetNote}>{TRIAL_COPY.keepNote}</Text>
+
+              <View style={styles.sheetRule} />
+              <View style={styles.sheetPlanHead}>
+                <Text style={styles.sheetBlockTitle}>{TRIAL_COPY.planTitle}</Text>
+                <Text style={styles.sheetPrice}>{TRIAL_COPY.planPrice}</Text>
+              </View>
+              {TRIAL_COPY.planItems.map((item, index) => (
+                <View key={item} style={styles.sheetItemRow}>
+                  <Text style={styles.sheetItemNo}>{`0${index + 1}`}</Text>
+                  <Text style={styles.sheetItemText}>{item}</Text>
+                </View>
+              ))}
+              <Text style={[styles.sheetNote, styles.sheetNoteSpaced]}>{TRIAL_COPY.note}</Text>
+            </ScrollView>
+            <Pressable
+              testID="trial-close"
+              accessibilityRole="button"
+              accessibilityLabel="이용 안내 닫기 버튼"
+              onPress={() => setTrialOpen(false)}
+              style={({ pressed }) => [styles.sheetClose, pressed && styles.cardPressed]}
+            >
+              <Text style={styles.sheetCloseText}>{TRIAL_COPY.close}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -294,9 +374,28 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.xl,
   },
-  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  heroText: { flex: 1, gap: 2 },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
   brandLine: { ...typeScale.wordmark, color: colors.textMuted },
+  trialBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingLeft: 10,
+    paddingRight: 6,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  trialBadgeText: { fontSize: 13.5, fontWeight: '700', letterSpacing: -0.1, color: colors.textMuted },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 10 },
+  heroText: { flex: 1, gap: 2 },
   display: { ...typeScale.hero, color: colors.text },
   lede: {
     ...typeScale.helper,
@@ -389,4 +488,102 @@ const styles = StyleSheet.create({
   shopChipText: { fontSize: 16, fontWeight: '700', color: colors.text },
   shopChipTextActive: { color: colors.onAccent },
   shopMeta: { fontSize: 15, marginTop: 8, color: colors.textMuted },
+
+  /* 이용 안내 시트 */
+  sheetBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(17,17,17,0.42)' },
+  sheetDismiss: { flex: 1 },
+  sheet: {
+    maxHeight: '90%',
+    paddingHorizontal: spacing.xl,
+    paddingTop: 10,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    backgroundColor: colors.surface,
+  },
+  sheetGrabber: {
+    alignSelf: 'center',
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.borderStrong,
+    marginBottom: spacing.md,
+  },
+  sheetEyebrow: {
+    ...typeScale.wordmark,
+    color: colors.textMuted,
+  },
+  sheetTitle: {
+    fontSize: 22,
+    lineHeight: 31,
+    fontWeight: '700',
+    letterSpacing: -0.4,
+    color: colors.text,
+    marginTop: 8,
+  },
+  sheetLead: {
+    fontSize: 15.5,
+    lineHeight: 23.5,
+    color: colors.textMuted,
+    marginTop: 8,
+  },
+  sheetRule: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.divider,
+    marginVertical: spacing.lg,
+  },
+  sheetBlockTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+    color: colors.textMuted,
+  },
+  sheetBody: {
+    fontSize: 17,
+    lineHeight: 25,
+    fontWeight: '600',
+    color: colors.text,
+    marginTop: 6,
+  },
+  sheetNote: {
+    fontSize: 14.5,
+    lineHeight: 21,
+    color: colors.textMuted,
+    marginTop: 6,
+  },
+  sheetNoteSpaced: { marginTop: spacing.lg },
+  sheetPlanHead: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    marginBottom: 6,
+  },
+  sheetPrice: { fontSize: 19, fontWeight: '700', letterSpacing: -0.3, color: colors.text },
+  sheetItemRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingVertical: 9,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.divider,
+  },
+  sheetItemNo: {
+    width: 24,
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    color: colors.textMuted,
+    paddingTop: 2,
+  },
+  sheetItemText: { flex: 1, fontSize: 15.5, lineHeight: 23, color: colors.text },
+  sheetClose: {
+    marginTop: spacing.lg,
+    minHeight: 56,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetCloseText: { ...typeScale.button, color: colors.text },
 });

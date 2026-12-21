@@ -2,11 +2,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react';
 
 import { purgeLegacySalesPages } from '../docs/legacySites';
+import { daysLeftInTrial, TRIAL_DAYS } from '../docs/trial';
 import {
   completeOnboarding,
   getStore,
   hasFinishedOnboarding,
   loadProfile,
+  loadTrialStart,
   normalizeBrandTitle,
   resetToOnboarding,
   saveProfile,
@@ -23,6 +25,8 @@ interface AppStateValue {
   profile: CompanyProfile;
   staff: Staff[];
   activeStaff: Staff[];
+  /** 14일 무료 체험 남은 일수 (D-14 … D-0) — 이 기기 로컬 기록 기준. */
+  trialDaysLeft: number;
   version: number;
   bumpVersion: () => void;
   reload: () => Promise<void>;
@@ -43,6 +47,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [profile, setProfile] = useState<CompanyProfile>(DEFAULT_COMPANY_PROFILE);
   const [staff, setStaff] = useState<Staff[]>([]);
+  const [trialDaysLeft, setTrialDaysLeft] = useState(TRIAL_DAYS);
   const [version, setVersion] = useState(0);
 
   const bumpVersion = useCallback(() => setVersion((value) => value + 1), []);
@@ -67,11 +72,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const store = await getStore();
         // v5.9.7 — 덮어 설치한 폰에 남은 옛 `*.workers.dev` 매장은 켤 때 스스로 지운다.
         await purgeLegacySalesPages(store);
+        // v5.9.8 — 14일 무료 체험 시계: 첫 실행 시각을 이 폰에만 기록한다.
+        const trialStart = await loadTrialStart();
         const staffList = await store.listStaff();
         const onboarded = await hasFinishedOnboarding();
         if (cancelled) return;
         setProfile(nextProfile);
         setStaff(staffList);
+        setTrialDaysLeft(daysLeftInTrial(trialStart));
         setNeedsOnboarding(!onboarded);
         setReady(true);
       } catch (caught) {
@@ -148,6 +156,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       profile,
       staff,
       activeStaff,
+      trialDaysLeft,
       version,
       bumpVersion,
       reload,
@@ -164,6 +173,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       profile,
       staff,
       activeStaff,
+      trialDaysLeft,
       version,
       bumpVersion,
       reload,

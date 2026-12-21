@@ -1,17 +1,28 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { shareText } from '../../docs/export';
-import { generateCustomerReply } from '../../docs/social';
-import type { ReplySituation } from '../../docs/replyCopy';
+import { splitLegacySalesPages } from '../../docs/legacySites';
 import {
-  REPLY_SITUATIONS,
-  REPLY_SITUATION_EXAMPLES,
-  REPLY_SITUATION_LABELS,
-} from '../../docs/replyCopy';
+  detectReplyQuick,
+  localQuickReply,
+  quickToSituation,
+  REPLY_QUICK_ICONS,
+  REPLY_QUICK_LABELS,
+  REPLY_QUICKS,
+} from '../../docs/quickCopy';
+import type { ReplyQuick } from '../../docs/quickCopy';
+import { generateCustomerReply } from '../../docs/social';
 import { getStore } from '../../store';
 import type { DocumentMeta, VaultDocument } from '../../store/types';
 import { colors, radius, spacing, typeScale } from '../../theme';
@@ -21,18 +32,34 @@ import { DirectorLoading } from '../components/DirectorLoading';
 import { useApp } from '../AppContext';
 import { useAppNav } from '../navigation';
 
+type IconName = keyof typeof Ionicons.glyphMap;
+
+/** 저장된 광고페이지 문서에서 답장에 쓸 사실만 꺼낸다. */
+function shopFromDoc(doc: VaultDocument | null): { name: string; phone: string; hours: string } {
+  if (!doc) return { name: '', phone: '', hours: '' };
+  return {
+    name: doc.meta.businessName ?? doc.title,
+    phone: doc.meta.phone ?? '',
+    hours: doc.meta.hours ?? '',
+  };
+}
+
 /**
- * 고객 답장 써 주세요 (v5.9.2).
+ * 고객 답장 써 드릴게요 (v5.9.2 · v5.9.8 원터치 상황 버튼).
  *
- * 상황 칩을 누르면 그 상황의 손님 말투 예시가 채워지고, 손님이 보낸 말을 넣으면
- * 정중한 답장을 만들어 준다. 확인되지 않은 예약·가격은 단정하지 않는다.
+ * 상황 버튼(가격·예약 문의 / 위치·영업시간 / 별점 5점 감사 / 불만 정중 사과)
+ * 하나를 누르면 그 자리에서 정중한 답장이 완성된다. 손님이 보낸 말을 직접
+ * 적어 쓰는 기존 입력칸도 그대로다. 확인되지 않은 가격·예약 가능 여부는
+ * 단정하지 않는다(영업시간은 사장님이 적어 둔 경우에만 말한다).
  */
 export function CustomerReplyScreen({ siteId }: { siteId?: string }) {
   const nav = useAppNav();
   const { bumpVersion } = useApp();
   const [shopName, setShopName] = useState('');
   const [phone, setPhone] = useState('');
-  const [situation, setSituation] = useState<ReplySituation>('booking');
+  const [hours, setHours] = useState('');
+  const [resolvedId, setResolvedId] = useState<string | undefined>(siteId);
+  const [quick, setQuick] = useState<ReplyQuick | null>(null);
   const [message, setMessage] = useState('');
   const [text, setText] = useState('');
   const [source, setSource] = useState<'local' | 'auto' | null>(null);
@@ -43,12 +70,23 @@ export function CustomerReplyScreen({ siteId }: { siteId?: string }) {
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      if (!siteId) return;
       const store = await getStore();
-      const found: VaultDocument | null = await store.getDocument(siteId);
+      let found: VaultDocument | null = null;
+      if (siteId) {
+        found = await store.getDocument(siteId);
+      } else {
+        const documents = await store.listDocuments();
+        const pages = splitLegacySalesPages(documents).kept.filter(
+          (document) => document.kind === 'sales_page'
+        );
+        found = pages[0] ?? null;
+      }
       if (cancelled || !found) return;
-      setShopName(found.meta.businessName ?? found.title);
-      setPhone(found.meta.phone ?? '');
+      const shop = shopFromDoc(found);
+      setResolvedId(found.id);
+      setShopName(shop.name);
+      setPhone(shop.phone);
+      setHours(shop.hours);
     })();
     return () => {
       cancelled = true;
@@ -61,18 +99,43 @@ export function CustomerReplyScreen({ siteId }: { siteId?: string }) {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  const pickSituation = (next: ReplySituation) => {
-    setSituation(next);
-    // 칩만 눌러도 바로 쓸 수 있게, 손님이 보낸 말이 비어 있으면 예시로 채운다.
-    setMessage((current) => (current.trim() ? current : REPLY_SITUATION_EXAMPLES[next]));
+  /** 이 매장 문서에 진행 상태를 적어 둔다 (첫 화면의 '완료' 표시가 읽는다). */
+  const remember = async (patch: Partial<DocumentMeta>) => {
+    const target = resolvedId ?? siteId;
+    if (!target) return;
+    const store = await getStore();
+    const found = await store.getDocument(target);
+    if (!found) return;
+    await store.updateDocument(target, { meta: { ...found.meta, ...patch } });
+    bumpVersion();
   };
 
+  /** 원터치 상황 버튼 — 누르는 즉시 완성된 답장이 나온다. */
+  const pickQuick = async (next: ReplyQuick) => {
+    if (busy) return;
+    setQuick(next);
+    setNote(null);
+    setSource('local');
+    setText(localQuickReply(next, { businessName: shopName, phone, hours }));
+    await remember({ replyAt: Date.now() });
+  };
+
+  /** 손님이 보낸 말을 직접 적어 답장 쓰기 (기존 흐름 · AI 다듬기 포함). */
   const write = async () => {
     if (busy) return;
     setBusy(true);
     setNote(null);
     try {
-      const result = await generateCustomerReply({ situation, message, shopName, phone });
+      const detected = detectReplyQuick(message);
+      setQuick(detected);
+      const result = await generateCustomerReply({
+        situation: quickToSituation(detected),
+        message,
+        shopName,
+        phone,
+        quick: detected,
+        hours,
+      });
       setText(result.text);
       setSource(result.source);
       setNote(result.note);
@@ -80,17 +143,6 @@ export function CustomerReplyScreen({ siteId }: { siteId?: string }) {
     } finally {
       setBusy(false);
     }
-  };
-
-  /** 이 매장 문서에 진행 상태를 적어 둔다 (첫 화면의 '완료' 표시가 읽는다). */
-  const remember = async (patch: Partial<DocumentMeta>) => {
-    if (!siteId) return;
-    const store = await getStore();
-    const found = await store.getDocument(siteId);
-    if (!found) return;
-    await store.updateDocument(siteId, { meta: { ...found.meta, ...patch } });
-    // 첫 화면의 '완료' 표시가 바로 바뀌도록 목록을 다시 읽게 한다.
-    bumpVersion();
   };
 
   const copy = async () => {
@@ -124,52 +176,64 @@ export function CustomerReplyScreen({ siteId }: { siteId?: string }) {
           </View>
         ) : null}
 
-        <Text style={styles.sectionLabel}>01 어떤 문의인가요</Text>
+        <Text style={styles.sectionLabel}>01 원터치 상황 버튼</Text>
+        <Text style={styles.helperTight}>어떤 문의인지 고르면 바로 답장이 완성됩니다.</Text>
         <ChipGrid
-          items={REPLY_SITUATIONS}
-          keyOf={(item) => `situation-${item}`}
-          testID="reply-situation-grid"
+          items={REPLY_QUICKS}
+          keyOf={(item) => `reply-quick-${item}`}
+          testID="reply-quick-grid"
           renderItem={(item) => {
-            const active = situation === item;
+            const active = quick === item;
             return (
               <Pressable
-                testID={`reply-situation-${item}`}
+                testID={`reply-quick-${item}`}
                 accessibilityRole="button"
-                accessibilityLabel={`상황 ${REPLY_SITUATION_LABELS[item]}`}
+                accessibilityLabel={`상황 버튼 ${REPLY_QUICK_LABELS[item]}`}
                 accessibilityState={{ selected: active }}
-                onPress={() => pickSituation(item)}
+                onPress={() => void pickQuick(item)}
                 style={({ pressed }) => [
-                  styles.chip,
-                  active && styles.chipActive,
+                  styles.quickChip,
+                  active && styles.quickChipActive,
                   pressed && styles.pressed,
                 ]}
               >
+                <Ionicons
+                  name={REPLY_QUICK_ICONS[item] as IconName}
+                  size={19}
+                  color={active ? colors.onAccent : colors.text}
+                />
                 <Text
-                  style={[styles.chipText, active && styles.chipTextActive]}
+                  style={[styles.quickChipText, active && styles.quickChipTextActive]}
                   numberOfLines={1}
                   adjustsFontSizeToFit
-                  minimumFontScale={0.85}
+                  minimumFontScale={0.82}
                 >
-                  {REPLY_SITUATION_LABELS[item]}
+                  {REPLY_QUICK_LABELS[item]}
                 </Text>
               </Pressable>
             );
           }}
         />
 
-        <Text style={styles.sectionLabel}>02 손님이 보낸 말</Text>
+        <Text style={styles.sectionLabel}>02 직접 쓰기 (선택)</Text>
         <TextInput
+          testID="reply-message-input"
           accessibilityLabel="손님이 보낸 말"
           style={styles.input}
           value={message}
-          onChangeText={setMessage}
+          onChangeText={(next) => {
+            setMessage(next);
+            if (quick) setQuick(null);
+          }}
           placeholder="예: 오늘 주차 가능한가요?"
           placeholderTextColor={colors.placeholder}
           multiline
           maxLength={400}
           textAlignVertical="top"
         />
-        <Text style={styles.helper}>칩을 누르면 그 상황의 예시가 들어갑니다. 그대로 고쳐 쓰셔도 됩니다.</Text>
+        <Text style={styles.helper}>
+          손님이 보낸 말을 적고 아래 버튼을 누르면 상황에 맞춰 답장을 씁니다. 비워 두어도 됩니다.
+        </Text>
 
         {busy ? (
           <View style={styles.busyBox}>
@@ -255,20 +319,23 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   helper: { ...typeScale.helper, marginTop: spacing.sm, color: colors.textMuted },
-  chip: {
-    width: '100%',
-    minHeight: 54,
+  helperTight: { ...typeScale.helper, marginTop: -2, marginBottom: spacing.sm, color: colors.textMuted },
+  quickChip: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
+    justifyContent: 'flex-start',
+    gap: 8,
+    width: '100%',
+    minHeight: 58,
+    paddingHorizontal: spacing.md,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.borderStrong,
     backgroundColor: colors.surface,
   },
-  chipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  chipText: { ...typeScale.chip, color: colors.text, textAlign: 'center' },
-  chipTextActive: { color: colors.onAccent },
+  quickChipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
+  quickChipText: { flex: 1, fontSize: 15.5, fontWeight: '700', letterSpacing: -0.2, color: colors.text },
+  quickChipTextActive: { color: colors.onAccent },
   input: {
     minHeight: 110,
     borderRadius: radius.md,

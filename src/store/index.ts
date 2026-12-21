@@ -185,6 +185,21 @@ export async function saveBrain(next: BrainSettings): Promise<void> {
   await store.setSetting(SETTING_KEYS.searchGrounding, next.searchGrounding ? 'true' : 'false');
 }
 
+/**
+ * 14일 무료 체험의 시작 시각(ms). 처음 한 번만 이 기기에 기록하고, 그 뒤엔
+ * 같은 값을 읽는다 — 서버·계정·개인정보 없음(v5.9.8).
+ */
+export async function loadTrialStart(): Promise<number> {
+  const store = await getStore();
+  const existing = await store.getSetting(SETTING_KEYS.trialStartAt);
+  const parsed = existing ? Number(existing) : NaN;
+  if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  const now = Date.now();
+  await store.setSetting(SETTING_KEYS.trialStartAt, String(now));
+  await store.recordAudit('trial.started', '14일 무료 체험 시작 (기기 로컬)');
+  return now;
+}
+
 /** Has the owner already been through the welcome screen? */
 export async function hasFinishedOnboarding(): Promise<boolean> {
   const store = await getStore();

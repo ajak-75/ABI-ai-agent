@@ -97,23 +97,36 @@ check('booking link becomes the main call to action', () => {
   assert.ok(withoutBooking.includes('전화 주문 · 문의'), 'falls back to the tone CTA');
 });
 
-check('editorial shell: ivory paper, warm hairlines, no AI gradient', () => {
+check('editorial shell: tone paper, warm hairlines, no AI gradient', () => {
   const html = renderSalesSite(baseInput, localSalesCopy(baseInput));
-  assert.ok(html.includes('background: #FAF9F6'), 'warm ivory paper');
-  assert.ok(html.includes('color: #141414'), 'deep ink');
-  assert.ok(html.includes('#E4DED2'), 'warm hairline rules');
-  assert.ok(html.includes('Noto Serif KR'), 'serif headline typeface');
+  assert.ok(html.includes('background: #FAF9F6'), 'base paper');
+  assert.ok(html.includes('color: #141414'), 'base ink');
+  assert.ok(html.includes('--paper: #FAF6EE'), 'store cream paper');
+  assert.ok(html.includes('--line: #E5DACA'), 'store warm hairline');
+  assert.ok(html.includes('Noto Serif KR'), 'serif fallback typeface');
   assert.ok(!/linear-gradient/i.test(html), 'no glossy gradient');
   assert.ok(!/#7C3AED|#A78BFA|#22D3EE/i.test(html), 'no violet/neon AI palette');
 });
 
-check('no-photo hero is an industry card with a faint watermark', () => {
+check('no-photo hero is an industry card with a faint watermark and framed edge', () => {
   const html = renderSalesSite(baseInput, localSalesCopy(baseInput));
   assert.ok(html.includes('class="hero-card store"'), 'store hero card');
   assert.ok(html.includes('class="wm"'), 'watermark');
   assert.ok(html.includes('>모<'), 'first letter of the shop name');
-  assert.ok(html.includes('아비 영업본부장'), 'director credit line');
+  assert.ok(html.includes('class="hero-frame"'), 'inner hairline frame');
+  assert.ok(html.includes('class="kicker"'), 'industry kicker');
   assert.ok(!html.includes('class="hero-photo"'), 'no empty photo frame');
+});
+
+check('footer carries a quiet Powered by A·BI link to the studio page', () => {
+  const html = renderSalesSite(baseInput, localSalesCopy(baseInput));
+  assert.ok(html.includes('Powered by <span class="abi">A·BI</span>'), 'credit line');
+  assert.ok(html.includes('href="https://ajak-75.github.io/"'), 'credit link');
+  assert.ok(html.includes('target="_blank" rel="noopener"'), 'opens in a new window');
+  assert.ok(html.includes('class="foot"'), 'footer block');
+  // 손님 문자·인사말에는 홍보 문구를 끼우지 않는다 — 광고페이지 푸터에만.
+  const { localGreeting } = require(path.join(root, 'docs/greetingCopy.js'));
+  assert.ok(!localGreeting(baseInput, localSalesCopy(baseInput)).includes('Powered'));
 });
 
 check('photo-less hero buttons sit side by side: 예약하기 + 전화하기', () => {
@@ -152,29 +165,53 @@ check('oversized photo falls back to the typographic hero', () => {
   assert.ok(html.includes('class="wm"'), 'typographic hero instead');
 });
 
-check('each industry writes in its own typeface', () => {
+check('each industry pairs its own Korean + Latin/number typefaces', () => {
   const store = renderSalesSite(baseInput, localSalesCopy(baseInput));
   const pro = renderSalesSite({ ...baseInput, tone: 'pro' }, localSalesCopy({ ...baseInput, tone: 'pro' }));
   const teacher = renderSalesSite({ ...baseInput, tone: 'teacher' }, localSalesCopy({ ...baseInput, tone: 'teacher' }));
   const b2b = renderSalesSite({ ...baseInput, tone: 'b2b' }, localSalesCopy({ ...baseInput, tone: 'b2b' }));
-  assert.ok(store.includes("--font-title: 'Noto Serif KR', serif") && store.includes('--weight-title: 700'), 'store classic serif');
-  assert.ok(pro.includes("--font-title: 'Gowun Batang'"), 'pro salon serif');
-  assert.ok(teacher.includes("--font-title: 'Gowun Dodum'"), 'teacher calm sans');
-  assert.ok(b2b.includes("--font-title: 'Noto Sans KR', sans-serif") && b2b.includes('--weight-title: 900'), 'b2b bold gothic');
-  assert.ok(b2b.includes("--spacing-title: -0.05em"), 'b2b tight tracking');
-  assert.ok(store.includes('page store') && pro.includes('page pro') && teacher.includes('page teacher') && b2b.includes('page b2b'));
+  // 크림: Gowun Batang / Noto Serif KR + Cormorant Garamond
+  assert.ok(store.includes("--font-title: 'Gowun Batang', 'Noto Serif KR'") && store.includes('--weight-title: 700'), 'store warm serif');
+  assert.ok(store.includes("--font-display: 'Cormorant Garamond'"), 'store latin serif');
+  // 로즈: Hahmlet / Noto Serif KR + Playfair Display
+  assert.ok(pro.includes("--font-title: 'Hahmlet', 'Noto Serif KR'"), 'pro salon serif');
+  assert.ok(pro.includes("--font-display: 'Playfair Display'"), 'pro latin serif');
+  // 아이보리: Pretendard / Noto Sans KR 300~500 + Montserrat
+  assert.ok(teacher.includes("--font-title: 'Pretendard Variable', Pretendard, 'Noto Sans KR'") && teacher.includes('--weight-title: 400'), 'teacher light gothic');
+  assert.ok(teacher.includes("--font-display: 'Montserrat'"), 'teacher latin sans');
+  // 블랙: Pretendard / Noto Sans KR 900 + Cinzel
+  assert.ok(b2b.includes("--font-title: 'Pretendard Variable', Pretendard, 'Noto Sans KR'") && b2b.includes('--weight-title: 900'), 'b2b bold gothic');
+  assert.ok(b2b.includes("--font-display: 'Cinzel'"), 'b2b champagne gold display');
+  assert.ok(b2b.includes('--spacing-title: -0.05em'), 'b2b tight tracking');
+  assert.ok(
+    store.includes('page store') && pro.includes('page pro') && teacher.includes('page teacher') && b2b.includes('page b2b'),
+    'four tone page classes'
+  );
+  assert.ok(store.includes('Pretendard Variable') || store.includes('fonts.googleapis.com'), 'font links present');
+  assert.ok(store.includes('cdn.jsdelivr.net/gh/orioncactus/pretendard'), 'pretendard cdn link');
 });
 
-check('industry tone is a quiet bronze variation, never candy colour', () => {
+check('hours row renders when the owner fills 영업시간', () => {
+  const withHours = { ...baseInput, hours: '매일 08:00–20:00 · 월요일 휴무' };
+  const html = renderSalesSite(withHours, localSalesCopy(withHours));
+  assert.ok(html.includes('영업시간'), 'hours label');
+  assert.ok(html.includes('매일 08:00–20:00 · 월요일 휴무'), 'hours text');
+  const without = renderSalesSite(baseInput, localSalesCopy(baseInput));
+  assert.ok(!without.includes('영업시간'), 'no hours row when empty');
+});
+
+check('industry tone is a quiet bronze/gold variation, never candy colour', () => {
   const store = renderSalesSite(baseInput, localSalesCopy(baseInput));
   const b2b = renderSalesSite(
     { ...baseInput, tone: 'b2b' },
     localSalesCopy({ ...baseInput, tone: 'b2b' })
   );
   assert.ok(store.includes('#B08D57'), 'store = champagne bronze');
-  assert.ok(b2b.includes('#8C7B5B'), 'b2b = deep taupe bronze');
+  assert.ok(b2b.includes('#C9A96B'), 'b2b = champagne gold on black');
   assert.ok(!b2b.includes('#B08D57'), 'no leftover store bronze in b2b');
   assert.ok(!/#FADCD9|#D6E8FA|#D5EFE3/i.test(store + b2b), 'pastel candy retired');
+  assert.ok(!b2b.includes('--paper: #FAF6EE'), 'black theme owns its dark paper');
+  assert.ok(b2b.includes('--paper: #0F0F10'), 'black theme dark paper');
 });
 
 check('owner input is escaped, never executed', () => {
