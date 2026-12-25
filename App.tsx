@@ -1,5 +1,6 @@
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
 import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -75,11 +76,21 @@ function Overlay() {
 function Shell() {
   const { ready, error, brandTitle } = useApp();
 
+  // v6.0 — 한지 에디토리얼 글꼴 네 가지를 앱에 번들로 넣고 첫 화면 전에 올린다.
+  // (Gowun Batang Bold · Libre Baskerville Bold · Noto Sans KR Regular/Bold · 모두 OFL)
+  const [fontsLoaded, fontError] = useFonts({
+    GowunBatangBold: require('./assets/fonts/GowunBatang-Bold.ttf'),
+    LibreBaskervilleBold: require('./assets/fonts/LibreBaskerville-Bold.ttf'),
+    NotoSansKR: require('./assets/fonts/NotoSansKR-Regular.ttf'),
+    NotoSansKRBold: require('./assets/fonts/NotoSansKR-Bold.ttf'),
+  });
+  const fontsReady = fontsLoaded || Boolean(fontError);
+
   useEffect(() => {
-    if (ready || error) {
+    if ((ready || error) && fontsReady) {
       void SplashScreen.hideAsync().catch(() => undefined);
     }
-  }, [ready, error]);
+  }, [ready, error, fontsReady]);
 
   if (error) {
     return (
@@ -90,11 +101,11 @@ function Shell() {
     );
   }
 
-  if (!ready) {
+  if (!ready || !fontsReady) {
     return (
       <View style={styles.center}>
         <ActivityIndicator color={colors.accent} />
-        <Text style={styles.loadingText}>아비 영업본부장 준비 중…</Text>
+        <Text style={styles.loadingText}>영업본부장 준비 중…</Text>
       </View>
     );
   }

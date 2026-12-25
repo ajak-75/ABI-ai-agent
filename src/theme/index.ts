@@ -1,59 +1,105 @@
 /**
- * ABI — app theme tokens (v4.0 · Pastel Monogram Studio).
+ * ABI — app theme tokens (v6.0 · Hanji Editorial).
  *
- * Single source of truth for colors, spacing, radius, monogram tones and
- * typography. Editorial / Apple · Remember tone: pure white paper, warm
- * off-white blocks, one charcoal ink, hairline rules, no glow.
+ * Single source of truth for colors, spacing, radius and typography.
  *
- * v4.0 swaps the five near-identical paper tones for six pastel harmony
- * colours that are clearly distinguishable from each other while still
- * sitting together (analogous, equal-lightness pastels) — plus charcoal.
+ * v6.0 (2026-12-26) — 승인된 v6 프리뷰의 따뜻한 한지 에디토리얼 팔레트로 통일한다:
+ *   한지 바탕 #FCF9F2 · 베이지 띠 #F3E9DD · 먹빛 제목 #322A22 · 보조 #655C53 ·
+ *   조용한 링크 #8C8173 · 헤어라인 #D8D1C7 · 입력칸 #FDFCF7 / 테두리 #A39C90 ·
+ *   기본 버튼과 아이콘 바탕 #1D608B (통일 CTA).
  */
 
 export const colors = {
-  /** Pure white paper — the base of every screen. */
-  background: '#FFFFFF',
+  /** Warm hanji ivory — the base of every screen. */
+  background: '#FCF9F2',
   surface: '#FFFFFF',
-  /** Warm off-white for filled blocks and inputs. */
-  surfaceMuted: '#F7F7F5',
-  surfaceSunken: '#F4F4F2',
+  /** Warm beige band / filled blocks (v6: 01·03 화면의 아래 띠). */
+  surfaceMuted: '#F3E9DD',
+  band: '#F3E9DD',
+  surfaceSunken: '#EFE5D6',
+  /** 입력칸 속 (FDFCF7) — 한지 바탕보다 살짝 밝다. */
+  field: '#FDFCF7',
 
-  /** 1px hairline borders and rules. */
-  border: '#EAEAE6',
-  borderStrong: '#DCDCD6',
-  divider: '#EFEFEB',
+  /** 1px hairline rules and borders (v6: #D8D1C7). */
+  border: '#D8D1C7',
+  borderStrong: '#A39C90',
+  divider: '#E2DACE',
+  /** 외곽선 버튼 테두리. */
+  outline: '#8F887C',
 
-  text: '#111111',
-  /** v5.9 — 보조 글자도 진하게. 50대 대표님이 안경 없이 읽는 대비. */
-  textMuted: '#3F3F46',
-  textFaint: '#52525B',
+  /** 먹빛 잉크 — 제목·본문. */
+  text: '#322A22',
+  /** 부제·도움말. */
+  textMuted: '#655C53',
+  /** 조용한 두 번째 링크. */
+  textFaint: '#8C8173',
   /**
    * v5.9.7 — 입력칸 예시(placeholder) 글자.
-   * 실제 입력값(`text` #111111)과 한눈에 구분되도록 연한 회색 하나만 쓴다.
-   * 설명·안내문은 여전히 `textMuted`/`textFaint`로 진하게 둔다.
+   * 실제 입력값(`text`)과 한눈에 구분되도록 연한 회색 하나만 쓴다.
    */
   placeholder: '#9CA3AF',
 
-  /** The only "color" for actions: deep charcoal ink. */
-  accent: '#111111',
-  accentPressed: '#000000',
-  accentSoft: '#F4F4F2',
-  onAccent: '#FFFFFF',
+  /** v6.0 통일 CTA — 슬레이트 블루 #1D608B (A·BI 아이콘 바탕과 같은 색). */
+  accent: '#1D608B',
+  accentPressed: '#184F73',
+  accentSoft: '#E9F1F6',
+  onAccent: '#FBF8F2',
+  /** A·BI 앱 아이콘의 샴페인 골드. */
+  gold: '#C7B089',
 
   /** Restrained status points — a dot or a word, never a filled banner. */
-  success: '#15803D',
-  successSoft: '#F3F7F3',
-  warning: '#92400E',
-  warningSoft: '#FAF4EC',
-  danger: '#9B2C1F',
-  dangerSoft: '#FBF2F0',
+  success: '#2F6B4F',
+  successSoft: '#EDF4EE',
+  warning: '#8A5A1E',
+  warningSoft: '#F8EFE3',
+  danger: '#A04B36',
+  dangerSoft: '#FBEFEA',
 
-  bubbleUser: '#111111',
-  bubbleUserText: '#FFFFFF',
+  bubbleUser: '#1D608B',
+  bubbleUserText: '#FBF8F2',
   bubbleAi: '#FFFFFF',
-  bubbleAiText: '#111111',
+  bubbleAiText: '#322A22',
 
-  tabInactive: '#A1A1AA',
+  tabInactive: '#8C8173',
+} as const;
+
+/**
+ * v6.0 글꼴 이름 — App.tsx의 useFonts()가 같은 이름으로 번들 .ttf를 등록한다.
+ * (Gowun Batang Bold · Libre Baskerville Bold · Noto Sans KR Regular/Bold — OFL)
+ */
+export const fonts = {
+  /** 제목 — Gowun Batang Bold (한지 에디토리얼 명조). */
+  serifKr: 'GowunBatangBold',
+  /** A·BI 워드마크 — Libre Baskerville Bold. */
+  serifLat: 'LibreBaskervilleBold',
+  /** 본문 — Noto Sans KR Regular. */
+  sans: 'NotoSansKR',
+  /** 굵은 본문·버튼 — Noto Sans KR Bold. */
+  sansBold: 'NotoSansKRBold',
+} as const;
+
+/** v6.0 화면 전용 타이포 스케일 (승인된 프리뷰의 px를 그대로). */
+export const v6Type = {
+  /** 01 제목 — 55 / 65 */
+  display: { fontFamily: fonts.serifKr, fontSize: 55, lineHeight: 65, letterSpacing: -1.2, color: colors.text },
+  /** 02·03 제목 — 42 / 51 */
+  headline: { fontFamily: fonts.serifKr, fontSize: 42, lineHeight: 51, letterSpacing: -0.75, color: colors.text },
+  /** 03 제목 — 40 / 49 */
+  headlineSm: { fontFamily: fonts.serifKr, fontSize: 40, lineHeight: 49, letterSpacing: -0.7, color: colors.text },
+  /** 부제 — 21 / 30 */
+  subtitle: { fontFamily: fonts.sans, fontSize: 21, lineHeight: 30, letterSpacing: -0.3, color: colors.textMuted },
+  /** 워드마크 — Libre Baskerville Bold 21 */
+  wordmark: { fontFamily: fonts.serifLat, fontSize: 21, lineHeight: 26, letterSpacing: 0.2, color: '#463B2E' },
+  /** 단계 표시 — 13 / 500 */
+  step: { fontFamily: fonts.sans, fontSize: 13, letterSpacing: 1.0, color: '#6B6156' },
+  /** 기본 버튼 글자 — 20 Bold */
+  button: { fontFamily: fonts.sansBold, fontSize: 20, letterSpacing: -0.3 },
+  /** 외곽선 버튼 글자 — 20 Bold */
+  outlineButton: { fontFamily: fonts.sansBold, fontSize: 20, letterSpacing: -0.3, color: '#3F372D' },
+  /** 입력칸 라벨 — 20.5 Bold */
+  label: { fontFamily: fonts.sansBold, fontSize: 20.5, lineHeight: 28, letterSpacing: -0.2, color: colors.text },
+  /** 조용한 링크 — 13 */
+  quiet: { fontFamily: fonts.sans, fontSize: 13, letterSpacing: -0.05, color: colors.textFaint },
 } as const;
 
 /**

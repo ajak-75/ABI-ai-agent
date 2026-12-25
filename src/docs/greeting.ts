@@ -54,7 +54,7 @@ export async function generateGreeting(
     const result = await askAutoFree(
       AI_SYSTEM,
       [
-        `업종: ${SALES_TONE_LABELS[input.tone as SalesTone]}`,
+        `업종: ${input.kind?.trim() ? input.kind.trim() : SALES_TONE_LABELS[input.tone as SalesTone]}`,
         `상호: ${input.businessName}`,
         `한 줄 소개: ${copy.tagline.trim() || input.tagline || '(없음)'}`,
         `핵심 강점: ${
@@ -63,6 +63,7 @@ export async function generateGreeting(
             .filter(Boolean)
             .join(' / ') || '(없음)'
         }`,
+        `영업시간: ${input.hours?.trim() || '(없음)'} · 대표 메뉴: ${input.menu?.trim() || '(없음)'}`,
         `전화: ${input.phone.trim() || '(없음)'}`,
         '위 내용만으로 손님에게 보낼 인사말을 써 주세요.',
       ].join('\n'),

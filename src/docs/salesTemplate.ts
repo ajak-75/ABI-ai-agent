@@ -40,6 +40,12 @@ export interface SalesSiteInput {
   phone: string;
   /** 영업시간 — 있으면 연락처 아래 한 줄로 보여 준다(예: 매일 08:00–20:00). */
   hours?: string;
+  /** v6.0 — 업종(예: 베이커리). 톤 선택과 AI 문구에 쓰인다. */
+  kind?: string;
+  /** v6.0 — 주소(예: 동네 골목길 12). 있으면 연락처에 한 줄로 보여 준다. */
+  address?: string;
+  /** v6.0 — 대표 메뉴(예: 소금빵 3,500원). 있으면 연락처에 한 줄로 보여 준다. */
+  menu?: string;
   /** KakaoTalk id or open-chat link. */
   kakao: string;
   /** Naver place/blog link, or a search keyword. */
@@ -461,6 +467,24 @@ function contactRows(input: SalesSiteInput): ContactRow[] {
       label: '영업시간',
       value: input.hours.trim(),
       raw: input.hours.trim(),
+      href: null,
+    });
+  }
+  if (input.menu && input.menu.trim()) {
+    rows.push({
+      key: '대표 메뉴',
+      label: '대표 메뉴',
+      value: input.menu.trim(),
+      raw: input.menu.trim(),
+      href: null,
+    });
+  }
+  if (input.address && input.address.trim()) {
+    rows.push({
+      key: '주소',
+      label: '주소',
+      value: input.address.trim(),
+      raw: input.address.trim(),
       href: null,
     });
   }

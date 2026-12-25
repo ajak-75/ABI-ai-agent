@@ -112,6 +112,9 @@ export function normalizeSalesInput(input: SalesSiteInput): SalesSiteInput {
     strengths,
     phone: input.phone.trim().slice(0, 30),
     hours: (input.hours ?? '').replace(/\s+/g, ' ').trim().slice(0, 60) || undefined,
+    kind: (input.kind ?? '').replace(/\s+/g, ' ').trim().slice(0, 30) || undefined,
+    address: (input.address ?? '').replace(/\s+/g, ' ').trim().slice(0, 60) || undefined,
+    menu: (input.menu ?? '').replace(/\s+/g, ' ').trim().slice(0, 60) || undefined,
     kakao: input.kakao.trim().slice(0, 120),
     naver: input.naver.trim().slice(0, 160),
     booking: input.booking.trim().slice(0, 200),
@@ -130,6 +133,9 @@ export function salesMetaOf(
     strengths: input.strengths.length > 0 ? input.strengths : undefined,
     phone: input.phone || undefined,
     hours: input.hours || undefined,
+    kind: input.kind || undefined,
+    address: input.address || undefined,
+    menu: input.menu || undefined,
     kakao: input.kakao || undefined,
     naver: input.naver || undefined,
     booking: input.booking || undefined,
@@ -157,11 +163,13 @@ export async function generateSalesSite(
           AI_SYSTEM,
           [
             `업종 톤: ${SALES_TONE_LABELS[input.tone as SalesTone]}`,
+            `업종: ${input.kind || '(없음)'}`,
             `상호: ${input.businessName}`,
             `한 줄 소개: ${input.tagline || '(없음)'}`,
             `핵심 강점: ${
               input.strengths.length > 0 ? input.strengths.join(' / ') : '(없음)'
             }`,
+            `영업시간: ${input.hours || '(없음)'} · 대표 메뉴: ${input.menu || '(없음)'} · 주소: ${input.address || '(없음)'}`,
             `연락처: 전화 ${input.phone || '(없음)'} · 카카오톡 ${
               input.kakao || '(없음)'
             } · 예약 ${input.booking || '(없음)'}`,

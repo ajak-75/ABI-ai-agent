@@ -259,6 +259,10 @@ export interface DocumentMeta {
   phone?: string;
   /** 영업시간 (v5.9.8) — 예: 매일 08:00–20:00 · 월요일 휴무 */
   hours?: string;
+  /** v6.0 — 02 화면 '더 적기'의 업종 · 주소 · 대표 메뉴 */
+  kind?: string;
+  address?: string;
+  menu?: string;
   kakao?: string;
   naver?: string;
   booking?: string;

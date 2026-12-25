@@ -1,6 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useCallback, useEffect, useState } from 'react';
+import * as Clipboard from 'expo-clipboard';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  BackHandler,
+  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -10,112 +13,231 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { prettyUrl } from '../../docs/hosting';
+import { shareText } from '../../docs/export';
+import { composeShareText, generateGreeting, localGreeting } from '../../docs/greeting';
+import { prettyUrl, publishSalesSite } from '../../docs/hosting';
 import { splitLegacySalesPages } from '../../docs/legacySites';
+import type { PromoCardData } from '../../docs/promoCard';
+import { generateSalesSite } from '../../docs/salesSite';
+import { salesToneStyle } from '../../docs/salesTemplate';
+import type { SalesCopy, SalesSiteInput } from '../../docs/salesTemplate';
+import { findSameShopName } from '../../docs/shopIndex';
 import { trialBadgeLabel, TRIAL_COPY } from '../../docs/trial';
 import { getStore } from '../../store';
-import type { VaultDocument } from '../../store/types';
-import { colors, radius, spacing, typeScale } from '../../theme';
+import type { DocumentMeta, VaultDocument } from '../../store/types';
+import { colors, fonts, v6Type } from '../../theme';
 import { useApp } from '../AppContext';
-import { confirmAction } from '../confirm';
+import { confirmAction, confirmActionAsync } from '../confirm';
 import { DirectorCharacter } from '../components/DirectorCharacter';
+import { FlowHeader } from '../components/FlowHeader';
+import { renderPromoCard } from '../components/PromoCardHost';
 import { useAppNav } from '../navigation';
+import { SalesFlowLoading } from './SalesFlowLoading';
+import { SalesFlowStepThree } from './SalesFlowStepThree';
+import { SalesFlowStepTwo } from './SalesFlowStepTwo';
+import {
+  EMPTY_FORM,
+  copyFromDoc,
+  formFromDoc,
+  inputFromDoc,
+  salesInputFromForm,
+  sleep,
+} from './salesFlowShared';
+import type { LinkState, StoreFormValues } from './salesFlowShared';
 
-type IconName = keyof typeof Ionicons.glyphMap;
+type FlowStep = 1 | 2 | 'loading' | 3;
 
-interface Feature {
-  key: 'build' | 'send' | 'sns' | 'reply';
-  no: string;
-  title: string;
-  description: string;
-  icon: IconName;
-}
+type HostBits = Pick<DocumentMeta, 'siteUrl' | 'hostId' | 'hostKey'>;
 
-/**
- * 대표님이 확정한 네 가지 일 (2026-12-14 · v5.9.8 "광고페이지" 명칭).
- * 앱을 열면 이 네 버튼만 크게 보이고, 누르면 바로 그 일이 열린다.
- */
-const FEATURES: Feature[] = [
-  {
-    key: 'build',
-    no: '01',
-    title: '매장 광고페이지 만들기',
-    description: '가게 이야기만 적으면 한 장짜리 모바일 광고페이지 완성',
-    icon: 'globe-outline',
-  },
-  {
-    key: 'send',
-    no: '02',
-    title: '매장 링크 문자·카톡 보내기',
-    description: '광고페이지 링크와 인사말 바로 전송',
-    icon: 'paper-plane-outline',
-  },
-  {
-    key: 'sns',
-    no: '03',
-    title: 'SNS 글 써 드릴게요',
-    description: '스레드·인스타·당근·네이버 홍보 글 작성 & 복사',
-    icon: 'megaphone-outline',
-  },
-  {
-    key: 'reply',
-    no: '04',
-    title: '고객 답장 써 드릴게요',
-    description: '손님 문의·리뷰 답장 바로 작성 & 복사',
-    icon: 'chatbubble-ellipses-outline',
-  },
-];
+/** 링크 발급이 성공한 뒤 화면에 보여 줄 최소 로딩 시간 — 타자 치는 본부장을 볼 수 있게. */
+const MIN_LOADING_MS = 1900;
 
 /**
- * 첫 화면 (v5.9.2 · v5.9.8).
+ * ABI v6.0 첫 화면 — "우리 가게를 손님에게 소개해요" 3단계 흐름.
  *
- * 아비 영업본부장 아바타와 큰 제목 아래에 네 개의 큰 버튼만 둔다. 입력 폼은
- * 01을 누르면 열리고, 02~04는 지금 보고 있는 매장으로 바로 들어간다.
- * 맨 위 오른쪽에는 카드 등록 없는 14일 무료 체험 배지(`무료 체험 D-14`)가
- * 조용히 한 줄로 앉고, 누르면 이용 안내 시트가 열린다.
+ *   01 / 03  우리 가게를 손님에게 소개해요  → [우리 가게 소개 만들기 →]
+ *   02 / 03  가게 정보를 적어 주세요        → [소개 만들기 →]
+ *   loading  노트북 타자 치는 영업본부장    → "잠깐만 기다려 주세요. 영업본부장이 다 하고 있어요."
+ *   03 / 03  영업본부장이 소개를 완성했어요  → [손님 화면 보기 →] · [카톡으로 보내기 →]
+ *
+ * 조용한 링크(SNS 글 쓰기 · 고객 답장 쓰기)는 기존 SNS·고객 답장 화면으로 이어지고,
+ * 1→2→3→4 바통터치는 그 화면들 안에서 그대로 동작한다.
+ * 만든 가게 보기 · × 지우기 · 같은 상호 중복 방지 · 14일 무료 체험 안내도 그대로다.
  */
 export function SalesHomeScreen() {
   const nav = useAppNav();
   const insets = useSafeAreaInsets();
   const { version, bumpVersion, trialDaysLeft } = useApp();
+
+  const [step, setStep] = useState<FlowStep>(1);
   const [sites, setSites] = useState<VaultDocument[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [hint, setHint] = useState<string | null>(null);
+  const [form, setForm] = useState<StoreFormValues>(EMPTY_FORM);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [nameError, setNameError] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [site, setSite] = useState<VaultDocument | null>(null);
+  const [link, setLink] = useState<LinkState>({ status: 'publishing' });
+  const [notice, setNotice] = useState<string | null>(null);
+  const [caption, setCaption] = useState('가게 소개를 만들고 있어요');
+  const [savedOpen, setSavedOpen] = useState(false);
   const [trialOpen, setTrialOpen] = useState(false);
+
+  const mountedRef = useRef(true);
+  const runIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      runIdRef.current += 1;
+    };
+  }, []);
 
   const loadSites = useCallback(async () => {
     const store = await getStore();
     const documents = await store.listDocuments();
     // 옛 `*.workers.dev` 주소가 남은 매장은 목록에 올리지 않는다(켤 때 한 번 지운다).
-    const pages = splitLegacySalesPages(documents).kept.filter(
-      (document) => document.kind === 'sales_page'
-    );
+    const pages = splitLegacySalesPages(documents)
+      .kept.filter((document) => document.kind === 'sales_page')
+      .sort((a, b) => b.updatedAt - a.updatedAt);
     setSites(pages);
-    setSelectedId((current) => {
-      if (current && pages.some((page) => page.id === current)) return current;
-      return pages[0]?.id ?? null;
-    });
   }, []);
 
   useEffect(() => {
     void loadSites();
   }, [loadSites, version]);
 
-  /** 매장 지우기 — 실수로 눌러도 되돌릴 수 없으니 한 번 물어본다. */
+  // SNS·고객 답장 화면의 [첫 화면으로](nav.reset) → 01 단계로 돌아간다.
+  const resetSeenRef = useRef(nav.resetCount);
+  useEffect(() => {
+    if (nav.resetCount !== resetSeenRef.current) {
+      resetSeenRef.current = nav.resetCount;
+      setStep(1);
+      setNotice(null);
+    }
+  }, [nav.resetCount]);
+
+  // Android 뒤로 가기 — 02·03 에서는 01 로 돌아간다. 로딩 중에는 막는다.
+  useEffect(() => {
+    if (nav.stack.length > 0) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (step === 2 || step === 3) {
+        setStep(1);
+        setNotice(null);
+        return true;
+      }
+      if (step === 'loading') return true;
+      return false;
+    });
+    return () => subscription.remove();
+  }, [nav.stack.length, step]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 3600);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  const openNew = useCallback(() => {
+    setEditingId(null);
+    setForm(EMPTY_FORM);
+    setNameError(false);
+    setFormError(null);
+    setNotice(null);
+    setStep(2);
+  }, []);
+
+  /** 저장된 매장의 링크를 새로 발급/갱신한다 (03 화면 '다시 시도' · 저장 매장 열기). */
+  const publishDoc = useCallback(
+    async (doc: VaultDocument) => {
+      runIdRef.current += 1;
+      const runId = runIdRef.current;
+      const alive = () => mountedRef.current && runIdRef.current === runId;
+      try {
+        let result = await publishSalesSite({
+          html: doc.html,
+          hostId: doc.meta.hostId,
+          hostKey: doc.meta.hostKey,
+        });
+        if (!result.ok && (result.code === 'forbidden' || result.code === 'not_found')) {
+          result = await publishSalesSite({ html: doc.html });
+        }
+        if (!alive()) return;
+        if (result.ok) {
+          const store = await getStore();
+          const current = await store.getDocument(doc.id);
+          if (current) {
+            const updated = await store.updateDocument(doc.id, {
+              meta: {
+                ...current.meta,
+                siteUrl: result.url,
+                hostId: result.id,
+                hostKey: result.key ?? current.meta.hostKey,
+                needsPublish: false,
+                publishedAt: result.updatedAt,
+                coverStamp: undefined,
+              },
+            });
+            if (updated && alive()) setSite(updated);
+          }
+          setLink({ status: 'live', url: result.url });
+          bumpVersion();
+        } else {
+          setLink({ status: 'failed', message: result.message });
+        }
+      } catch (caught) {
+        if (!alive()) return;
+        setLink({
+          status: 'failed',
+          message: caught instanceof Error ? caught.message : '링크를 만들지 못했습니다.',
+        });
+      }
+    },
+    [bumpVersion]
+  );
+
+  const openSaved = useCallback(
+    (doc: VaultDocument) => {
+      setSavedOpen(false);
+      setNotice(null);
+      setSite(doc);
+      if (doc.meta.siteUrl && !doc.meta.needsPublish) {
+        setLink({ status: 'live', url: doc.meta.siteUrl });
+        setStep(3);
+        return;
+      }
+      setLink({ status: 'publishing' });
+      setStep(3);
+      void publishDoc(doc);
+    },
+    [publishDoc]
+  );
+
+  const editSaved = useCallback((doc: VaultDocument) => {
+    setSavedOpen(false);
+    setEditingId(doc.id);
+    setForm(formFromDoc(doc));
+    setNameError(false);
+    setFormError(null);
+    setNotice(null);
+    setStep(2);
+  }, []);
+
   const removeSite = useCallback(
-    (site: VaultDocument) => {
+    (doc: VaultDocument) => {
       confirmAction(
         {
-          title: `'${site.title}' 매장을 지울까요?`,
+          title: `'${doc.title}' 매장을 지울까요?`,
           message: '이 매장의 광고페이지 내용과 링크가 함께 지워집니다. 되돌릴 수 없습니다.',
           confirmLabel: '지우기',
         },
         () => {
           void (async () => {
             const store = await getStore();
-            await store.deleteDocument(site.id);
-            setSelectedId((current) => (current === site.id ? null : current));
+            await store.deleteDocument(doc.id);
             await loadSites();
+            setSite((current) => (current && current.id === doc.id ? null : current));
+            setStep((current) => (current === 3 ? 1 : current));
             bumpVersion();
           })();
         }
@@ -124,194 +246,511 @@ export function SalesHomeScreen() {
     [bumpVersion, loadSites]
   );
 
-  const selected = sites.find((site) => site.id === selectedId) ?? null;
-
-  // 어디까지 했는지 — 사장님이 1→2→3→4를 이어서 누를 수 있게 단계별로 표시한다.
-  const steps = {
-    build: Boolean(selected?.meta.siteUrl),
-    send: Boolean(selected?.meta.sharedAt),
-    sns: Boolean(selected?.meta.snsAt),
-    reply: Boolean(selected?.meta.replyAt),
-  } as Record<Feature['key'], boolean>;
-  const doneCount = Object.values(steps).filter(Boolean).length;
-
-  const open = useCallback(
-    (key: Feature['key']) => {
-      setHint(null);
-      if (key === 'build') {
-        nav.push({ name: 'salesBuilder' });
-        return;
+  /** AI가 쓴 인사말이 더 나으면 조용히 바꿔 둔다 — 실패하면 로컬 인사말이 그대로 남는다. */
+  const refineGreeting = useCallback(
+    async (runId: number, docId: string, input: SalesSiteInput, copy: SalesCopy, localText: string) => {
+      try {
+        const result = await generateGreeting(input, copy);
+        if (!mountedRef.current || runIdRef.current !== runId) return;
+        if (result.source !== 'auto' || !result.text.trim()) return;
+        if (result.text.trim() === localText.trim()) return;
+        const store = await getStore();
+        const current = await store.getDocument(docId);
+        if (!current) return;
+        const updated = await store.updateDocument(docId, {
+          meta: { ...current.meta, greeting: result.text, greetingSource: 'auto' },
+        });
+        if (updated && mountedRef.current && runIdRef.current === runId) {
+          setSite((prev) => (prev && prev.id === docId ? updated : prev));
+        }
+      } catch {
+        // 로컬 인사말이 이미 저장되어 있다.
       }
-      if (key === 'sns') {
-        nav.push({ name: 'sns', siteId: selected?.id });
-        return;
-      }
-      if (key === 'reply') {
-        nav.push({ name: 'reply', siteId: selected?.id });
-        return;
-      }
-      // 02 — 보낼 매장이 없으면 01을 먼저 하도록 안내한다.
-      if (!selected) {
-        setHint('먼저 01번에서 매장 광고페이지를 만들어 주세요. 만들면 링크와 인사말이 여기로 모입니다.');
-        return;
-      }
-      nav.push({ name: 'salesSite', siteId: selected.id });
     },
-    [nav, selected]
+    []
   );
+
+  /** 카톡 링크 미리보기(1200×630)를 홍보 카드로 올린다 — 실패해도 링크는 살아 있다. */
+  const refreshCover = useCallback(async (runId: number, docId: string, url: string) => {
+    try {
+      const store = await getStore();
+      const doc = await store.getDocument(docId);
+      if (!doc || !doc.meta.hostId || !doc.meta.hostKey) return;
+      const input = inputFromDoc(doc.meta, doc.title);
+      const copy = copyFromDoc(doc.meta, doc.title);
+      const tone = salesToneStyle(input.tone);
+      const data: PromoCardData = {
+        businessName: copy.headline || input.businessName,
+        tagline: copy.tagline || input.tagline,
+        kicker: tone.kicker,
+        strengths: copy.strengths
+          .map((item) => item.title)
+          .filter(Boolean)
+          .slice(0, 3),
+        phone: input.phone,
+        link: url.replace(/^https?:\/\//, ''),
+        accent: tone.accent,
+        accentInk: tone.accentInk,
+        tone: input.tone,
+        photo: doc.meta.photo ?? null,
+      };
+      const image = await renderPromoCard(data);
+      if (!image || !mountedRef.current || runIdRef.current !== runId) return;
+      const result = await publishSalesSite({
+        html: doc.html,
+        cover: image,
+        hostId: doc.meta.hostId,
+        hostKey: doc.meta.hostKey,
+      });
+      if (result.ok) {
+        const fresh = await store.getDocument(docId);
+        if (fresh) {
+          const stamp = `${fresh.updatedAt}:${fresh.meta.photo ? fresh.meta.photo.length : 0}`;
+          await store.updateDocument(docId, { meta: { ...fresh.meta, coverStamp: stamp } });
+        }
+      }
+    } catch {
+      // 미리보기 카드는 보너스 — 링크는 이미 동작한다.
+    }
+  }, []);
+
+  /** 02 → 로딩 → 03: 생성 · 저장 · 링크 발급을 한 번에. */
+  const runFlow = useCallback(
+    async (job: { values: StoreFormValues; targetId: string | null; baseHost: HostBits }) => {
+      runIdRef.current += 1;
+      const runId = runIdRef.current;
+      const alive = () => mountedRef.current && runIdRef.current === runId;
+      const started = Date.now();
+
+      setCaption('가게 소개를 만들고 있어요');
+      setNotice(null);
+      setLink({ status: 'publishing' });
+      setStep('loading');
+
+      try {
+        const input = salesInputFromForm(job.values);
+        const generated = await generateSalesSite(input, { photo: job.values.photo });
+        if (!alive()) return;
+
+        const store = await getStore();
+        const prev = job.targetId ? await store.getDocument(job.targetId) : null;
+        const localGreet = localGreeting(input, generated.copy);
+        const meta: DocumentMeta = {
+          ...(prev?.meta ?? {}),
+          ...generated.meta,
+          salesCopy: generated.copy,
+          photo: job.values.photo ?? undefined,
+          needsPublish: true,
+          greeting: localGreet,
+          greetingSource: 'local',
+          coverStamp: undefined,
+          ...job.baseHost,
+        };
+
+        let docId: string;
+        if (job.targetId && prev) {
+          const updated = await store.updateDocument(job.targetId, {
+            title: generated.title,
+            text: generated.text,
+            html: generated.html,
+            meta,
+          });
+          if (!updated) throw new Error('저장된 가게를 찾지 못했습니다.');
+          docId = updated.id;
+        } else {
+          const created = await store.createDocument({
+            kind: 'sales_page',
+            title: generated.title,
+            text: generated.text,
+            html: generated.html,
+            staffId: null,
+            staffName: null,
+            meta,
+          });
+          docId = created.id;
+        }
+        if (!alive()) return;
+        if (generated.aiNote) await store.recordAudit('sales_site.ai_fallback', generated.aiNote);
+
+        setCaption('손님 화면 링크를 만들고 있어요');
+        let result = await publishSalesSite({
+          html: generated.html,
+          hostId: job.baseHost.hostId,
+          hostKey: job.baseHost.hostKey,
+        });
+        if (!result.ok && (result.code === 'forbidden' || result.code === 'not_found')) {
+          result = await publishSalesSite({ html: generated.html });
+        }
+
+        let doc = await store.getDocument(docId);
+        if (result.ok) {
+          const updated = await store.updateDocument(docId, {
+            meta: {
+              ...meta,
+              siteUrl: result.url,
+              hostId: result.id,
+              hostKey: result.key ?? job.baseHost.hostKey,
+              needsPublish: false,
+              publishedAt: result.updatedAt,
+              coverStamp: undefined,
+            },
+          });
+          if (updated) doc = updated;
+        }
+        if (!alive()) return;
+
+        const left = MIN_LOADING_MS - (Date.now() - started);
+        if (left > 0) await sleep(left);
+        if (!alive()) return;
+        if (!doc) throw new Error('가게를 저장하지 못했습니다.');
+
+        setSite(doc);
+        setLink(result.ok ? { status: 'live', url: result.url } : { status: 'failed', message: result.message });
+        setStep(3);
+        bumpVersion();
+
+        // 화면이 뜬 뒤 조용히: AI 인사말 다듬기 · 카톡 미리보기 카드
+        void refineGreeting(runId, docId, input, generated.copy, localGreet);
+        if (result.ok) void refreshCover(runId, docId, result.url);
+      } catch (caught) {
+        if (!alive()) return;
+        setFormError(caught instanceof Error ? caught.message : '가게 소개를 만들지 못했습니다.');
+        setStep(2);
+      }
+    },
+    [bumpVersion, refineGreeting, refreshCover]
+  );
+
+  const submitForm = useCallback(async () => {
+    const shopName = form.name.trim();
+    if (!shopName) {
+      setNameError(true);
+      return;
+    }
+    setNameError(false);
+    setFormError(null);
+    const values: StoreFormValues = { ...form, name: shopName };
+
+    const store = await getStore();
+    let targetId: string | null = editingId;
+    let baseHost: HostBits = {};
+
+    if (targetId) {
+      const existing = await store.getDocument(targetId);
+      if (existing) {
+        baseHost = {
+          siteUrl: existing.meta.siteUrl,
+          hostId: existing.meta.hostId,
+          hostKey: existing.meta.hostKey,
+        };
+      }
+    } else {
+      // 같은 상호의 매장이 이미 있으면 새로 쌓지 않고 그 매장을 고칠지 물어본다.
+      const same = await findSameShopName(store, shopName);
+      if (same) {
+        const editExisting = await confirmActionAsync({
+          title: `'${same.title}' 매장이 이미 있습니다`,
+          message:
+            '지금 적은 내용으로 그 매장을 고칠까요? 「새로 만들기」를 누르면 매장이 하나 더 생깁니다.',
+          confirmLabel: '그 매장 고치기',
+          cancelLabel: '새로 만들기',
+        });
+        if (editExisting) {
+          targetId = same.id;
+          baseHost = {
+            siteUrl: same.meta.siteUrl,
+            hostId: same.meta.hostId,
+            hostKey: same.meta.hostKey,
+          };
+        }
+      }
+    }
+
+    void runFlow({ values, targetId, baseHost });
+  }, [editingId, form, runFlow]);
+
+  const viewCustomer = useCallback(async () => {
+    const url = link.status === 'live' ? link.url : site?.meta.siteUrl ?? null;
+    if (!url) {
+      if (link.status === 'failed' && site) void publishDoc(site);
+      setNotice('손님 화면 링크를 만들고 있어요. 잠시만 기다려 주세요.');
+      return;
+    }
+    if (site && link.status !== 'live') setLink({ status: 'live', url });
+    try {
+      await Linking.openURL(url);
+    } catch {
+      setNotice('링크를 열지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
+    }
+  }, [link, publishDoc, site]);
+
+  const shareKakao = useCallback(async () => {
+    const url = link.status === 'live' ? link.url : site?.meta.siteUrl ?? null;
+    if (!url) {
+      if (link.status === 'failed' && site) void publishDoc(site);
+      setNotice('손님 화면 링크를 만들고 있어요. 잠시만 기다려 주세요.');
+      return;
+    }
+    if (site && link.status !== 'live') setLink({ status: 'live', url });
+
+    const greeting =
+      site?.meta.greeting?.trim() ||
+      (site ? localGreeting(inputFromDoc(site.meta, site.title), copyFromDoc(site.meta, site.title)) : '');
+    const text = composeShareText(greeting, url);
+
+    const result = await shareText(text, site?.title ?? '가게 안내');
+    if (result.ok) {
+      setNotice('공유 창을 열었습니다. 카카오톡이 열리면 보낼 사람을 골라 주세요.');
+      if (site) {
+        const store = await getStore();
+        const current = await store.getDocument(site.id);
+        if (current) {
+          const updated = await store.updateDocument(site.id, {
+            meta: { ...current.meta, sharedAt: Date.now() },
+          });
+          if (updated) setSite(updated);
+        }
+        bumpVersion();
+      }
+      return;
+    }
+
+    // 공유 시트를 쓸 수 없는 기기(웹 미리보기 등)에서는 복사로 대신한다 — 기존 복사 흐름.
+    try {
+      await Clipboard.setStringAsync(text);
+      setNotice('인사말과 링크를 복사했습니다. 카카오톡에 붙여넣어 보내세요.');
+    } catch {
+      setNotice(result.message);
+    }
+  }, [bumpVersion, link, publishDoc, site]);
+
+  const goSns = useCallback(() => {
+    nav.push({ name: 'sns', siteId: site?.id });
+  }, [nav, site]);
+
+  const goReply = useCallback(() => {
+    nav.push({ name: 'reply', siteId: site?.id });
+  }, [nav, site]);
 
   const badgeLabel = trialBadgeLabel(trialDaysLeft);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.topRow}>
-          <Text style={styles.brandLine}>ABI · 영업본부장</Text>
-          <Pressable
-            testID="trial-badge"
-            accessibilityRole="button"
-            accessibilityLabel={`무료 체험 안내 — ${badgeLabel}`}
-            onPress={() => setTrialOpen(true)}
-            hitSlop={8}
-            style={({ pressed }) => [styles.trialBadge, pressed && styles.cardPressed]}
+      {step === 1 ? (
+        <View style={styles.screen}>
+          <FlowHeader stepLabel="01 / 03" />
+          <ScrollView
+            style={styles.flex}
+            contentContainerStyle={styles.stepOneContent}
+            showsVerticalScrollIndicator={false}
+            testID="v6-step1"
           >
-            <Ionicons name="hourglass-outline" size={13} color={colors.textMuted} />
-            <Text style={styles.trialBadgeText}>{badgeLabel}</Text>
-            <Ionicons name="chevron-forward" size={13} color={colors.textMuted} />
-          </Pressable>
-        </View>
+            <View style={styles.stepOneInner}>
+              <View style={styles.stepOneBody}>
+                <Text style={styles.display} testID="v6-step1-headline">
+                  우리 가게를{'\n'}손님에게{'\n'}소개해요
+                </Text>
+                <Text style={styles.stepOneSubtitle} testID="v6-step1-subtitle">
+                  전담 영업본부장이{'\n'}가게 이름만 받아서 다 만들어요
+                </Text>
+              </View>
 
-        <View style={styles.heroRow}>
-          <DirectorCharacter
-            size={96}
-            testID="director-character"
-            accessibilityLabel="아비 영업본부장 캐릭터"
-          />
-          <View style={styles.heroText}>
-            <Text style={styles.display}>아비 영업본부장</Text>
-          </View>
-        </View>
-        <Text style={styles.lede}>오늘 할 일 네 가지예요. 1 → 2 → 3 → 4 순서대로 누르면 완성됩니다.</Text>
-
-        {selected ? (
-          <View style={styles.guide} testID="home-guide">
-            <Text style={styles.guideText} numberOfLines={2}>
-              현재 매장: {selected.title} · 1→2→3→4 순서대로 눌러 보세요
-            </Text>
-            <Text style={styles.guideProgress}>
-              {doneCount === 4 ? '네 단계 모두 완료했습니다' : `${doneCount}/4 단계 완료`}
-            </Text>
-          </View>
-        ) : null}
-
-        {hint ? (
-          <View style={styles.hintBox} testID="home-hint">
-            <Text style={styles.hintText}>{hint}</Text>
-          </View>
-        ) : null}
-
-        <View style={styles.cards}>
-          {FEATURES.map((feature) => (
-            <Pressable
-              key={feature.key}
-              testID={`home-feature-${feature.key}`}
-              accessibilityRole="button"
-              accessibilityLabel={`${feature.title} — ${feature.description}`}
-              onPress={() => open(feature.key)}
-              style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-            >
-              <View style={styles.cardTop}>
-                <Text style={styles.cardNo}>{feature.no}</Text>
-                <View style={styles.cardTopRight}>
-                  {steps[feature.key] ? (
-                    <View style={styles.donePill} testID={`home-done-${feature.key}`}>
-                      <Ionicons name="checkmark" size={13} color={colors.success} />
-                      <Text style={styles.doneLabel}>완료</Text>
-                    </View>
-                  ) : null}
-                  <View style={styles.cardIcon}>
-                    <Ionicons name={feature.icon} size={23} color={colors.text} />
-                  </View>
+              <View style={styles.airy}>
+                <View style={styles.directorOne}>
+                  <DirectorCharacter
+                    size={108}
+                    testID="v6-director"
+                    accessibilityLabel="전담 영업 본부장 캐릭터"
+                  />
                 </View>
               </View>
-              <Text style={styles.cardTitle}>{feature.title}</Text>
-              <View style={styles.cardBottom}>
-                <Text style={styles.cardDescription}>{feature.description}</Text>
-                <Ionicons name="chevron-forward" size={24} color={colors.textMuted} />
-              </View>
-            </Pressable>
-          ))}
-        </View>
 
-        {sites.length > 0 ? (
-          <View style={styles.shopBlock} testID="home-shop-block">
-            <Text style={styles.shopLabel}>지금 보는 매장</Text>
-            <Text style={styles.shopHint}>
-              03·04번 글을 쓸 때 기준이 되는 매장입니다. 필요 없는 매장은 × 로 지우세요.
-            </Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.shopChips}
-            >
-              {sites.map((site) => {
-                const active = site.id === selectedId;
-                return (
-                  <View
-                    key={site.id}
-                    style={[styles.shopChip, active && styles.shopChipActive]}
-                  >
-                    <Pressable
-                      testID={`home-shop-${site.id}`}
-                      accessibilityLabel={`매장 ${site.title} 선택`}
-                      accessibilityState={{ selected: active }}
-                      onPress={() => setSelectedId(site.id)}
-                      style={({ pressed }) => [
-                        styles.shopChipSelect,
-                        pressed && styles.cardPressed,
-                      ]}
-                    >
-                      <Text
-                        style={[styles.shopChipText, active && styles.shopChipTextActive]}
-                        numberOfLines={1}
+              <View style={[styles.band, { paddingBottom: Math.max(insets.bottom, 14) }]}>
+                <Pressable
+                  testID="v6-start"
+                  accessibilityRole="button"
+                  accessibilityLabel="우리 가게 소개 만들기"
+                  onPress={openNew}
+                  style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
+                >
+                  <Text style={styles.primaryLabel}>우리 가게 소개 만들기</Text>
+                  <Ionicons name="arrow-forward" size={19} color={colors.onAccent} />
+                </Pressable>
+
+                <View style={styles.quietRow}>
+                  {sites.length > 0 ? (
+                    <>
+                      <Pressable
+                        testID="v6-view-saved"
+                        accessibilityRole="button"
+                        accessibilityLabel="만든 가게 보기"
+                        onPress={() => setSavedOpen(true)}
+                        hitSlop={6}
+                        style={({ pressed }) => [styles.quietBtn, pressed && styles.pressed]}
                       >
-                        {site.title}
+                        <Text style={styles.quietText}>만든 가게 보기</Text>
+                      </Pressable>
+                      <Text style={styles.dot} aria-hidden>
+                        ·
+                      </Text>
+                    </>
+                  ) : null}
+                  <Pressable
+                    testID="v6-quiet-sns"
+                    accessibilityRole="button"
+                    accessibilityLabel="SNS 글 쓰기"
+                    onPress={goSns}
+                    hitSlop={6}
+                    style={({ pressed }) => [styles.quietBtn, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.quietText}>SNS 글 쓰기</Text>
+                  </Pressable>
+                  <Text style={styles.dot} aria-hidden>
+                    ·
+                  </Text>
+                  <Pressable
+                    testID="v6-quiet-reply"
+                    accessibilityRole="button"
+                    accessibilityLabel="고객 답장 쓰기"
+                    onPress={goReply}
+                    hitSlop={6}
+                    style={({ pressed }) => [styles.quietBtn, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.quietText}>고객 답장 쓰기</Text>
+                  </Pressable>
+                </View>
+
+                <Pressable
+                  testID="trial-badge"
+                  accessibilityRole="button"
+                  accessibilityLabel={`무료 체험 안내 — ${badgeLabel}`}
+                  onPress={() => setTrialOpen(true)}
+                  hitSlop={8}
+                  style={({ pressed }) => [styles.trialLine, pressed && styles.pressed]}
+                >
+                  <Ionicons name="hourglass-outline" size={12} color={colors.textFaint} />
+                  <Text style={styles.trialText}>{badgeLabel}</Text>
+                  <Text style={styles.trialDot}>·</Text>
+                  <Text style={styles.trialText}>이용 안내</Text>
+                  <Ionicons name="chevron-forward" size={12} color={colors.textFaint} />
+                </Pressable>
+              </View>
+            </View>
+          </ScrollView>
+        </View>
+      ) : null}
+
+      {step === 2 ? (
+        <SalesFlowStepTwo
+          values={form}
+          onChange={(patch) => setForm((current) => ({ ...current, ...patch }))}
+          onBack={() => {
+            setStep(1);
+            setFormError(null);
+          }}
+          onSubmit={() => void submitForm()}
+          error={formError}
+          nameError={nameError}
+          onNameErrorClear={() => setNameError(false)}
+          editing={Boolean(editingId)}
+        />
+      ) : null}
+
+      {step === 'loading' ? <SalesFlowLoading caption={caption} /> : null}
+
+      {step === 3 && site ? (
+        <SalesFlowStepThree
+          storeName={site.meta.businessName ?? site.title}
+          link={link}
+          notice={notice}
+          onViewCustomer={() => void viewCustomer()}
+          onShareKakao={() => void shareKakao()}
+          onSns={goSns}
+          onReply={goReply}
+          onRetryPublish={() => {
+            if (site) {
+              setLink({ status: 'publishing' });
+              void publishDoc(site);
+            }
+          }}
+        />
+      ) : null}
+
+      {/* 만든 가게 목록 — 보기 · 고치기 · × 지우기 */}
+      <Modal
+        visible={savedOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setSavedOpen(false)}
+      >
+        <View style={styles.sheetBackdrop}>
+          <Pressable
+            style={styles.sheetDismiss}
+            accessibilityLabel="만든 가게 닫기"
+            onPress={() => setSavedOpen(false)}
+          />
+          <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 18) + 14 }]} testID="saved-sheet">
+            <View style={styles.sheetGrabber} />
+            <Text style={styles.savedTitle}>만든 가게</Text>
+            <Text style={styles.savedHint}>
+              가게를 누르면 그 가게의 완성 화면이 열립니다. 필요 없는 가게는 × 로 지우세요.
+            </Text>
+            <ScrollView showsVerticalScrollIndicator={false} style={styles.savedList}>
+              {sites.length === 0 ? (
+                <Text style={styles.savedEmpty}>아직 만든 가게가 없습니다.</Text>
+              ) : (
+                sites.map((item) => (
+                  <View key={item.id} style={styles.savedRow} testID={`saved-row-${item.id}`}>
+                    <Pressable
+                      testID={`saved-open-${item.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${item.title} 열기`}
+                      onPress={() => openSaved(item)}
+                      style={({ pressed }) => [styles.savedMain, pressed && styles.pressed]}
+                    >
+                      <Text style={styles.savedName} numberOfLines={1}>
+                        {item.title}
+                      </Text>
+                      <Text style={styles.savedMeta} numberOfLines={1}>
+                        {item.meta.siteUrl ? prettyUrl(item.meta.siteUrl) : '링크 미발급'}
                       </Text>
                     </Pressable>
                     <Pressable
-                      testID={`home-shopRemove-${site.id}`}
+                      testID={`saved-edit-${item.id}`}
                       accessibilityRole="button"
-                      accessibilityLabel={`매장 ${site.title} 지우기`}
-                      hitSlop={10}
-                      onPress={() => removeSite(site)}
-                      style={({ pressed }) => [
-                        styles.shopChipRemove,
-                        active && styles.shopChipRemoveActive,
-                        pressed && styles.cardPressed,
-                      ]}
+                      accessibilityLabel={`${item.title} 고치기`}
+                      onPress={() => editSaved(item)}
+                      hitSlop={6}
+                      style={({ pressed }) => [styles.savedEdit, pressed && styles.pressed]}
                     >
-                      <Ionicons
-                        name="close"
-                        size={17}
-                        color={active ? colors.onAccent : colors.textMuted}
-                      />
+                      <Text style={styles.savedEditText}>고치기</Text>
+                    </Pressable>
+                    <Pressable
+                      testID={`saved-remove-${item.id}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`매장 ${item.title} 지우기`}
+                      onPress={() => removeSite(item)}
+                      hitSlop={10}
+                      style={({ pressed }) => [styles.savedRemove, pressed && styles.pressed]}
+                    >
+                      <Ionicons name="close" size={18} color={colors.textMuted} />
                     </Pressable>
                   </View>
-                );
-              })}
+                ))
+              )}
             </ScrollView>
-            {selected ? (
-              <Text style={styles.shopMeta} numberOfLines={1}>
-                {selected.meta.siteUrl
-                  ? prettyUrl(selected.meta.siteUrl)
-                  : '링크를 아직 만들지 않았습니다'}
-              </Text>
-            ) : null}
+            <Pressable
+              testID="saved-close"
+              accessibilityRole="button"
+              accessibilityLabel="만든 가게 닫기 버튼"
+              onPress={() => setSavedOpen(false)}
+              style={({ pressed }) => [styles.sheetClose, pressed && styles.pressed]}
+            >
+              <Text style={styles.sheetCloseText}>닫기</Text>
+            </Pressable>
           </View>
-        ) : null}
-
-        <View style={{ height: spacing.xl }} />
-      </ScrollView>
+        </View>
+      </Modal>
 
       {/* 14일 무료 체험 안내 시트 — 결제 버튼 없음, 안내만 한다 */}
       <Modal
@@ -356,7 +795,7 @@ export function SalesHomeScreen() {
               accessibilityRole="button"
               accessibilityLabel="이용 안내 닫기 버튼"
               onPress={() => setTrialOpen(false)}
-              style={({ pressed }) => [styles.sheetClose, pressed && styles.cardPressed]}
+              style={({ pressed }) => [styles.sheetClose, pressed && styles.pressed]}
             >
               <Text style={styles.sheetCloseText}>{TRIAL_COPY.close}</Text>
             </Pressable>
@@ -369,136 +808,70 @@ export function SalesHomeScreen() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
-  content: {
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.lg,
-    paddingBottom: spacing.xl,
+  screen: { flex: 1, backgroundColor: colors.background },
+  flex: { flex: 1 },
+
+  /* ── 01 / 03 ─────────────────────────────────────────────── */
+  stepOneContent: { flexGrow: 1 },
+  stepOneInner: { flex: 1 },
+  stepOneBody: { paddingHorizontal: 28 },
+  display: { ...v6Type.display, marginTop: 108 },
+  stepOneSubtitle: { ...v6Type.subtitle, marginTop: 28 },
+  airy: { flex: 1, minHeight: 120, position: 'relative' },
+  directorOne: { position: 'absolute', right: 28, bottom: 22 },
+  band: {
+    backgroundColor: colors.band,
+    paddingTop: 34,
+    paddingHorizontal: 28,
   },
-  topRow: {
+  primaryBtn: {
+    height: 63,
+    borderRadius: 8,
+    paddingLeft: 21,
+    paddingRight: 24,
+    backgroundColor: colors.accent,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.sm,
   },
-  brandLine: { ...typeScale.wordmark, color: colors.textMuted },
-  trialBadge: {
+  primaryLabel: { ...v6Type.button, color: colors.onAccent },
+  quietRow: {
+    marginTop: 22,
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingLeft: 10,
-    paddingRight: 6,
-    paddingVertical: 6,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  trialBadgeText: { fontSize: 13.5, fontWeight: '700', letterSpacing: -0.1, color: colors.textMuted },
-  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 10 },
-  heroText: { flex: 1, gap: 2 },
-  display: { ...typeScale.hero, color: colors.text },
-  lede: {
-    ...typeScale.helper,
-    marginTop: spacing.sm,
-    color: colors.textMuted,
-  },
-  guide: {
-    marginTop: spacing.md,
-    paddingVertical: 12,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceMuted,
-    gap: 3,
-  },
-  guideText: { fontSize: 15.5, fontWeight: '700', color: colors.text },
-  guideProgress: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
-  hintBox: {
-    marginTop: spacing.md,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.warningSoft,
-  },
-  hintText: { ...typeScale.helper, color: colors.warning },
-  cards: { marginTop: spacing.lg, gap: 12 },
-  card: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: 16,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surface,
-    gap: 6,
-  },
-  cardPressed: { opacity: 0.6 },
-  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  cardNo: { fontSize: 15, fontWeight: '700', letterSpacing: 1.2, color: colors.textMuted },
-  cardTopRight: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  donePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: radius.pill,
-    backgroundColor: colors.successSoft,
-  },
-  doneLabel: { fontSize: 12.5, fontWeight: '700', color: colors.success },
-  doneMark: { fontSize: 14.5, fontWeight: '700', color: colors.success },
-  cardIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.accentSoft,
+    flexWrap: 'wrap',
   },
-  cardTitle: { fontSize: 20.5, lineHeight: 29, fontWeight: '700', letterSpacing: -0.4, color: colors.text },
-  cardBottom: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  cardDescription: { flex: 1, ...typeScale.helper, color: colors.textMuted },
-  shopBlock: {
-    marginTop: spacing.xl,
-    paddingTop: spacing.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
-  },
-  shopLabel: { fontSize: 15.5, fontWeight: '700', color: colors.textMuted },
-  shopHint: { fontSize: 14, lineHeight: 20, marginTop: 4, color: colors.textMuted },
-  shopChips: { gap: 8, paddingTop: spacing.sm, paddingRight: spacing.lg },
-  shopChip: {
+  quietBtn: { paddingVertical: 6, paddingHorizontal: 9 },
+  quietText: v6Type.quiet,
+  dot: { color: '#B5AB9C', fontSize: 12, lineHeight: 16 },
+  trialLine: {
+    marginTop: 6,
+    alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 46,
-    paddingLeft: spacing.md,
-    paddingRight: 6,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
+    gap: 4,
+    paddingVertical: 4,
+    paddingHorizontal: 6,
   },
-  shopChipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  shopChipSelect: { justifyContent: 'center', paddingVertical: 10 },
-  shopChipRemove: {
-    width: 30,
-    height: 30,
-    marginLeft: 2,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
+  trialText: {
+    fontFamily: fonts.sans,
+    fontSize: 12.5,
+    color: colors.textFaint,
   },
-  shopChipRemoveActive: { backgroundColor: 'rgba(255,255,255,0.14)' },
-  shopChipText: { fontSize: 16, fontWeight: '700', color: colors.text },
-  shopChipTextActive: { color: colors.onAccent },
-  shopMeta: { fontSize: 15, marginTop: 8, color: colors.textMuted },
+  trialDot: { fontFamily: fonts.sans, fontSize: 12, color: '#B5AB9C' },
+  pressed: { opacity: 0.82 },
 
-  /* 이용 안내 시트 */
-  sheetBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(17,17,17,0.42)' },
+  /* ── 시트 (만든 가게 · 무료 체험 안내) ────────────────────── */
+  sheetBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(50,42,34,0.42)' },
   sheetDismiss: { flex: 1 },
   sheet: {
     maxHeight: '90%',
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: 28,
     paddingTop: 10,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.background,
   },
   sheetGrabber: {
     alignSelf: 'center',
@@ -506,21 +879,24 @@ const styles = StyleSheet.create({
     height: 4,
     borderRadius: 2,
     backgroundColor: colors.borderStrong,
-    marginBottom: spacing.md,
+    marginBottom: 16,
   },
   sheetEyebrow: {
-    ...typeScale.wordmark,
-    color: colors.textMuted,
+    fontFamily: fonts.sansBold,
+    fontSize: 12.5,
+    letterSpacing: 2.4,
+    color: colors.textFaint,
   },
   sheetTitle: {
+    fontFamily: fonts.sansBold,
     fontSize: 22,
     lineHeight: 31,
-    fontWeight: '700',
     letterSpacing: -0.4,
     color: colors.text,
     marginTop: 8,
   },
   sheetLead: {
+    fontFamily: fonts.sans,
     fontSize: 15.5,
     lineHeight: 23.5,
     color: colors.textMuted,
@@ -529,36 +905,37 @@ const styles = StyleSheet.create({
   sheetRule: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: colors.divider,
-    marginVertical: spacing.lg,
+    marginVertical: 18,
   },
   sheetBlockTitle: {
+    fontFamily: fonts.sansBold,
     fontSize: 15,
-    fontWeight: '700',
     letterSpacing: 0.2,
     color: colors.textMuted,
   },
   sheetBody: {
+    fontFamily: fonts.sansBold,
     fontSize: 17,
     lineHeight: 25,
-    fontWeight: '600',
     color: colors.text,
     marginTop: 6,
   },
   sheetNote: {
+    fontFamily: fonts.sans,
     fontSize: 14.5,
     lineHeight: 21,
     color: colors.textMuted,
     marginTop: 6,
   },
-  sheetNoteSpaced: { marginTop: spacing.lg },
+  sheetNoteSpaced: { marginTop: 18 },
   sheetPlanHead: {
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
-    gap: spacing.sm,
+    gap: 8,
     marginBottom: 6,
   },
-  sheetPrice: { fontSize: 19, fontWeight: '700', letterSpacing: -0.3, color: colors.text },
+  sheetPrice: { fontFamily: fonts.sansBold, fontSize: 19, letterSpacing: -0.3, color: colors.text },
   sheetItemRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -569,21 +946,70 @@ const styles = StyleSheet.create({
   },
   sheetItemNo: {
     width: 24,
+    fontFamily: fonts.sansBold,
     fontSize: 14,
-    fontWeight: '700',
     letterSpacing: 0.4,
     color: colors.textMuted,
     paddingTop: 2,
   },
-  sheetItemText: { flex: 1, fontSize: 15.5, lineHeight: 23, color: colors.text },
+  sheetItemText: { flex: 1, fontFamily: fonts.sans, fontSize: 15.5, lineHeight: 23, color: colors.text },
   sheetClose: {
-    marginTop: spacing.lg,
+    marginTop: 18,
     minHeight: 56,
-    borderRadius: radius.md,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sheetCloseText: { ...typeScale.button, color: colors.text },
+  sheetCloseText: { ...v6Type.button, fontSize: 18, color: colors.text },
+
+  /* 만든 가게 목록 */
+  savedTitle: {
+    fontFamily: fonts.serifKr,
+    fontSize: 26,
+    lineHeight: 34,
+    color: colors.text,
+  },
+  savedHint: {
+    fontFamily: fonts.sans,
+    fontSize: 14.5,
+    lineHeight: 21,
+    color: colors.textMuted,
+    marginTop: 6,
+  },
+  savedList: { marginTop: 12 },
+  savedEmpty: {
+    fontFamily: fonts.sans,
+    fontSize: 15.5,
+    color: colors.textMuted,
+    paddingVertical: 20,
+  },
+  savedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.divider,
+  },
+  savedMain: { flex: 1, gap: 2, paddingVertical: 4 },
+  savedName: { fontFamily: fonts.sansBold, fontSize: 18, color: colors.text },
+  savedMeta: { fontFamily: fonts.sans, fontSize: 14, color: colors.textMuted },
+  savedEdit: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  savedEditText: { fontFamily: fonts.sansBold, fontSize: 14, color: colors.text },
+  savedRemove: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

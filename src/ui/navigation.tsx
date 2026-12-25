@@ -71,6 +71,8 @@ interface NavValue {
   replace: (route: RouteInput) => void;
   back: () => void;
   reset: () => void;
+  /** `reset()`이 불릴 때마다 1씩 늘어난다 — v6 첫 화면이 01 단계로 돌아가는 신호. */
+  resetCount: number;
 }
 
 const NavContext = createContext<NavValue | null>(null);
@@ -79,6 +81,7 @@ let routeSeed = 0;
 
 export function AppNavProvider({ children }: { children: ReactNode }) {
   const [stack, setStack] = useState<AppRoute[]>([]);
+  const [resetCount, setResetCount] = useState(0);
   const lastBackAt = useRef(0);
 
   const push = useCallback((route: RouteInput) => {
@@ -104,7 +107,10 @@ export function AppNavProvider({ children }: { children: ReactNode }) {
     setStack((current) => current.slice(0, Math.max(0, current.length - 1)));
   }, []);
 
-  const reset = useCallback(() => setStack([]), []);
+  const reset = useCallback(() => {
+    setStack([]);
+    setResetCount((count) => count + 1);
+  }, []);
 
   useEffect(() => {
     if (stack.length === 0) return;
@@ -116,8 +122,8 @@ export function AppNavProvider({ children }: { children: ReactNode }) {
   }, [stack.length, back]);
 
   const value = useMemo<NavValue>(
-    () => ({ stack, push, replace, back, reset }),
-    [stack, push, replace, back, reset]
+    () => ({ stack, push, replace, back, reset, resetCount }),
+    [stack, push, replace, back, reset, resetCount]
   );
 
   return <NavContext.Provider value={value}>{children}</NavContext.Provider>;
