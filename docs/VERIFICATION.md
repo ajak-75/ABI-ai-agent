@@ -475,3 +475,25 @@ OG·커버 이미지 → 인사말 복사 → 카드 생성 → 수정 PUT 같�
 - 커밋 **`5cd899f`** (Ajak Studio <k.culture75@gmail.com>) · APK `ABI-v6.1.0-standalone.apk` · **32,310,837 bytes** · sha256 `caa7ad4b151e35688b506c828118db190c1bdc54034617f2e4373e8d8abcfdca` · GitHub Actions run **`51891805180`** success · `AndroidManifest` versionName **6.1.0** / versionCode **38** · v2 서명 인증서 sha256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c` — v6.0.0과 **동일**(덮어 설치 가능) · Hermes 번들에 `대표 사진`·`기본 사진`·`글자만`·`abi-biz.pages.dev/stock`·`bakery.webp`…`service.webp`·`hasOfferCatalog`·`nophoto` 확인, 실제 개인정보 0.
 - Google Drive 비공개(소유자 1명): id `1jtKIe09baP8svZMtcMmItYb213gNX9kQ`
   https://drive.google.com/file/d/1jtKIe09baP8svZMtcMmItYb213gNX9kQ/view?usp=drivesdk
+
+## v6.1.1 — 광고페이지 문구 확정 · 자동 번역 차단 · 카톡 '상호 - ' 접두 제거 · JPEG og:image 한 장 (2026-12-26)
+
+승인된 최종 문구(`광고페이지`)를 01→02→로딩→03과 카톡 인사말에 반영하고, 웹 체험판에서 폰 크롬이 `<html lang="en">`을 보고 한국어를 자동 번역하던 문제(전담 영업본부장→전담 오두막집, 업종→요소, 손님→게스트)를 막은 판입니다.
+
+| 무엇을 | 어떻게 |
+| --- | --- |
+| **화면 문구** | 01 `우리 가게 광고페이지, 한 번에 완성해요` / `가게 이름만 알려 주세요. 나머지는 영업본부장이 챙길게요.` / `시작하기` (제목 3줄·46px) · 02 `기본 정보만 알려 주세요` / `비워 둔 칸은 알아서 깔끔하게 채울게요.` / `영업시간 · 메뉴 · 주소 더 넣기` / `광고페이지 만들기`(고치기 `광고페이지 다시 만들기`) · 로딩 `잠시만요. 영업본부장이 광고페이지를 꾸미고 있어요.` · 03 `우리 가게 광고페이지가 준비됐어요` / `완성된 화면 보기` / `손님 카톡으로 보내기` / `누를 때 열리는 카톡에서 받을 분만 고르시면 돼요.` |
+| **자동 번역 차단** | `public/index.html`(Expo web 템플릿 — `public/`에 두면 `expo export --platform web`이 템플릿으로 사용) · `public/__preview.html` · `src/docs/salesTemplate.ts pageHead()` · `abi-preview/index.html`(재빌드) 모두 `<html lang="ko" translate="no" class="notranslate">` + `<meta name="google" content="notranslate">`. `app.json` `web.lang: "ko"` · `package.json`/`package-lock.json` 6.1.1 |
+| **카톡 인사말** | `src/docs/export.ts shareText()` — Android `Share.share({ message }, { dialogTitle: title })`로 바꿔 EXTRA_SUBJECT(카톡이 본문 앞에 붙이던 `상호 - `) 제거 · `greeting.ts AI_SYSTEM` 10규칙(2~4문장·250자, 조건부 약속·`만들어놨어요`·`꼭 한 번` 금지) · `korean.ts` `awkwardPhrases` 4규칙 추가(`만들어놨어요`, `찾아주시면 … 약속`, `꼭 한 번 찾아주세요`, `더 … 만들어드릴게요`) · `greetingCopy.ts` 로컬 인사말(`준비해 두었어요`, 메뉴·영업시간이 있으면 `편하실 때 아래에서 메뉴와 영업시간 확인해 보세요.`) |
+| **og:image 한 장** | `salesTemplate.ts` — 기본 사진 og:image를 `stock/{bakery,beauty,boutique,service}.jpg`(1200×630 JPEG, 새 파일 4종)로 바꾸고 `og:image:width/height/type/alt` + `twitter:*` 추가 · `pages/_worker.js decorate()` — 페이지에 og:image가 이미 있으면 그대로 두고(기본 사진), 없으면 커버(내 사진·글자만, `/{id}/cover.jpg`) → 없으면 업종 기본 JPEG 폴백. 어느 경우든 `og:image`는 딱 1장 · `serveStock`이 `.jpg`도 서빙 · `scripts/build_pages_bundle.py`에 JPEG 4종 포함 · Cloudflare Pages `abi-biz` 재배포(임시 Pages 토큰은 대시보드·vault에서 즉시 삭제, 기존 ABI 토큰만 유지) |
+| **체험판 `__preview.html`** | noindex 유지 · `og:title` `ABI · 광고페이지 미리보기` · `og:description` `가게 정보로 만든 모바일 1장 광고페이지` · `og:image` `https://abi-biz.pages.dev/stock/bakery.jpg`(1200×630 JPEG, 카톡 스크래퍼 webp 미지원) · iframe srcdoc 광고페이지에도 translate 차단 주입 |
+
+검증
+- `npx tsc --noEmit` **0건** · `npm test` **12단계 ALL TESTS PASSED** — sales 34검사(신규: og:image jpg 1장·1200×630·translate 차단·`nophoto` 클래스 병합) · send kit(신규: 메뉴·영업시간 초대 문장) · korean(신규: 엉성한 약속 4문장 차단 + 자연 문장 통과).
+- `scratch/abi_v611_preview_check.py` 라이브 Playwright 390×844 @2x **50/50 ALL OK**: index·`__preview.html` 200/noindex · DOM `lang=ko translate=no class=notranslate` + google meta · 01/02/로딩/03 새 문구 · 생성 HTML translate 차단 + `og:image` jpg 1장(1200×630) · `손님 카톡으로 보내기` 클립보드 인사말에 `상호 - ` 접두 없음·`안녕하세요, 모모네 빵집입니다.` · 호스팅 POST·PUT 0건 · 콘솔/페이지 오류 0 · 실패 요청 0 · 4xx/5xx 0 · PII 0.
+- `scratch/abi_worker_og_check.mjs` — `pages/_worker.js decorate()` 실제 생성 HTML로 6케이스(stock/custom/none ±cover) ALL OK: 모든 경우 `og:image` 1장.
+- 라이브 `abi-biz.pages.dev/stock/{bakery,beauty,boutique,service}.jpg` HTTP 200 `image/jpeg` · 1200×630 · 카카오 스크랩 UA로도 200 · `/health` 200.
+- 스크린샷: `downloads/abi-v611-preview-live.png`(01·02·03·광고페이지 4칸) · `downloads/abi-v611-preview-live-01.png`·`-02.png`·`-03.png`·`-page.png`.
+- 커밋 **`6355f66`** (+ `f7068f0`, Ajak Studio <k.culture75@gmail.com>) · APK `ABI-v6.1.1-standalone.apk` · **32,313,797 bytes** · sha256 `7ad2114c6350c3a859f0433631994bc948bb8ae8b99baa20db8c126e59bb21aa` · GitHub Actions run **`51900794227`** success · `AndroidManifest` versionName **6.1.1** / versionCode **39** · v2 서명 인증서 sha256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c` — v6.1.0과 **동일** · Hermes 번들에 새 문구·`translate`·`notranslate`·`만들어놨어요`·`찾아주시면` 확인, 옛 문구(`다 하고 있어요`·`전담 영업본부장이`·`손님 화면 보기` 등) 0, 실제 개인정보 0.
+- Google Drive 비공개(소유자 1명): id `1-ZBMyulAOPoUmGW70QfMmVio2W7MKtYf`
+  https://drive.google.com/file/d/1-ZBMyulAOPoUmGW70QfMmVio2W7MKtYf/view?usp=drivesdk

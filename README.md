@@ -3,6 +3,15 @@
 가게 이야기 몇 줄로 **고급스러운 한 장짜리 모바일 광고페이지**를 만들고, 그 링크·손님 인사말·홍보 카드를
 문자·카카오톡으로 바로 보내는 1인 사업자용 앱입니다. 기본 이름은 **ABI**입니다.
 
+**v6.1.1 · 광고페이지 문구 확정 · 자동 번역 차단 · 카톡 '상호 - ' 접두 제거 · JPEG og:image 한 장** — 승인된 최종 문구를 반영하고, 폰 크롬 자동 번역이 화면을 망가뜨리던 문제를 막은 판입니다:
+
+- **01 / 02 / 로딩 / 03 문구** — `우리 가게 광고페이지, 한 번에 완성해요` · `가게 이름만 알려 주세요. 나머지는 영업본부장이 챙길게요.` · `시작하기` · `기본 정보만 알려 주세요` · `비워 둔 칸은 알아서 깔끔하게 채울게요.` · `영업시간 · 메뉴 · 주소 더 넣기` · `광고페이지 만들기` · `잠시만요. 영업본부장이 광고페이지를 꾸미고 있어요.` · `우리 가게 광고페이지가 준비됐어요` · `완성된 화면 보기` · `손님 카톡으로 보내기` · `누를 때 열리는 카톡에서 받을 분만 고르시면 돼요.`
+- **자동 번역 차단** — 웹 템플릿(`public/index.html`) · 생성 페이지(`salesTemplate.ts`) · 체험판(`abi-preview`) 모두 `<html lang="ko" translate="no" class="notranslate">` + `<meta name="google" content="notranslate">`, `app.json` `web.lang: "ko"`.
+- **카톡 인사말** — `Share.share`에서 Android EXTRA_SUBJECT(`title`)를 빼 카카오톡이 본문 앞에 붙이던 `상호 - ` 접두 제거. `AI_SYSTEM`에 조건부 약속·`만들어놨어요`·`꼭 한 번` 금지 + `awkwardPhrases` 규칙 4개 추가, 로컬 인사말도 업종별 초대 문장으로 다듬음.
+- **og:image 한 장** — 기본 사진 페이지는 `stock/{tone}.jpg`(1200×630 JPEG 4종), 내 사진·글자만은 `/{id}/cover.jpg`(1200×630) 또는 업종 기본 JPEG 폴백 — `pages/_worker.js decorate()`가 중복 없이 1장만 내보냄(카톡 스크래퍼는 webp 미지원).
+- 검증: `npx tsc --noEmit` 0 · `npm test` ALL TESTS PASSED · 체험판 라이브 Playwright 390×844 @2x **50/50** · `pages/_worker.js` og:image 6케이스 ALL OK.
+- 버전 `6.1.1` / `versionCode 39`.
+
 **v6.1.0 · 4종 광고페이지 v2 아키텍처 · 업종별 기본 사진 자동 · 대표 사진 3선택(내 사진/기본 사진/글자만) + 자동 리사이즈 · LocalBusiness JSON-LD** — 승인된 `work/abi-customer-pages-v2` 4종 페이지를 앱에 그대로 옮겼습니다:
 
 - **4종 아키텍처** (`src/docs/salesTemplate.ts` · `src/docs/salesStyles.ts`) — `store`→베이커리(풀블리드 아침 사진 · `FRESH DAILY` · 점선 가격판 · 종이 인용구 · `전화 주문` 바) ·
