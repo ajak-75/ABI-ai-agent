@@ -26,7 +26,7 @@ export interface StoreFormValues {
   /** v6.2.1 — 사장님이 직접 적는 한 줄 자주 묻는 안내 */
   extraFaq: string;
   photo: string | null;
-  /** v6.1 — 대표 사진 모드: 내 사진 · 기본 사진(기본값) · 글자만 */
+  /** v6.2.2 — 대표 사진 모드: 'custom'(내 사진 올리기) · 'none'(사진 없이 글자로만, 기본값) */
   photoMode: SalesPhotoMode;
 }
 
@@ -43,7 +43,7 @@ export const EMPTY_FORM: StoreFormValues = {
   parking: '',
   extraFaq: '',
   photo: null,
-  photoMode: 'stock',
+  photoMode: 'none',
 };
 
 export type LinkState =
@@ -52,9 +52,10 @@ export type LinkState =
   | { status: 'failed'; message: string };
 
 /**
- * 업종 글에서 생성 홈페이지의 4가지 아키텍처를 고른다 (v6.1).
+ * 업종 글에서 생성 홈페이지의 4가지 아키텍처를 고른다 (v6.1 · v6.2.2).
  *
  *   store   베이커리·음식   → 01 bakery    베이커리·빵·카페·커피·디저트·식당·음식·맛집
+ *                                           + v6.2.2 한식·해장국·국밥·찌개·분식·치킨·호프·국수 등
  *   pro     뷰티·살롱      → 02 beauty    뷰티·네일·헤어·미용·피부·에스테틱·왁싱·속눈썹·살롱·메이크업
  *   teacher 부티크·공방   → 03 boutique  공방·플라워·꽃·도자기·세라믹·부티크·소품·의류·편집샵·클래스·스튜디오·선생·레슨
  *   b2b     서비스·전문직 → 04 service   청소·수리·홈케어·에어컨·배관·방역·이사·인테리어·세무·법무·노무·보험·학원·케어·시공·설치·업체·B2B
@@ -62,7 +63,7 @@ export type LinkState =
 export function toneFromKind(kind: string): SalesTone {
   const k = kind.trim();
   if (!k) return 'store';
-  if (/베이커리|빵|카페|커피|디저트|식당|음식|맛집|제과|베이글|와플|분식/.test(k)) {
+  if (/베이커리|빵|카페|커피|디저트|식당|음식|맛집|제과|베이글|와플|분식|한식|해장국|국밥|감자탕|순대국|설렁탕|곰탕|갈비탕|삼계탕|육개장|찌개|치킨|호프|포차|국수|냉면|고깃집|고기|구이|보쌈|족발|백반|덮밥|초밥|라멘|우동|횟집|중국집|짬뽕|떡볶이|김밥/.test(k)) {
     return 'store';
   }
   if (/뷰티|네일|헤어|미용|피부|에스테|왁싱|속눈썹|살롱|메이크업|반영구|바버|렛시/.test(k)) {
@@ -115,7 +116,7 @@ export function formFromDoc(doc: VaultDocument): StoreFormValues {
     parking: meta.parking ?? '',
     extraFaq: meta.extraFaq ?? '',
     photo: meta.photo ?? null,
-    photoMode: meta.photoMode ?? (meta.photo ? 'custom' : 'stock'),
+    photoMode: meta.photo && meta.photoMode !== 'none' && meta.photoMode !== 'stock' ? 'custom' : 'none',
   };
 }
 
@@ -138,7 +139,7 @@ export function inputFromDoc(meta: DocumentMeta, title: string): SalesSiteInput 
     naver: meta.naver ?? '',
     booking: meta.booking ?? '',
     tone: meta.tone ?? 'store',
-    photoMode: meta.photoMode ?? (meta.photo ? 'custom' : 'stock'),
+    photoMode: meta.photo && meta.photoMode !== 'none' && meta.photoMode !== 'stock' ? 'custom' : 'none',
     reserve: meta.reserve,
     parking: meta.parking,
     extraFaq: meta.extraFaq,

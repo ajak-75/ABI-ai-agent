@@ -161,6 +161,9 @@ const BAKERY_TONE_CSS = `
   .hero-photo picture{display:block}
   .hero-photo img{display:block;width:100%;height:44vh;min-height:330px;max-height:400px;object-fit:cover;object-position:50% 58%}
   .nophoto .hero-photo{display:none}
+  /* v6.2.2 — 본인 사진 + 글자형 히어로: 작은 강조 헤어라인으로 매스트해드처럼 시작한다 */
+  .nophoto .hero-copy{padding-top:44px}
+  .nophoto .hero-copy::before{content:"";display:block;width:34px;height:1px;margin-bottom:20px;background:var(--accent)}
   .hero-copy{padding:30px 24px 28px;border-bottom:1px solid var(--rule)}
   .hero-copy h1{margin:14px 0 0;font-family:var(--serif);font-weight:700;font-size:clamp(36px,10.2vw,48px);line-height:1.14;letter-spacing:-.02em;color:var(--ink);word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
   .hero-sub{margin:13px 0 0;font-size:15.5px;line-height:1.75;font-weight:400;color:var(--muted);word-break:keep-all;overflow-wrap:anywhere}
@@ -188,9 +191,10 @@ const BEAUTY_TONE_CSS = `
   .arch picture{display:block}
   .arch img{display:block;width:100%;height:auto;aspect-ratio:3/4;object-fit:cover}
   .arch-mark{display:none}
-  .nophoto .arch{display:flex;align-items:center;justify-content:center;aspect-ratio:3/4}
+  .nophoto .arch{display:flex;align-items:center;justify-content:flex-start;aspect-ratio:auto;border:0;border-radius:0;background:transparent;overflow:visible;padding:2px 0 0}
   .nophoto .arch picture{display:none}
-  .nophoto .arch-mark{display:grid;place-items:center;width:108px;height:108px;border:1px solid var(--accent);border-radius:50%;font-family:var(--serif);font-weight:700;font-size:42px;line-height:1;color:var(--accent)}
+  .nophoto .arch-mark{display:grid;place-items:center;width:56px;height:56px;border:1px solid var(--accent);border-radius:50%;font-family:var(--serif);font-weight:700;font-size:24px;line-height:1;color:var(--accent)}
+  .nophoto .arch-col h1{margin-top:18px}
   .arch-col h1{margin:24px 0 0;font-family:var(--serif);font-weight:700;font-size:clamp(30px,8.4vw,42px);line-height:1.24;letter-spacing:-.01em;color:var(--ink);word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
   .arch-col .hero-sub{margin:10px 0 0;font-size:14.5px;line-height:1.7;font-weight:400;letter-spacing:.01em;color:var(--accent);word-break:keep-all;overflow-wrap:anywhere}
   .arch-col .chips li{background:transparent}
@@ -224,9 +228,12 @@ const BOUTIQUE_TONE_CSS = `
   .mat picture{display:block}
   .mat img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover}
   .plate-fallback{display:none}
-  .nophoto .mat picture{display:none}
-  .nophoto .plate-fallback{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;background:var(--soft)}
   .pf-initial{display:grid;place-items:center;width:96px;height:96px;border:1px solid var(--accent);border-radius:50%;font-family:var(--serif);font-weight:600;font-size:36px;line-height:1;color:var(--accent)}
+  .nophoto .mat picture{display:none}
+  .nophoto .plate{margin:20px 24px 0}
+  .nophoto .mat{border:0;padding:0;background:transparent;box-shadow:none}
+  .nophoto .plate-fallback{display:flex;align-items:center;justify-content:center}
+  .nophoto .pf-initial{display:grid;place-items:center;width:58px;height:58px;border:1px solid var(--accent);border-radius:50%;font-family:var(--serif);font-weight:600;font-size:24px;line-height:1;color:var(--accent)}
   .plate figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 2px 0;font-family:'Libre Baskerville',serif;font-size:9.5px;letter-spacing:.24em;color:var(--accent);text-transform:uppercase}
   .nophoto .plate figcaption{display:none}
   .hero-copy{padding:26px 24px 28px;border-bottom:1px solid var(--rule);text-align:center}
@@ -294,6 +301,8 @@ const SERVICE_TONE_CSS = `
 const MINI_DIRECTOR_CSS = `
   /* ============ v6.2.1 · 버튼형 미니 영업본부장 (고정 위젯) ============
      · 닫힘: 48px 원형 아바타 버튼 + 작은 \`문의\` 칩 (점멸·맥박 없음)
+     · v6.2.2 — 첫 화면(스크롤 0)에서는 히어로 버튼을 가리지 않도록 숨겨 두고,
+       스크롤을 내리면(>110px) 슬쩍 올라온다(.shown). 패널이 열려 있으면 계속 보인다.
      · 열림: 위로 뜨는 종이 팝오버 — 등록된 가게 정보 즉답 + 전화 걸기
      · AI 호출 0 · 네트워크 요청 0 — 답변은 페이지에 이미 있는 사장님 데이터만 사용 */
   .abi-dock{
@@ -302,8 +311,12 @@ const MINI_DIRECTOR_CSS = `
     bottom:calc(74px + env(safe-area-inset-bottom, 0px));
     display:flex;flex-direction:column;align-items:flex-end;
     pointer-events:none;font-family:'Noto Sans KR','Apple SD Gothic Neo',system-ui,sans-serif;
+    opacity:0;visibility:hidden;transform:translateY(10px);
+    transition:opacity .2s cubic-bezier(.23,1,.32,1), transform .2s cubic-bezier(.23,1,.32,1), visibility 0s linear .2s;
   }
+  .abi-dock.shown{opacity:1;visibility:visible;transform:none;transition:opacity .2s cubic-bezier(.23,1,.32,1), transform .2s cubic-bezier(.23,1,.32,1), visibility 0s}
   .abi-dock.abi-nobar{bottom:calc(16px + env(safe-area-inset-bottom, 0px))}
+  @media print{.abi-dock{opacity:1!important;visibility:visible!important;transform:none!important}}
   .abi-trigger-row{display:flex;align-items:center;gap:6px;pointer-events:auto}
   .abi-chip{
     display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:999px;
@@ -375,7 +388,7 @@ const MINI_DIRECTOR_CSS = `
     .abi-q[data-answer]:hover{border-color:var(--accent)}
   }
   @media (prefers-reduced-motion: reduce){
-    .abi-panel,.abi-chip,.abi-trigger,.abi-q,.abi-close{transition:none !important}
+    .abi-panel,.abi-chip,.abi-trigger,.abi-q,.abi-close,.abi-dock{transition:none !important}
     .abi-bubble{animation:none !important}
   }
   @media print{.abi-dock{display:none !important}}

@@ -27,13 +27,15 @@
  * 사실형 운영 문구(당일 생산·예약제·정찰제 등)로 자동으로 채우고,
  * 수상·별점·후기·실적 같은 없는 사실은 절대 지어내지 않는다.
  *
- * 대표 사진 모드(v6.1 승계):
- *   photoMode 'custom' → 사장님이 올린 사진(data URL, ≤ MAX_INLINE_PHOTO)을 히어로에 인라인,
- *                        갤러리는 업종 기본 갤러리 사진 2장으로 채운다
- *   photoMode 'stock'  → 히어로·갤러리 모두 업종별 기본 사진(https://abi-biz.pages.dev/stock/*.webp)
- *   photoMode 'none'   → 사진 없이 글자만 (<html class="nophoto">, <img> 0개)
- *   지정 없음(레거시)  → 올린 사진이 있으면 custom, 없으면 기본 사진(stock)
- *   custom 인데 사진을 읽을 수 없으면 → 깨진 이미지 대신 기본 사진으로 폴백
+ * 대표 사진 모드 (v6.2.2 — 본인 사진 + 텍스트만):
+ *   photoMode 'custom' → 사장님이 올린 사진(data URL, ≤ MAX_INLINE_PHOTO)을 히어로에 인라인. 갤러리 사진 없음
+ *   photoMode 'none'   → 사진 없이 글자만 (<html class="nophoto">, <img> 0개) — 기본값
+ *   photoMode 'stock'  → v6.2.1 예전 값. 글자형('none')으로 안전하게 처리한다(업종 사진을 넣지 않는다)
+ *   지정 없음(레거시)  → 올린 사진이 있으면 custom, 없으면 글자만(none)
+ *   custom 인데 사진을 읽을 수 없으면 → 깨진 이미지 대신 글자형으로 폴백
+ *
+ * v6.2.2 — 업종 기본 사진(abi-biz.pages.dev/stock/*)은 더 이상 페이지에 넣지 않는다.
+ * 천 가지 만 가지 가게를 사진 세트로 덮을 수 없어서, 사장님 본인 사진과 글로만 짓는다.
  *
  * 모든 페이지에는 손님 검색·지도·AI 검색(ChatGPT·Perplexity 등)이 읽는
  * `LocalBusiness`(업종별 하위 타입) + `FAQPage` JSON-LD 구조화 데이터가 함께 들어간다.
@@ -54,148 +56,98 @@ export { MAX_INLINE_PHOTO };
 /** 사업자에게 공개하는 링크 — 푸터 `Powered by A·BI`의 목적지. */
 export const ABI_CREDIT_URL = 'https://ajak-75.github.io/';
 
-/** 승인된 업종별 기본 사진이 놓이는 정적 호스팅 경로 (Cloudflare Pages). */
-export const STOCK_PHOTO_BASE = 'https://abi-biz.pages.dev/stock';
-
 export type SalesPhotoMode = StoredPhotoMode;
 export type { SalesPhotoMode as PhotoMode };
 /** v6.2.1 — 02 화면의 '예약 가능?' · '주차 가능?' 원터치 칩 값. */
 export type ReserveChoice = StoredReserveChoice;
 export type ParkingChoice = StoredParkingChoice;
 
-export interface StockPhoto {
-  /** 파일 이름(확장자 없음) — stock/{key}.webp */
-  key: string;
-  url: string;
-  width: number;
-  height: number;
-  alt: string;
-  /** 카톡 링크 미리보기(og:image)용 JPEG — stock/{key}.jpg, 1200×630 (v6.1.1). */
-  ogUrl: string;
+/* ────────────────────────────────────────────────────────────────────────────
+ * v6.2.2 — 매장(store) 톤 안의 세부 업종 (해장국·한식·카페·베이커리·일반)
+ *
+ * 사장님이 적은 업종(kind)은 "일반음식점"처럼 두루뭉술할 때가 많다. 그래서
+ * 가게 이름 · 대표 메뉴 · 한 줄 소개 · 강점에서 **구체적인 단서를 먼저** 읽고,
+ * 두루뭉술한 업종 글은 마지막에 본다.
+ *   이름 → 메뉴 → (두루뭉술하지 않은) 업종 → 소개·강점 → (두루뭉술한) 업종
+ * "엄가네 시골집 뼈해장국"(이름) + "뼈다귀 해장국 10,000원"(메뉴) + "일반음식점"(업종)
+ *   → korean-soup (뚝배기 해장국 사진·문구)
+ * 업종·이름·메뉴 어디에도 음식 단서가 없는 가게(세탁소·철물점·문구점 …) → general
+ *   (사진 없이 깔끔한 글자형 — 빵·국 사진을 절대 넣지 않는다)
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+export type StoreSubtype = 'korean-soup' | 'korean' | 'cafe' | 'bakery' | 'general';
+
+/** 세부 업종별 단서 — 국물집(해장국·국밥·찌개)이 가장 구체적이고, 한식당이 가장 넓다. */
+const RE_KOREAN_SOUP =
+  /해장국|뼈해장국|뼈다귀|감자탕|순대국|국밥|설렁탕|곰탕|갈비탕|삼계탕|육개장|김치찌개|된장찌개|부대찌개|순두부|찌개|탕(?!수육)|전골|칼국수|수제비|만둣국|떡국|추어탕|내장탕|콩나물국밥/;
+const RE_CAFE = /카페|커피|원두|로스터리|라떼|아메리카노|찻집|티하우스|브런치|주스|스무디|음료|빙수/;
+const RE_BAKERY = /빵|베이커리|제과|케이크|디저트|도넛|크루아상|마카롱|타르트|베이글|호두과자|식빵|쿠키|파티세리|과자/;
+const RE_KOREAN =
+  /한식|백반|식당|일반음식점|음식점|밥집|정식|한정식|삼겹살|갈비|불고기|제육|비빔밥|냉면|국수|고기|구이|보쌈|족발|덮밥|돈가스|돈까스|분식|김밥|떡볶이|치킨|호프|포차|중식|중국집|중화요리|짜장|짬뽕|탕수육|일식|초밥|라멘|우동|횟집|생선|식육|떡집/;
+
+/** "일반음식점" · "식당" · "한식당" 처럼 업종만으로는 뭘 파는 집인지 알 수 없는 말. */
+const GENERIC_STORE_KIND = /^(일반\s*)?음식점$|^식당$|^한식(당|집|요리)?$|^음식$|^맛집$|^식당·음식점$|^음식점·식당$|^음식점\(일반\)$/;
+
+function matchStoreSubtype(text: string): Exclude<StoreSubtype, 'general'> | null {
+  const value = text.trim();
+  if (!value) return null;
+  if (RE_KOREAN_SOUP.test(value)) {
+    // 한 메뉴판에 국물 메뉴(찌개·탕…)와 삼겹살·비빔밥 같은 한식 메뉴가 함께 있으면
+    // 국물집이 아니라 일반 한식당이다 — 국물 단서를 걷어 내고 한식 단서가 남는지 본다.
+    const rest = value.replace(new RegExp(RE_KOREAN_SOUP.source, 'g'), ' ');
+    if (RE_KOREAN.test(rest)) return 'korean';
+    return 'korean-soup';
+  }
+  if (RE_CAFE.test(value)) return 'cafe';
+  if (RE_BAKERY.test(value)) return 'bakery';
+  if (RE_KOREAN.test(value)) return 'korean';
+  return null;
 }
 
-/** v6.2 갤러리 사진 — 4:5 세로(560×700) WebP, 텍스트·워터마크 없음. */
-export interface GalleryPhoto {
-  key: string;
-  url: string;
-  width: number;
-  height: number;
-  alt: string;
+/**
+ * 매장(store) 톤의 세부 업종을 정한다 — 이름 → 메뉴 → 구체적인 업종 → 소개·강점 → 두루뭉술한 업종 순.
+ * 아무 단서도 없는 빈 입력은 기존 기본(베이커리) 그대로, 음식과 무관한 업종이면 general.
+ */
+export function storeSubtypeOf(input: {
+  kind?: string;
+  businessName?: string;
+  tagline?: string;
+  menu?: string;
+  strengths?: string[];
+}): StoreSubtype {
+  const kind = (input.kind ?? '').replace(/\s+/g, ' ').trim();
+  const name = (input.businessName ?? '').trim();
+  const menu = (input.menu ?? '').trim();
+  const tagline = (input.tagline ?? '').trim();
+  const strengths = (input.strengths ?? []).join(' ').trim();
+  const kindIsGeneric = GENERIC_STORE_KIND.test(kind);
+
+  const fromName = matchStoreSubtype(name);
+  if (fromName) return fromName;
+  const fromMenu = matchStoreSubtype(menu);
+  if (fromMenu) return fromMenu;
+  if (kind && !kindIsGeneric) {
+    const fromKind = matchStoreSubtype(kind);
+    if (fromKind) return fromKind;
+  }
+  const fromCopy = matchStoreSubtype(tagline) ?? matchStoreSubtype(strengths);
+  if (fromCopy) return fromCopy;
+  if (kind && kindIsGeneric) {
+    const generic = matchStoreSubtype(kind);
+    if (generic) return generic;
+  }
+  if (!kind && !name && !menu && !tagline && !strengths) return 'bakery';
+  return 'general';
 }
 
-/** 업종별 기본 사진 — 4-up 승인 시트(abi-cpv2-4up-sheet)와 같은 사진. */
-export const STOCK_PHOTOS: Record<SalesTone, StockPhoto> = {
-  store: {
-    key: 'bakery',
-    url: `${STOCK_PHOTO_BASE}/bakery.webp`,
-    ogUrl: `${STOCK_PHOTO_BASE}/bakery.jpg`,
-    width: 780,
-    height: 840,
-    alt: '햇살 드는 나무 작업대 위 갓 구운 소금빵과 깜빠뉴',
-  },
-  pro: {
-    key: 'beauty',
-    url: `${STOCK_PHOTO_BASE}/beauty.webp`,
-    ogUrl: `${STOCK_PHOTO_BASE}/beauty.jpg`,
-    width: 720,
-    height: 960,
-    alt: '자연광이 드는 살롱 데스크 위 세라믹 화병과 뉴트럴 톤 용기들',
-  },
-  teacher: {
-    key: 'boutique',
-    url: `${STOCK_PHOTO_BASE}/boutique.webp`,
-    ogUrl: `${STOCK_PHOTO_BASE}/boutique.jpg`,
-    width: 780,
-    height: 585,
-    alt: '오후 햇살이 드는 선반 위 스톤웨어 머그와 마른 가지',
-  },
-  b2b: {
-    key: 'service',
-    url: `${STOCK_PHOTO_BASE}/service.webp`,
-    ogUrl: `${STOCK_PHOTO_BASE}/service.jpg`,
-    width: 960,
-    height: 600,
-    alt: '햇살 드는 밝은 거실, 흰 커튼과 원목 바닥',
-  },
+/** 세부 업종 한국어 이름 — 02 화면 미리보기 등에 쓴다. */
+export const STORE_SUBTYPE_LABELS: Record<StoreSubtype, string> = {
+  'korean-soup': '해장국·국밥',
+  korean: '한식당',
+  cafe: '카페',
+  bakery: '베이커리',
+  general: '일반 가게',
 };
-
-/** v6.2 — 업종별 5단락 랜딩 갤러리 2장 (4:5 · 560×700 WebP). */
-export const GALLERY_PHOTOS: Record<SalesTone, [GalleryPhoto, GalleryPhoto]> = {
-  store: [
-    {
-      key: 'bakery-gallery-1',
-      url: `${STOCK_PHOTO_BASE}/bakery-gallery-1.webp`,
-      width: 560,
-      height: 700,
-      alt: '참나무 접시 위에 담긴 갓 구운 소금빵',
-    },
-    {
-      key: 'bakery-gallery-2',
-      url: `${STOCK_PHOTO_BASE}/bakery-gallery-2.webp`,
-      width: 560,
-      height: 700,
-      alt: '햇살 드는 빵집 선반과 작업대 위의 바게트와 깜빠뉴',
-    },
-  ],
-  pro: [
-    {
-      key: 'beauty-gallery-1',
-      url: `${STOCK_PHOTO_BASE}/beauty-gallery-1.webp`,
-      width: 560,
-      height: 700,
-      alt: '자연광이 드는 살롱 거울과 트래버틴 트레이 위 세럼 병들',
-    },
-    {
-      key: 'beauty-gallery-2',
-      url: `${STOCK_PHOTO_BASE}/beauty-gallery-2.webp`,
-      width: 560,
-      height: 700,
-      alt: '햇살 드는 대리석 카운터 위 흰 타월과 세라믹 빗',
-    },
-  ],
-  teacher: [
-    {
-      key: 'boutique-gallery-1',
-      url: `${STOCK_PHOTO_BASE}/boutique-gallery-1.webp`,
-      width: 560,
-      height: 700,
-      alt: '흰 벽 선반 위 스톤웨어 도자기와 린넨 주머니',
-    },
-    {
-      key: 'boutique-gallery-2',
-      url: `${STOCK_PHOTO_BASE}/boutique-gallery-2.webp`,
-      width: 560,
-      height: 700,
-      alt: '오후 햇살 아래 놓인 크라프트 포장 상자와 자연색 리본',
-    },
-  ],
-  b2b: [
-    {
-      key: 'service-gallery-1',
-      url: `${STOCK_PHOTO_BASE}/service-gallery-1.webp`,
-      width: 560,
-      height: 700,
-      alt: '햇살 드는 거실, 밝은 원목 바닥과 회색 소파',
-    },
-    {
-      key: 'service-gallery-2',
-      url: `${STOCK_PHOTO_BASE}/service-gallery-2.webp`,
-      width: 560,
-      height: 700,
-      alt: '햇살 드는 창가 선반 위 흰 타월과 정리된 청소 도구',
-    },
-  ],
-};
-
-/** 업종(톤) 하나의 기본 사진. 알 수 없는 톤은 매장(베이커리) 기본 사진. */
-export function stockPhotoFor(tone: SalesTone): StockPhoto {
-  return STOCK_PHOTOS[tone] ?? STOCK_PHOTOS.store;
-}
-
-/** 업종(톤) 하나의 갤러리 사진 2장. */
-export function galleryPhotosFor(tone: SalesTone): [GalleryPhoto, GalleryPhoto] {
-  return GALLERY_PHOTOS[tone] ?? GALLERY_PHOTOS.store;
-}
 
 export interface SalesSiteInput {
   businessName: string;
@@ -218,7 +170,7 @@ export interface SalesSiteInput {
   /** Booking page link (네이버 예약, 캘린더, 폼 …). */
   booking: string;
   tone: SalesTone;
-  /** v6.1 — 대표 사진 모드. 없으면 사진 유무로 자동 판정(사진 없으면 기본 사진). */
+  /** v6.2.2 — 대표 사진 모드: 'custom'(본인 사진) · 'none'(글자만, 기본값). 예전 'stock' 은 'none' 으로 처리. */
   photoMode?: SalesPhotoMode;
   /** v6.2.1 — 예약 가능? 비어 있으면(미선택) 예약 안내를 숨긴다. */
   reserve?: ReserveChoice;
@@ -476,14 +428,14 @@ export function priceKrw(price: string | null | undefined): number | null {
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
- * 대표 사진 모드 — custom / stock / none
+ * 대표 사진 모드 — v6.2.2: 본인 사진(custom) 아니면 글자형(none)
+ *   · 업종 기본 사진(stock)은 없다 — 예전 'stock' 값은 'none' 으로 안전하게 처리한다.
  * ──────────────────────────────────────────────────────────────────────────── */
 
 export interface ResolvedSalesPhoto {
-  mode: SalesPhotoMode;
-  /** 페이지에 실제로 들어갈 사진 주소 — custom이면 data URL, stock이면 정적 URL. */
+  mode: 'custom' | 'none';
+  /** 페이지에 실제로 들어갈 사진 주소 — custom 이면 data URL, 글자형이면 null. */
   src: string | null;
-  stock: StockPhoto;
 }
 
 /** 인라인할 수 있는 사장님 사진인가 — data:image/… 이고 620KB 이하. */
@@ -493,23 +445,23 @@ export function isInlinePhoto(photo: string | null | undefined): photo is string
 
 /**
  * 실제로 페이지에 들어갈 사진을 정한다.
- *   'none'   → 글자만(nophoto)
- *   'custom' → 올린 사진(인라인 가능할 때) · 못 읽으면 기본 사진으로 폴백
- *   'stock'  → 업종 기본 사진
- *   없음     → 올린 사진이 있으면 custom, 없으면 기본 사진
+ *   'custom' → 올린 사진(인라인 가능할 때)만 히어로 사진. 못 읽으면 글자형
+ *   'none' · 'stock'(예전 값) · 없음 → 글자형(nophoto) — 단, 올린 사진이 인라인 가능하면 custom
  */
 export function resolveSalesPhoto(
-  input: Pick<SalesSiteInput, 'tone' | 'photoMode'>,
+  input: Pick<SalesSiteInput, 'tone' | 'photoMode'> & { storeSubtype?: StoreSubtype | null },
   photo?: string | null
 ): ResolvedSalesPhoto {
-  const stock = stockPhotoFor(input.tone);
-  const mode = input.photoMode;
-  if (mode === 'none') return { mode: 'none', src: null, stock };
-  if (mode === 'stock') return { mode: 'stock', src: stock.url, stock };
   const custom = isInlinePhoto(photo) ? photo : null;
-  if (custom) return { mode: 'custom', src: custom, stock };
-  // 'custom'인데 사진이 없거나 못 읽거나 너무 크면 깨진 이미지 대신 기본 사진.
-  return { mode: 'stock', src: stock.url, stock };
+  if (input.photoMode === 'custom') {
+    return custom ? { mode: 'custom', src: custom } : { mode: 'none', src: null };
+  }
+  if (input.photoMode === 'none' || input.photoMode === 'stock') {
+    // 'stock' 은 v6.2.1 예전 값 — 업종 사진을 넣지 않고 글자형으로.
+    return { mode: 'none', src: null };
+  }
+  // 지정 없음(레거시): 올린 사진이 있으면 custom, 없으면 글자만.
+  return custom ? { mode: 'custom', src: custom } : { mode: 'none', src: null };
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -542,7 +494,6 @@ interface SalesToneText {
   menuSub: string;
   menuNote: string;
   boardLabel: string;
-  galleryCaptions: [string, string];
   visitTitle: string;
   inviteAria: string;
   inviteSub: string;
@@ -574,7 +525,6 @@ const TONE_TEXT: Record<SalesTone, SalesToneText> = {
     menuSub: '매일 아침 오븐에서 나오는 대표 빵 세 가지.',
     menuNote: '인기 빵은 오후에 조기 품절될 수 있어 전화 예약을 권해 드려요.',
     boardLabel: '메뉴와 가격',
-    galleryCaptions: ['소금빵', '바게트 · 깜빠뉴'],
     visitTitle: '오시는 길',
     inviteAria: '전화 예약 안내',
     inviteSub: 'Fresh from the oven',
@@ -604,7 +554,6 @@ const TONE_TEXT: Record<SalesTone, SalesToneText> = {
     menuSub: '대표적인 시술 세 가지와 소요 시간.',
     menuNote: '예약금이나 소요 시간은 시술마다 달라요. 전화로 편하게 문의해 주세요.',
     boardLabel: '시술 메뉴와 가격',
-    galleryCaptions: ['살롱 공간', '정돈된 도구'],
     visitTitle: '방문 안내',
     inviteAria: '전화 예약 안내',
     inviteSub: 'Book your time',
@@ -634,7 +583,6 @@ const TONE_TEXT: Record<SalesTone, SalesToneText> = {
     menuSub: '손수 만드는 대표 작품 세 가지.',
     menuNote: '작품마다 만드는 시간이 달라요. 정확한 일정은 전화로 알려 드려요.',
     boardLabel: '대표 작품과 가격',
-    galleryCaptions: ['도자기 소품', '선물 포장'],
     visitTitle: '오시는 길',
     inviteAria: '방문 · 주문 문의 안내',
     inviteSub: 'Made by hand',
@@ -664,7 +612,6 @@ const TONE_TEXT: Record<SalesTone, SalesToneText> = {
     menuSub: '대표 서비스와 예상 비용.',
     menuNote: '현장 상황에 따라 비용이 달라질 수 있어요. 정확한 금액은 전화 상담으로 안내해 드려요.',
     boardLabel: '서비스와 예상 비용',
-    galleryCaptions: ['쾌적한 공간', '정돈된 도구'],
     visitTitle: '이용 안내',
     inviteAria: '전화 상담 안내',
     inviteSub: 'Get in touch',
@@ -701,8 +648,154 @@ const TONE_TEXT_NO_RESERVE: Partial<Record<SalesTone, Partial<SalesToneText>>> =
   },
 };
 
-/** 업종 기본 문구 — 예약 불가를 고른 업종은 예약을 약속하지 않는 문구로 바꿔 돌려준다. */
-function toneTextFor(tone: SalesTone, reserve: ReserveChoice | null): SalesToneText {
+/** v6.2.2 — 베이커리 말고 다른 매장 세부 업종의 문구. 빵·오븐·소금빵 같은 베이커리 말은 0. */
+const STORE_SUBTYPE_TEXT: Record<Exclude<StoreSubtype, 'bakery'>, SalesToneText> = {
+  'korean-soup': {
+    eyebrowPrefix: '매일 끓여내는 한 그릇',
+    defaultKind: '한식 · 해장국',
+    heroSubDefault: '정성껏 우려낸 뜨끈한 국물 한 그릇',
+    chipDefaults: ['매일 끓인 국물', '듬뿍 담은 건더기', '뜨끈한 한 그릇'],
+    pullDefault: '정성껏 우려낸 뜨끈한 한 그릇, 오늘도 든든하게.',
+    storyTitle: '이 집을 찾는 이유',
+    storyDefault: (name) =>
+      `${name} — 정성껏 국물을 우려내 뜨끈하게 내어 드리는 한식집입니다. 푸짐한 건더기와 정갈한 곁들임으로 매일 든든한 한 끼를 차려 드립니다.`,
+    promiseDefaults: [
+      { title: '매일 끓여낸 국물', body: '국물은 그날그날 정성껏 우려내 뜨끈하게 내어 드립니다.' },
+      { title: '푸짐한 건더기', body: '국물보다 건더기가 먼저 보이도록 넉넉하게 담아 드립니다.' },
+      { title: '정갈한 상차림', body: '깍두기와 김치, 공기밥까지 한 상에 정갈하게 차려 드립니다.' },
+    ],
+    menuEyebrow: 'Menu · Signature',
+    menuTitle: '대표 메뉴',
+    menuSub: '정성껏 우려내 따뜻하게 내어 드립니다.',
+    menuNote: '단체 주문·포장은 미리 전화 주시면 빠르게 준비해 드려요.',
+    boardLabel: '메뉴와 가격',
+    visitTitle: '오시는 길',
+    inviteAria: '전화 주문 안내',
+    inviteSub: 'Fresh from the pot',
+    inviteTitle: '오늘 한 끼는,<br>뜨끈한 국물 한 그릇',
+    inviteCtaLabel: '전화 주문하기',
+    primaryCta: '전화 주문',
+    secondaryCta: '메뉴 보기 ↓',
+    barCta: '전화 주문',
+    barAria: '빠른 전화 주문',
+  },
+  korean: {
+    eyebrowPrefix: '정성 가득한 한 끼',
+    defaultKind: '한식 · 일반음식점',
+    heroSubDefault: '매일 정갈하게 차려내는 집밥 한 상',
+    chipDefaults: ['정갈한 한 상', '집밥 같은 맛', '편안한 자리'],
+    pullDefault: '정성 가득한 한 끼, 매일 정갈하게 차려 냅니다.',
+    storyTitle: '이 집을 찾는 이유',
+    storyDefault: (name) =>
+      `${name} — 매일 정갈하게 한 상을 차려 내는 한식집입니다. 집밥처럼 편안한 메뉴를 넉넉하게 내어 드립니다.`,
+    promiseDefaults: [
+      { title: '매일 정갈한 한 상', body: '밥과 국, 반찬까지 한 상에 정갈하게 차려 드립니다.' },
+      { title: '집밥 같은 편안한 맛', body: '낯익고 편안한 한식 메뉴로 부담 없이 드실 수 있습니다.' },
+      { title: '넉넉한 한 끼', body: '양이 적지 않게, 배부르게 드실 수 있도록 담아 드립니다.' },
+    ],
+    menuEyebrow: 'Menu · Signature',
+    menuTitle: '대표 메뉴',
+    menuSub: '매일 정갈하게 준비해 대접합니다.',
+    menuNote: '단체 방문·포장은 미리 연락 주시면 편하게 준비해 드려요.',
+    boardLabel: '메뉴와 가격',
+    visitTitle: '오시는 길',
+    inviteAria: '전화 주문 안내',
+    inviteSub: 'Served with care',
+    inviteTitle: '오늘 한 끼는,<br>정성 가득한 한 상',
+    inviteCtaLabel: '전화 주문하기',
+    primaryCta: '전화 주문',
+    secondaryCta: '메뉴 보기 ↓',
+    barCta: '전화 주문',
+    barAria: '빠른 전화 주문',
+  },
+  cafe: {
+    eyebrowPrefix: '매일 내리는 한 잔',
+    defaultKind: '카페',
+    heroSubDefault: '신선한 원두와 정성으로 내리는 한 잔',
+    chipDefaults: ['신선한 원두', '매일 내리는 커피', '편안한 자리'],
+    pullDefault: '매일 내리는 한 잔, 잠깐의 여유를.',
+    storyTitle: '이 공간을 찾는 이유',
+    storyDefault: (name) =>
+      `${name} — 매일 신선한 원두로 한 잔씩 정성껏 내리는 동네 카페입니다. 잠깐 쉬어 갈 수 있는 편안한 자리를 준비해 두었습니다.`,
+    promiseDefaults: [
+      { title: '신선한 원두', body: '좋은 원두를 신선하게 관리해 한 잔씩 내립니다.' },
+      { title: '정성껏 내리는 커피', body: '주문하신 뒤에 한 잔씩 정성껏 내려 드립니다.' },
+      { title: '편안한 자리', body: '잠깐 쉬어 갈 수 있는 편안한 공간입니다.' },
+    ],
+    menuEyebrow: 'Menu · Signature',
+    menuTitle: '시그니처 메뉴',
+    menuSub: '신선한 원두와 정성으로 준비합니다.',
+    menuNote: '음료 포장·단체 주문은 전화로 문의해 주세요.',
+    boardLabel: '메뉴와 가격',
+    visitTitle: '오시는 길',
+    inviteAria: '전화 주문 안내',
+    inviteSub: 'Freshly brewed',
+    inviteTitle: '오늘의 한 잔,<br>잠깐의 여유와 함께',
+    inviteCtaLabel: '전화 주문하기',
+    primaryCta: '전화 주문',
+    secondaryCta: '메뉴 보기 ↓',
+    barCta: '전화 주문',
+    barAria: '빠른 전화 주문',
+  },
+  general: {
+    eyebrowPrefix: '매장 안내',
+    defaultKind: '동네 가게',
+    heroSubDefault: '필요하신 상품과 가격을 안내해 드립니다.',
+    chipDefaults: ['정직한 안내', '편안한 방문', '전화 문의'],
+    pullDefault: '가까운 동네에서, 필요한 것을 정직하게 안내합니다.',
+    storyTitle: '가게 소개',
+    storyDefault: (name) =>
+      `${name} — 동네에서 찾아오시기 편한 가게입니다. 궁금한 점은 전화나 방문으로 편하게 물어봐 주시면 성심껏 안내해 드립니다.`,
+    promiseDefaults: [
+      { title: '정직한 안내', body: '필요하신 것과 가격을 솔직하게 먼저 말씀드립니다.' },
+      { title: '편안한 방문', body: '모르는 것이 있으면 부담 없이 물어보실 수 있습니다.' },
+      { title: '전화 상담', body: '방문 전에 전화로 재고와 가격을 바로 확인하실 수 있어요.' },
+    ],
+    menuEyebrow: 'Products · Price',
+    menuTitle: '대표 상품',
+    menuSub: '필요하신 상품과 가격을 안내해 드립니다.',
+    menuNote: '재고·가격은 변동될 수 있어 방문 전 전화 문의가 가장 정확해요.',
+    boardLabel: '상품과 가격',
+    visitTitle: '오시는 길',
+    inviteAria: '전화 문의 안내',
+    inviteSub: 'Visit us',
+    inviteTitle: '궁금하시면,<br>전화 한 통 먼저',
+    inviteCtaLabel: '전화 문의하기',
+    primaryCta: '전화 문의',
+    secondaryCta: '상품 보기 ↓',
+    barCta: '전화 문의',
+    barAria: '빠른 전화 문의',
+  },
+};
+
+/** v6.2.2 — 세부 업종에서 '예약 불가(현장 방문)'를 고르면 예약을 약속하지 않는 문구로 바꿔 쓴다. */
+const STORE_SUBTYPE_NO_RESERVE: Record<Exclude<StoreSubtype, 'bakery'>, Partial<SalesToneText>> = {
+  'korean-soup': {
+    chipDefaults: ['매일 끓인 국물', '듬뿍 담은 건더기', '정갈한 상차림'],
+    promiseDefaults: [
+      { title: '매일 끓여낸 국물', body: '국물은 그날그날 정성껏 우려내 뜨끈하게 내어 드립니다.' },
+      { title: '푸짐한 건더기', body: '국물보다 건더기가 먼저 보이도록 넉넉하게 담아 드립니다.' },
+      { title: '꼼꼼한 포장', body: '들고 가시기 편하게 꼼꼼히 포장해 드립니다.' },
+    ],
+    menuNote: '대표 메뉴는 재료가 소진되면 일찍 마감될 수 있어요.',
+  },
+  korean: {
+    menuNote: '대표 메뉴는 재료가 소진되면 일찍 마감될 수 있어요.',
+  },
+  cafe: {
+    menuNote: '인기 음료는 재료가 소진되면 일찍 마감될 수 있어요.',
+  },
+  general: {},
+};
+
+/** 업종 기본 문구 — 세부 업종(store)과 예약 불가 선택을 반영해 돌려준다. */
+function toneTextFor(tone: SalesTone, reserve: ReserveChoice | null, subtype?: StoreSubtype | null): SalesToneText {
+  if (tone === 'store' && subtype && subtype !== 'bakery') {
+    const base = STORE_SUBTYPE_TEXT[subtype];
+    if (reserve !== 'no') return base;
+    const over = STORE_SUBTYPE_NO_RESERVE[subtype];
+    return over ? { ...base, ...over } : base;
+  }
   const base = TONE_TEXT[tone] ?? TONE_TEXT.store;
   if (reserve !== 'no') return base;
   const over = TONE_TEXT_NO_RESERVE[tone];
@@ -834,6 +927,108 @@ const FAQ_BASE: Record<SalesTone, ToneFaqBase> = {
   },
 };
 
+/** v6.2.2 — 베이커리 말고 다른 매장 세부 업종의 FAQ. 빵·오븐 이야기 0. */
+const STORE_SUBTYPE_FAQ: Record<Exclude<StoreSubtype, 'bakery'>, ToneFaqBase> = {
+  'korean-soup': {
+    reserveYes: {
+      q: '미리 전화로 예약할 수 있나요?',
+      a: '네, 가능합니다. 원하시는 시간과 메뉴를 말씀해 주시면 그 시간에 맞춰 미리 준비해 드려요. 단체 주문은 미리 연락 주시면 더 편해요.',
+    },
+    reserveNo: {
+      q: '예약을 받나요?',
+      a: '아니요, 예약 없이 오신 순서대로 주문과 자리 안내를 도와드려요. 방문 전에 전화로 영업 여부를 확인해 보셔도 좋아요.',
+    },
+    parking: PARKING_FAQ,
+    extraQ: '남은 음식은 어떻게 보관하나요?',
+    extraDefaultA: '국물과 건더기를 따로 담아 바로 식혀 냉장 보관하시고, 드실 때 충분히 끓여 데워 드시면 좋아요. 가급적 당일 안에 드시는 게 가장 맛있습니다.',
+    safe: [
+      {
+        q: '포장·식사 모두 가능한가요?',
+        a: '네, 매장에서 드시거나 포장해 가실 수 있어요. 포장을 원하시면 주문하실 때 말씀해 주세요.',
+      },
+      {
+        q: '국물에 어떤 재료가 들어가나요?',
+        a: '궁금하신 재료가 있으면 전화나 매장에서 편하게 물어봐 주세요. 알레르기가 있는 재료가 있으면 미리 말씀해 주시면 주문할 때 안내해 드려요.',
+      },
+    ],
+  },
+  korean: {
+    reserveYes: {
+      q: '미리 전화로 예약할 수 있나요?',
+      a: '네, 가능합니다. 원하시는 시간과 인원을 말씀해 주시면 자리를 미리 준비해 드려요.',
+    },
+    reserveNo: {
+      q: '예약을 받나요?',
+      a: '아니요, 예약 없이 오신 순서대로 안내해 드려요. 단체 방문은 미리 전화로 확인해 보시면 좋아요.',
+    },
+    parking: PARKING_FAQ,
+    extraQ: '남은 음식은 어떻게 보관하면 좋나요?',
+    extraDefaultA: '반찬과 국은 따로 담아 바로 식혀 냉장 보관하시면 다음 날도 드실 수 있어요. 가급적 당일 안에 드시는 게 가장 맛있습니다.',
+    safe: [
+      {
+        q: '포장이 되나요?',
+        a: '네, 드시고 남은 음식은 포장해 가실 수 있어요. 포장 용기가 필요하시면 주문하실 때 말씀해 주세요.',
+      },
+      {
+        q: '매운 음식은 못 먹는데 괜찮을까요?',
+        a: '메뉴마다 맛이 달라요. 매운 것을 못 드시면 주문하실 때 말씀해 주세요. 드실 수 있는 메뉴를 안내해 드려요.',
+      },
+    ],
+  },
+  cafe: {
+    reserveYes: {
+      q: '자리 예약이 되나요?',
+      a: '네, 전화로 미리 자리를 잡아 두실 수 있어요. 원하시는 날짜와 시간, 인원을 말씀해 주시면 가능한 시간을 알려 드려요.',
+    },
+    reserveNo: {
+      q: '예약 없이 방문해도 되나요?',
+      a: '네, 예약 없이 편하게 오시면 돼요. 자리가 붐빌 때는 잠시 기다리실 수 있어요.',
+    },
+    parking: PARKING_FAQ,
+    extraQ: '원두·음료 포장이 되나요?',
+    extraDefaultA: '네, 모든 음료는 포장해 가실 수 있어요. 미리 전화로 주문하시면 기다리지 않고 바로 받아 가실 수 있습니다.',
+    safe: [
+      {
+        q: '디카페인이나 다른 옵션도 되나요?',
+        a: '디카페인·시럽·얼음 양 같은 옵션은 주문하실 때 말씀해 주세요. 가능한 범위에서 맞춰 드립니다.',
+      },
+      {
+        q: '테이크아웃·단체 주문도 되나요?',
+        a: '네, 테이크아웃은 기본이고 단체 주문은 전화로 미리 문의해 주시면 수량과 시간을 맞춰 드려요.',
+      },
+    ],
+  },
+  general: {
+    reserveYes: {
+      q: '방문 예약을 받나요?',
+      a: '네, 전화로 방문 시간을 미리 잡아 두실 수 있어요. 원하시는 날짜와 시간을 말씀해 주시면 가능한 시간을 알려 드려요.',
+    },
+    reserveNo: {
+      q: '예약 없이 방문해도 되나요?',
+      a: '네, 예약 없이 편하게 방문해 주세요. 방문 전에 전화로 한 번 확인하시면 더 정확해요.',
+    },
+    parking: PARKING_FAQ,
+    extraQ: '재고나 가격은 어떻게 확인하나요?',
+    extraDefaultA: '재고와 가격은 변동될 수 있어 방문 전에 전화로 확인하시는 것이 가장 정확합니다. 전화로 상품 이름이나 용건을 말씀해 주시면 바로 안내해 드려요.',
+    safe: [
+      {
+        q: '어떤 상품을 취급하나요?',
+        a: '취급 상품은 가게마다 달라요. 궁금하신 상품이 있으면 전화로 문의해 주시면 있는지 바로 알려 드려요.',
+      },
+      {
+        q: '배달이나 택배도 되나요?',
+        a: '배달·택배 가능 여부는 가게마다 달라요. 전화로 문의해 주시면 가능한 방법을 바로 안내해 드려요.',
+      },
+    ],
+  },
+};
+
+/** 톤(세부 업종)에 맞는 FAQ 기본 문답 고르기. */
+function faqBaseFor(tone: SalesTone, subtype?: StoreSubtype | null): ToneFaqBase {
+  if (tone === 'store' && subtype && subtype !== 'bakery') return STORE_SUBTYPE_FAQ[subtype];
+  return FAQ_BASE[tone] ?? FAQ_BASE.store;
+}
+
 /** 사장님이 02 화면에서 고른 예약·주차·한 줄 안내 → FAQ 옵션. */
 export function faqOptionsOf(input: Pick<SalesSiteInput, 'reserve' | 'parking' | 'extraFaq'>): SalesFaqOptions {
   return {
@@ -849,8 +1044,8 @@ export function faqOptionsOf(input: Pick<SalesSiteInput, 'reserve' | 'parking' |
  *   · 사장님이 적은 '한 줄 자주 묻는 안내'는 업종별 질문(extraQ)의 답이 된다.
  *   · 남는 자리는 업종의 안전한 기본 문답(safe)으로 채운다.
  */
-export function salesFaqFor(tone: SalesTone, opts: SalesFaqOptions = {}): SalesFaq[] {
-  const base = FAQ_BASE[tone] ?? FAQ_BASE.store;
+export function salesFaqFor(tone: SalesTone, opts: SalesFaqOptions = {}, subtype?: StoreSubtype | null): SalesFaq[] {
+  const base = faqBaseFor(tone, subtype);
   const items: SalesFaq[] = [];
   if (opts.reserve === 'yes') items.push(base.reserveYes);
   else if (opts.reserve === 'no') items.push(base.reserveNo);
@@ -873,18 +1068,31 @@ const EXTRA_FAQ_PLACEHOLDER: Record<SalesTone, string> = {
   b2b: '예: 현장 확인 후 정확한 견적을 알려 드려요',
 };
 
+/** v6.2.2 — 매장 세부 업종별 '자주 묻는 질문 한 줄' 예시 (베이커리 말 0). */
+const STORE_SUBTYPE_FAQ_PLACEHOLDER: Record<Exclude<StoreSubtype, 'bakery'>, string> = {
+  'korean-soup': '예: 남은 국물은 바로 식혀 냉장 보관하시고 드실 때 충분히 끓여 드세요',
+  korean: '예: 남은 반찬은 바로 식혀 냉장 보관하시면 다음 날도 드실 수 있어요',
+  cafe: '예: 모든 음료 포장 가능하고 디카페인으로 바꾸실 수 있어요',
+  general: '예: 재고는 수시로 바뀌니 방문 전 전화로 확인해 주세요',
+};
+
 /** 02 화면의 접힌 칸이 쓰는 업종 기본값 — 강점 3줄 자리표시 · 자주 묻는 질문 · 한 줄 안내 예시. */
-export function salesToneDefaults(tone: SalesTone): {
+export function salesToneDefaults(tone: SalesTone, subtype?: StoreSubtype | null): {
   strengths: string[];
   faqQuestion: string;
   extraFaqPlaceholder: string;
 } {
-  const text = TONE_TEXT[tone] ?? TONE_TEXT.store;
-  const base = FAQ_BASE[tone] ?? FAQ_BASE.store;
+  const text = toneTextFor(tone, null, subtype);
+  const base = faqBaseFor(tone, subtype);
+  const storeSub = tone === 'store' ? subtype ?? 'bakery' : null;
+  const extraFaqPlaceholder =
+    storeSub && storeSub !== 'bakery'
+      ? STORE_SUBTYPE_FAQ_PLACEHOLDER[storeSub]
+      : EXTRA_FAQ_PLACEHOLDER[tone] ?? EXTRA_FAQ_PLACEHOLDER.store;
   return {
     strengths: text.promiseDefaults.map((p) => p.title),
     faqQuestion: base.extraQ,
-    extraFaqPlaceholder: EXTRA_FAQ_PLACEHOLDER[tone] ?? EXTRA_FAQ_PLACEHOLDER.store,
+    extraFaqPlaceholder,
   };
 }
 
@@ -916,12 +1124,33 @@ export function jsonForScript(value: unknown): string {
     .replace(/\u2029/g, '\\u2029');
 }
 
+/** v6.2.2 — 매장 세부 업종별 schema.org 타입 · 메뉴 이름. */
+const STORE_SUBTYPE_SCHEMA: Record<StoreSubtype, string> = {
+  'korean-soup': 'Restaurant',
+  korean: 'Restaurant',
+  cafe: 'CafeOrCoffeeShop',
+  bakery: 'Bakery',
+  general: 'LocalBusiness',
+};
+
+const STORE_SUBTYPE_MENU_NAME: Record<StoreSubtype, string> = {
+  'korean-soup': '대표 메뉴',
+  korean: '대표 메뉴',
+  cafe: '시그니처 메뉴',
+  bakery: '오늘의 빵',
+  general: '대표 상품',
+};
+
 /** FAQ 3문 → schema.org FAQPage 객체. 화면에 그린 문답과 글자까지 같다. */
-export function faqPageJsonLd(tone: SalesTone, opts: SalesFaqOptions = {}): Record<string, unknown> {
+export function faqPageJsonLd(
+  tone: SalesTone,
+  opts: SalesFaqOptions = {},
+  subtype?: StoreSubtype | null
+): Record<string, unknown> {
   return {
     '@type': 'FAQPage',
     '@id': '#faq',
-    mainEntity: salesFaqFor(tone, opts).map((item) => ({
+    mainEntity: salesFaqFor(tone, opts, subtype).map((item) => ({
       '@type': 'Question',
       name: item.q,
       acceptedAnswer: { '@type': 'Answer', text: item.a },
@@ -937,9 +1166,10 @@ export function localBusinessJsonLd(
   const name = input.businessName.trim() || copy.headline.trim();
   if (!name) return null;
   const tone: SalesTone = input.tone in SCHEMA_TYPE ? input.tone : 'store';
+  const subtype: StoreSubtype | null = tone === 'store' ? storeSubtypeOf(input) : null;
   const description = (copy.tagline.trim() || copy.intro.trim() || input.tagline.trim() || '').trim();
   const ld: Record<string, unknown> = {
-    '@type': SCHEMA_TYPE[tone],
+    '@type': tone === 'store' ? STORE_SUBTYPE_SCHEMA[subtype ?? 'bakery'] : SCHEMA_TYPE[tone],
     '@id': '#business',
     name,
   };
@@ -953,12 +1183,8 @@ export function localBusinessJsonLd(
   const hours = (input.hours ?? '').trim();
   if (hours) ld.openingHours = hours;
   // data URL 사진은 JSON-LD에 넣지 않는다(검색엔진이 못 읽고 페이지만 무거워진다).
-  if (photo.mode === 'stock' && photo.src) {
-    const g = galleryPhotosFor(tone);
-    ld.image = [photo.src, g[0].url, g[1].url];
-  }
 
-  const itemType = OFFER_ITEM_TYPE[tone];
+  const itemType = tone === 'store' ? (subtype === 'general' ? 'Product' : 'MenuItem') : OFFER_ITEM_TYPE[tone];
   const offers: Array<Record<string, unknown>> = [];
   for (const item of parseMenuItems(input.menu)) {
     const price = priceKrw(item.price);
@@ -971,11 +1197,11 @@ export function localBusinessJsonLd(
     });
   }
   if (offers.length > 0) {
-    if (tone === 'store') {
-      // 승인된 v3 bakery.html 과 같은 모양 — Bakery.hasMenu(Menu · MenuItem · Offer)
+    if (tone === 'store' && subtype !== 'general') {
+      // 승인된 v3 bakery.html 과 같은 모양 — Bakery/Restaurant/Cafe.hasMenu(Menu · MenuItem · Offer)
       ld.hasMenu = {
         '@type': 'Menu',
-        name: '오늘의 빵',
+        name: STORE_SUBTYPE_MENU_NAME[subtype ?? 'bakery'],
         hasMenuItem: offers.map((offer) => {
           const offered = offer.itemOffered as { name: string };
           return {
@@ -995,7 +1221,7 @@ export function localBusinessJsonLd(
   }
   return {
     '@context': 'https://schema.org',
-    '@graph': [ld, faqPageJsonLd(tone, faqOptionsOf(input))],
+    '@graph': [ld, faqPageJsonLd(tone, faqOptionsOf(input), subtype)],
   };
 }
 
@@ -1037,15 +1263,8 @@ const NO_PHOTO_SCRIPT =
   '<script>(function(){var d=document.documentElement;try{if(/[?&]photo=off\\b/.test(location.search))d.classList.add("nophoto");}catch(e){}var imgs=document.querySelectorAll("img.hero-img");for(var i=0;i<imgs.length;i++){if(imgs[i].complete&&imgs[i].naturalWidth===0)d.classList.add("nophoto");imgs[i].addEventListener("error",function(){d.classList.add("nophoto");});}})();</script>';
 
 function photoPicture(photo: ResolvedSalesPhoto, customAlt: string): string {
-  if (photo.mode === 'none' || !photo.src) return '';
-  if (photo.mode === 'custom') {
-    return `<picture><img class="hero-img" src="${esc(photo.src)}" alt="${esc(customAlt)}" decoding="async" fetchpriority="high"></picture>`;
-  }
-  const s = photo.stock;
-  return (
-    `<picture><source srcset="${esc(s.url)}" type="image/webp">` +
-    `<img class="hero-img" src="${esc(s.url)}" alt="${esc(s.alt)}" width="${s.width}" height="${s.height}" decoding="async" fetchpriority="high"></picture>`
-  );
+  if (photo.mode !== 'custom' || !photo.src) return '';
+  return `<picture><img class="hero-img" src="${esc(photo.src)}" alt="${esc(customAlt)}" decoding="async" fetchpriority="high"></picture>`;
 }
 
 interface PageHead {
@@ -1095,6 +1314,10 @@ ${ogImage}<title>${esc(o.title)}</title>
 
 interface RenderBits {
   tone: SalesTone;
+  /** v6.2.2 — store 톤의 세부 업종(다른 톤은 null). */
+  subtype: StoreSubtype | null;
+  /** v6.2.2 — 세부 업종·예약 선택까지 반영한 업종 문구 묶음. */
+  text: SalesToneText;
   name: string;
   headline: string;
   tagline: string;
@@ -1118,7 +1341,6 @@ interface RenderBits {
   naver: string;
   booking: string;
   photo: ResolvedSalesPhoto;
-  gallery: [GalleryPhoto, GalleryPhoto];
   faq: SalesFaq[];
   /** v6.2.1 — 예약·주차 선택(미선택 null)과 그때 실제로 화면 FAQ에 그려진 예약 답변 */
   reserve: ReserveChoice | null;
@@ -1132,12 +1354,19 @@ interface RenderBits {
   noPhoto: boolean;
 }
 
-function bitsOf(input: SalesSiteInput, copy: SalesCopy, photo: ResolvedSalesPhoto): RenderBits {
+function bitsOf(
+  input: SalesSiteInput,
+  copy: SalesCopy,
+  photo: ResolvedSalesPhoto,
+  subtypeOverride?: StoreSubtype | null
+): RenderBits {
   const tone: SalesTone = input.tone in TONE_TEXT ? input.tone : 'store';
+  const subtype: StoreSubtype | null =
+    tone === 'store' ? subtypeOverride ?? storeSubtypeOf(input) : null;
   const faqOpts = faqOptionsOf(input);
   const reserve = faqOpts.reserve ?? null;
   const parking = faqOpts.parking ?? null;
-  const text = toneTextFor(tone, reserve);
+  const text = toneTextFor(tone, reserve, subtype);
   const name = input.businessName.trim() || copy.headline.trim();
   const headline = copy.headline.trim() || name;
   const tagline = (copy.tagline.trim() || input.tagline.trim()).trim();
@@ -1157,7 +1386,7 @@ function bitsOf(input: SalesSiteInput, copy: SalesCopy, photo: ResolvedSalesPhot
     strengthItems[i] ? { ...strengthItems[i] } : { ...text.promiseDefaults[i] }
   );
   const chips: string[] = [0, 1, 2].map((i) => strengthItems[i]?.title ?? text.chipDefaults[i]);
-  const faq = salesFaqFor(tone, faqOpts);
+  const faq = salesFaqFor(tone, faqOpts, subtype);
   const reserveAnswer = reserve ? faq[0]?.a ?? null : null;
 
   const kind = (input.kind ?? '').trim() || text.defaultKind;
@@ -1165,6 +1394,8 @@ function bitsOf(input: SalesSiteInput, copy: SalesCopy, photo: ResolvedSalesPhot
 
   return {
     tone,
+    subtype,
+    text,
     name,
     headline,
     tagline,
@@ -1186,7 +1417,6 @@ function bitsOf(input: SalesSiteInput, copy: SalesCopy, photo: ResolvedSalesPhot
     naver: input.naver.trim(),
     booking: input.booking.trim(),
     photo,
-    gallery: galleryPhotosFor(tone),
     faq,
     reserve,
     parking,
@@ -1238,7 +1468,7 @@ function promisesOf(b: RenderBits): string {
 }
 
 function storySectionOf(b: RenderBits): string {
-  const text = toneTextFor(b.tone, b.reserve);
+  const text = b.text;
   return `  <!-- ============ 2 · STORY & 3 PROMISES ============ -->
   <section class="story" aria-labelledby="story-title">
     <blockquote class="pull">
@@ -1254,24 +1484,12 @@ ${promisesOf(b)}
   </section>`;
 }
 
-function galleryOf(b: RenderBits): string {
-  if (b.photo.mode === 'none') return '';
-  const text = toneTextFor(b.tone, b.reserve);
-  const figs = b.gallery
-    .map(
-      (g, i) =>
-        `      <figure>\n        <picture>\n          <source srcset="${esc(g.url)}" type="image/webp">\n          <img src="${esc(g.url)}" alt="${esc(g.alt)}" width="${g.width}" height="${g.height}" loading="lazy" decoding="async">\n        </picture>\n        <figcaption><span>${String(i + 1).padStart(2, '0')}</span>${esc(text.galleryCaptions[i])}</figcaption>\n      </figure>`
-    )
-    .join('\n');
-  return `    <div class="gallery">\n${figs}\n    </div>\n`;
-}
-
 /** 점선 리더 가격판 — 첫 항목에 BEST. 가격이 없는 항목은 가격·점선을 그리지 않는다. */
 function boardOf(b: RenderBits): string {
   if (b.items.length === 0) {
     return b.menu ? `\n    <p class="menu-text">${esc(b.menu)}</p>` : '';
   }
-  const text = toneTextFor(b.tone, b.reserve);
+  const text = b.text;
   const lis = b.items
     .map((it, i) => {
       const badge = i === 0 ? '<span class="badge">BEST</span>' : '';
@@ -1334,7 +1552,7 @@ function mapRowOf(address: string): string {
 }
 
 function inviteCardOf(b: RenderBits): string {
-  const text = toneTextFor(b.tone, b.reserve);
+  const text = b.text;
   let cta = '';
   if (b.tel) {
     const label = b.phone ? `${text.inviteCtaLabel} ${b.phone}` : text.inviteCtaLabel;
@@ -1349,7 +1567,7 @@ function inviteCardOf(b: RenderBits): string {
 }
 
 function visitSectionOf(b: RenderBits): string {
-  const text = toneTextFor(b.tone, b.reserve);
+  const text = b.text;
   const rows = factsRows(b);
   const facts = rows.length
     ? `    <dl class="facts">\n${rows
@@ -1373,7 +1591,7 @@ function footerOf(b: RenderBits): string {
 
 function barOf(b: RenderBits): string {
   if (!b.tel) return '';
-  const text = toneTextFor(b.tone, b.reserve);
+  const text = b.text;
   return `  <div class="bar" role="navigation" aria-label="${esc(text.barAria)}">
     <span class="bar-name">${esc(b.name)}</span>
     <a class="bar-cta" href="${esc(b.tel)}" target="_top">${esc(text.barCta)}</a>
@@ -1493,11 +1711,18 @@ function miniDirectorScriptOf(b: RenderBits): string {
   var ansBody = document.getElementById('abiAnsBody');
   var DATA = ${jsonForScript(data)};
   function isOpen() { return dock.classList.contains('open'); }
+  function updateShown() {
+    var y = window.pageYOffset || document.documentElement.scrollTop || 0;
+    dock.classList.toggle('shown', isOpen() || y > 110);
+  }
   function setOpen(open) {
     dock.classList.toggle('open', open);
     trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
     if (open) { panel.removeAttribute('inert'); } else { panel.setAttribute('inert', ''); }
+    updateShown();
   }
+  window.addEventListener('scroll', updateShown, { passive: true });
+  updateShown();
   triggerRow.addEventListener('click', function () { setOpen(!isOpen()); });
   closeBtn.addEventListener('click', function () { setOpen(false); trigger.focus(); });
   document.addEventListener('keydown', function (e) {
@@ -1527,12 +1752,12 @@ function miniDirectorScriptOf(b: RenderBits): string {
  * ──────────────────────────────────────────────────────────────────────────── */
 
 function renderBakery(b: RenderBits): string {
-  const text = toneTextFor('store', b.reserve);
+  const text = b.text;
   const head = pageHead({
     tone: 'store',
     title: b.title,
     desc: b.desc,
-    ogImage: b.photo.mode === 'stock' ? b.photo.stock.ogUrl : null,
+    ogImage: null,
     jsonLd: b.jsonLd,
     noPhoto: b.noPhoto,
   });
@@ -1540,12 +1765,12 @@ function renderBakery(b: RenderBits): string {
     ? ''
     : `    <figure class="hero-photo">\n      ${photoPicture(b.photo, `${b.name} 대표 사진`)}\n    </figure>\n`;
   return `${head}<body>
-<main class="page bakery" data-tone="store">
+<main class="page bakery" data-tone="store"${b.subtype ? ` data-subtype="${b.subtype}"` : ''}>
 
   <!-- ============ 1 · HERO ============ -->
   <header class="hero">
 ${photo}    <div class="hero-copy">
-      <p class="eyebrow">Fresh Daily · ${esc(b.kind)}</p>
+      <p class="eyebrow">${esc(text.eyebrowPrefix)} · ${esc(b.kind)}</p>
       <h1>${esc(b.headline)}</h1>
       <p class="hero-sub">${esc(b.heroSub)}</p>
 ${chipsOf(b)}${heroCtaOf(b, text)}${heroMetaOf(b)}    </div>
@@ -1558,7 +1783,7 @@ ${storySectionOf(b)}
     <p class="eyebrow">${esc(text.menuEyebrow)}</p>
     <h2 id="menu-title">${esc(text.menuTitle)}</h2>
     <p class="sec-sub">${esc(text.menuSub)}</p>
-${galleryOf(b)}${boardOf(b)}
+${boardOf(b)}
     <p class="menu-note">${esc(text.menuNote)}</p>
   </section>
 
@@ -1578,12 +1803,12 @@ ${NO_PHOTO_SCRIPT}${miniDirectorScriptOf(b)}
  * ──────────────────────────────────────────────────────────────────────────── */
 
 function renderBeauty(b: RenderBits): string {
-  const text = toneTextFor('pro', b.reserve);
+  const text = b.text;
   const head = pageHead({
     tone: 'pro',
     title: b.title,
     desc: b.desc,
-    ogImage: b.photo.mode === 'stock' ? b.photo.stock.ogUrl : null,
+    ogImage: null,
     jsonLd: b.jsonLd,
     noPhoto: b.noPhoto,
   });
@@ -1617,7 +1842,7 @@ ${storySectionOf(b)}
     <p class="eyebrow">${esc(text.menuEyebrow)}</p>
     <h2 id="menu-title">${esc(text.menuTitle)}</h2>
     <p class="sec-sub">${esc(text.menuSub)}</p>
-${galleryOf(b)}${boardOf(b)}
+${boardOf(b)}
     <p class="menu-note">${esc(text.menuNote)}</p>
   </section>
 
@@ -1637,12 +1862,12 @@ ${NO_PHOTO_SCRIPT}${miniDirectorScriptOf(b)}
  * ──────────────────────────────────────────────────────────────────────────── */
 
 function renderBoutique(b: RenderBits): string {
-  const text = toneTextFor('teacher', b.reserve);
+  const text = b.text;
   const head = pageHead({
     tone: 'teacher',
     title: b.title,
     desc: b.desc,
-    ogImage: b.photo.mode === 'stock' ? b.photo.stock.ogUrl : null,
+    ogImage: null,
     jsonLd: b.jsonLd,
     noPhoto: b.noPhoto,
   });
@@ -1675,7 +1900,7 @@ ${storySectionOf(b)}
     <p class="eyebrow">${esc(text.menuEyebrow)}</p>
     <h2 id="menu-title">${esc(text.menuTitle)}</h2>
     <p class="sec-sub">${esc(text.menuSub)}</p>
-${galleryOf(b)}${boardOf(b)}
+${boardOf(b)}
     <p class="menu-note">${esc(text.menuNote)}</p>
   </section>
 
@@ -1714,12 +1939,12 @@ function serviceTableOf(b: RenderBits): string {
 }
 
 function renderService(b: RenderBits): string {
-  const text = toneTextFor('b2b', b.reserve);
+  const text = b.text;
   const head = pageHead({
     tone: 'b2b',
     title: b.title,
     desc: b.desc,
-    ogImage: b.photo.mode === 'stock' ? b.photo.stock.ogUrl : null,
+    ogImage: null,
     jsonLd: b.jsonLd,
     noPhoto: b.noPhoto,
   });
@@ -1747,7 +1972,6 @@ ${storySectionOf(b)}
     <div class="sec-head"><span class="sec-idx">01</span><h2 id="menu-title">${esc(text.menuTitle)}</h2><span class="sec-en">Services</span></div>
     <p class="sec-sub">${esc(text.menuSub)}</p>
 ${serviceTableOf(b)}    <p class="menu-note">${esc(text.menuNote)}</p>
-${galleryOf(b)}
     <div class="subsec">
       <div class="sec-head"><span class="sec-idx">02</span><h2>진행 순서</h2><span class="sec-en">How it works</span></div>
       <p class="sec-sub">전화 한 통이면 이렇게 진행돼요.</p>
@@ -1790,8 +2014,12 @@ export function renderSalesSite(
   photo?: string | null
 ): string {
   const tone: SalesTone = input.tone in RENDERERS ? input.tone : 'store';
-  const resolved = resolveSalesPhoto({ tone, photoMode: input.photoMode }, photo ?? null);
-  const bits = bitsOf({ ...input, tone }, copy, resolved);
+  const subtype = tone === 'store' ? storeSubtypeOf(input) : null;
+  const resolved = resolveSalesPhoto(
+    { tone, photoMode: input.photoMode, storeSubtype: subtype },
+    photo ?? null
+  );
+  const bits = bitsOf({ ...input, tone }, copy, resolved, subtype);
   return RENDERERS[tone](bits);
 }
 

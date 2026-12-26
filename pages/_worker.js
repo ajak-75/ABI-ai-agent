@@ -11,16 +11,16 @@
  *   GET  /health                                        → { ok, kv }
  *   GET  /{id}                                          → 손님에게 보이는 가게 홈페이지
  *   GET  /{id}/cover                                    → 카톡·문자 미리보기 이미지 (1200×630)
- *   GET  /stock/{bakery|beauty|boutique|service}.webp   → v6.1 업종별 기본 사진 (정적 자산)
- *   GET  /stock/{tone}-gallery-{1,2}.webp               → v6.2 5단락 랜딩 갤러리 사진 (4:5, 560×700)
- *   GET  /stock/{bakery|beauty|boutique|service}.jpg    → v6.1.1 기본 사진 og:image용 JPEG (1200×630)
+ *   GET  /stock/{bakery|beauty|boutique|service}.webp   → v6.1 업종별 기본 사진 (정적 자산 — v6.2.2부터 새 페이지에는 쓰지 않음, 예전 페이지 호환용)
+ *   GET  /stock/…gallery….webp / {subtype}.jpg / {subtype}.webp → v6.2.2 이전 버전 페이지 호환용 (더 이상 새 페이지에 넣지 않는다)
  *   GET  /                                              → 안내 페이지
  */
 const MAX_HTML_BYTES = 900 * 1024;
 const MAX_COVER_BYTES = 1_500 * 1024;
 const DAILY_PUBLISH_LIMIT = 120;
 
-/** v6.1 — 승인된 업종별 기본 사진 4종 (pages/stock/*.webp) + v6.1.1 og:image용 JPEG 4종 + v6.2 갤러리 8종. */
+/** v6.1 — 업종별 기본 사진 4종 + v6.2 갤러리 8종. v6.2.2 페이지에는 더 이상 쓰지 않지만(v6.2.2 = 본인 사진 + 글자형)
+ * 예전에 발급된 KV 페이지들이 /stock/* 를 가리키므로 계속 서빙한다. */
 const STOCK_TONES = ['bakery', 'beauty', 'boutique', 'service'];
 const STOCK_FILES = new Set([
   ...STOCK_TONES.map((tone) => `${tone}.webp`),
@@ -135,9 +135,11 @@ function decorate(html, id, origin, hasCover, coverExtension, updatedAt) {
   //   1) 페이지에 이미 og:image가 있으면(기본 사진 페이지의 stock/*.jpg) 그대로 대표로 둔다.
   //   2) 없으면(내 사진·글자만) 커버(있으면, 1200×630 JPEG) → 없으면 업종 기본 사진 JPEG.
   const hasOgImage = /<meta[^>]+property=["']og:image["']/i.test(html);
-  const toneMatch = html.match(/class=["'][^"']*\bpage\s+(bakery|beauty|boutique|service)\b/i);
-  const stockFallback = toneMatch ? `${origin}/stock/${toneMatch[1].toLowerCase()}.jpg` : '';
-  const imageUrl = hasOgImage ? '' : hasCover ? coverUrl : stockFallback;
+  // v6.2.2 — 본인 사진 + 텍스트만.
+  //   1) 페이지에 이미 og:image가 있으면(예전 버전 페이지) 그대로 둔다.
+  //   2) 사장님이 올린 사진이 있으면 그 커버(coverUrl, 1200×630 JPEG)를 쓴다.
+  //   3) 올린 사진이 없으면 og:image 를 넣지 않는다 — 빵·국 같은 업종 기본 사진을 절대 끼워 넣지 않는다.
+  const imageUrl = hasOgImage ? '' : hasCover ? coverUrl : '';
   const extra = [
     `<meta property="og:url" content="${pageUrl}" />`,
     imageUrl ? `<meta property="og:image" content="${imageUrl}" />` : '',

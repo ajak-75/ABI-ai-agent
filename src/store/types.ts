@@ -224,7 +224,7 @@ export function isMarketingKind(kind: DocumentKind): boolean {
 /** 업종 톤 — the four voices the 1-page sales site can speak in. */
 export type SalesTone = 'store' | 'teacher' | 'b2b' | 'pro';
 
-/** v6.1 — 대표 사진 모드: 내 사진 / 기본 사진 / 글자만. */
+/** 대표 사진 모드 — v6.2.2: 'custom'(내 사진) / 'none'(글자만, 기본값). 예전 'stock' 값은 글자형으로 처리한다. */
 export type SalesPhotoMode = 'custom' | 'stock' | 'none';
 
 /** v6.2.1 — 02 화면의 '예약 가능?' 원터치 칩. 비어 있으면(미선택) 예약 안내를 숨긴다. */

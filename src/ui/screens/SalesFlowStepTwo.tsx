@@ -24,8 +24,12 @@ import {
   MAX_INLINE_PHOTO,
   PHOTO_RETRY_TARGET,
 } from '../../docs/photoResize';
-import { salesToneDefaults, stockPhotoFor } from '../../docs/salesTemplate';
-import { SALES_TONE_LABELS } from '../../store/types';
+import {
+  salesToneDefaults,
+  storeSubtypeOf,
+  type StoreSubtype,
+} from '../../docs/salesTemplate';
+import type { SalesTone } from '../../store/types';
 import { colors, fitHeadlineSize, fonts, HEADLINE_EM, HEADLINE_MAX_SCALE, v6Type } from '../../theme';
 import { DirectorCharacter } from '../components/DirectorCharacter';
 import { FlowHeader } from '../components/FlowHeader';
@@ -49,12 +53,13 @@ interface SalesFlowStepTwoProps {
 }
 
 const PHOTO_MODES = [
-  { key: 'custom', label: '내 사진' },
-  { key: 'stock', label: '기본 사진' },
-  { key: 'none', label: '글자만' },
+  { key: 'custom', label: '내 사진 올리기' },
+  { key: 'none', label: '사진 없이 글자로만' },
 ] as const;
 
-const STOCK_FALLBACK_NOTE = '사진 없이도 깔끔한 기본 사진으로 만들어집니다.';
+/** v6.2.2 — 본인 사진 + 텍스트만. 업종 기본 사진(예전 '기본 사진')은 완전히 빠졌다. */
+const PHOTO_HELPER = '가게·대표 메뉴 사진이 있으면 넣어 주세요. 없으면 깔끔한 글자형으로 만들어요.';
+const PHOTO_FALLBACK_NOTE = '사진 없이 깔끔한 글자형으로 만들어집니다.';
 
 /** v6.2.1 — 접힌 칸의 예약·주차 원터치 칩 (미선택이면 안내를 숨긴다). */
 const RESERVE_CHOICES: Array<{ key: StoreFormValues['reserve']; label: string }> = [
@@ -69,12 +74,40 @@ const PARKING_CHOICES: Array<{ key: StoreFormValues['parking']; label: string }>
   { key: 'paid', label: '인근 유료 주차' },
 ];
 
+/** v6.2.2 — 입력 칸 예시도 업종·세부 업종을 따라간다 (해장국집에 "소금빵" 예시가 뜨지 않도록). */
+const TONE_INTRO_PLACEHOLDERS: Record<SalesTone, string> = {
+  store: '예: 매일 아침 빵을 구워요',
+  pro: '예: 1:1 예약제 살롱이에요',
+  teacher: '예: 손으로 만든 그릇과 꽃을 팝니다',
+  b2b: '예: 에어컨 청소·수리를 합니다',
+};
+const TONE_MENU_PLACEHOLDERS: Record<SalesTone, string> = {
+  store: '예: 소금빵 3,500원',
+  pro: '예: 시술명 50,000원',
+  teacher: '예: 작품명 30,000원',
+  b2b: '예: 서비스명 50,000원',
+};
+const STORE_INTRO_PLACEHOLDERS: Record<StoreSubtype, string> = {
+  'korean-soup': '예: 매일 뼈를 우려낸 해장국',
+  korean: '예: 매일 정갈한 한식을 차려요',
+  cafe: '예: 매일 원두를 내려요',
+  bakery: '예: 매일 아침 빵을 구워요',
+  general: '예: 동네에서 필요한 것을 안내해요',
+};
+const STORE_MENU_PLACEHOLDERS: Record<StoreSubtype, string> = {
+  'korean-soup': '예: 뼈 해장국 10,000원',
+  korean: '예: 삼겹살 15,000원',
+  cafe: '예: 아메리카노 4,000원',
+  bakery: '예: 소금빵 3,500원',
+  general: '예: 대표 상품 10,000원',
+};
+
 /**
  * 02 / 03 — 기본 정보만 알려 주세요 (v6.1.1).
  *
  * 이름 하나만 있으면 나머지는 영업본부장이 채운다. 전화번호·한 줄 소개는 선택,
  * 업종·주소·영업시간·대표 메뉴는 `더 적기 ⌄` 안에 접어 둔다.
- * 대표 사진은 이 화면에서 바로 보이게 올렸다(v6.1) — 내 사진 / 기본 사진 / 글자만.
+ * 대표 사진은 이 화면에서 바로 보이게 올렸다(v6.1) — v6.2.2: 내 사진 올리기 / 사진 없이 글자로만.
  * 올린 사진은 자동으로 긴 변 1200px 이하·JPEG로 줄이고, 그래도 580KB를 넘으면
  * 한 번 더 줄여서 base64 인라인 한도(620KB) 안에 반드시 들어오게 한다.
  */
@@ -102,11 +135,25 @@ export function SalesFlowStepTwo({
   const subLineHeight = Math.round(subSize * (30 / 21));
 
   const tone = toneFromKind(values.kind);
-  const stock = stockPhotoFor(tone);
-  const stockLabel = SALES_TONE_LABELS[tone];
-  const photoMode = values.photoMode;
-  // v6.2.1 — 업종 기본값(강점 3줄 자리표시 · 질문 제목 · 한 줄 안내 예시)
-  const toneDefaults = salesToneDefaults(tone);
+  // v6.2.2 — 매장(store)은 이름·메뉴·소개 글에서 세부 업종을 바로 읽는다(해장국·한식·카페·베이커리·일반).
+  const subtype: StoreSubtype | null =
+    tone === 'store'
+      ? storeSubtypeOf({
+          kind: values.kind,
+          businessName: values.name,
+          tagline: values.intro,
+          menu: values.menu,
+          strengths: values.strengths,
+        })
+      : null;
+  // v6.2.2 — 'stock'(예전 기본 사진)은 화면에서도 글자형(none)으로 취급한다.
+  const photoMode: 'custom' | 'none' = values.photoMode === 'custom' ? 'custom' : 'none';
+  // v6.2.1 · v6.2.2 — 업종·세부 업종 기본값(강점 3줄 자리표시 · 질문 제목 · 한 줄 안내 예시)
+  const toneDefaults = salesToneDefaults(tone, subtype);
+  const introPlaceholder =
+    tone === 'store' && subtype ? STORE_INTRO_PLACEHOLDERS[subtype] : TONE_INTRO_PLACEHOLDERS[tone];
+  const menuPlaceholder =
+    tone === 'store' && subtype ? STORE_MENU_PLACEHOLDERS[subtype] : TONE_MENU_PLACEHOLDERS[tone];
 
   /** 고른 사진을 단계별로 줄인다: 1200px·0.78 → (580KB 넘으면) 960px·0.68 → 800px·0.6. */
   const shrinkPhoto = async (asset: ImagePicker.ImagePickerAsset): Promise<string | null> => {
@@ -140,15 +187,15 @@ export function SalesFlowStepTwo({
       // ImageManipulator로 다시 저장하면 EXIF(GPS·촬영 정보)는 사라진다.
       const dataUrl = await shrinkPhoto(asset);
       if (!dataUrl) {
-        onChange({ photo: null, photoMode: 'stock' });
-        setPhotoError(`사진이 너무 커서 기본 사진으로 넣었어요. ${STOCK_FALLBACK_NOTE}`);
+        onChange({ photo: null, photoMode: 'none' });
+        setPhotoError(`사진이 너무 커서 넣지 못했어요. ${PHOTO_FALLBACK_NOTE}`);
         return;
       }
       onChange({ photo: dataUrl, photoMode: 'custom' });
       setPhotoError(null);
     } catch {
-      onChange({ photo: null, photoMode: 'stock' });
-      setPhotoError(`사진을 줄이지 못해 기본 사진으로 넣었어요. ${STOCK_FALLBACK_NOTE}`);
+      onChange({ photo: null, photoMode: 'none' });
+      setPhotoError(`사진을 줄이지 못해 넣지 못했어요. ${PHOTO_FALLBACK_NOTE}`);
     } finally {
       setPhotoBusy(false);
     }
@@ -159,7 +206,7 @@ export function SalesFlowStepTwo({
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        setPhotoError(`사진을 넣으려면 사진 접근을 허용해 주세요. ${STOCK_FALLBACK_NOTE}`);
+        setPhotoError(`사진을 넣으려면 사진 접근을 허용해 주세요. ${PHOTO_FALLBACK_NOTE}`);
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -172,15 +219,15 @@ export function SalesFlowStepTwo({
       if (result.canceled) return;
       const asset = result.assets?.[0];
       if (!asset?.uri) {
-        setPhotoError(`사진을 읽지 못했습니다. 다른 사진으로 다시 시도해 주세요. ${STOCK_FALLBACK_NOTE}`);
+        setPhotoError(`사진을 읽지 못했습니다. 다른 사진으로 다시 시도해 주세요. ${PHOTO_FALLBACK_NOTE}`);
         return;
       }
       await applyAsset(asset);
     } catch (caught) {
       setPhotoError(
         caught instanceof Error
-          ? `${caught.message} ${STOCK_FALLBACK_NOTE}`
-          : `사진을 불러오지 못했습니다. ${STOCK_FALLBACK_NOTE}`
+          ? `${caught.message} ${PHOTO_FALLBACK_NOTE}`
+          : `사진을 불러오지 못했습니다. ${PHOTO_FALLBACK_NOTE}`
       );
     }
   };
@@ -190,7 +237,7 @@ export function SalesFlowStepTwo({
     try {
       const permission = await ImagePicker.requestCameraPermissionsAsync();
       if (!permission.granted) {
-        setPhotoError(`카메라 권한을 허용하면 바로 찍어서 넣을 수 있어요. ${STOCK_FALLBACK_NOTE}`);
+        setPhotoError(`카메라 권한을 허용하면 바로 찍어서 넣을 수 있어요. ${PHOTO_FALLBACK_NOTE}`);
         return;
       }
       const result = await ImagePicker.launchCameraAsync({
@@ -203,15 +250,15 @@ export function SalesFlowStepTwo({
       if (result.canceled) return;
       const asset = result.assets?.[0];
       if (!asset?.uri) {
-        setPhotoError(`사진을 읽지 못했습니다. 다시 찍어 주세요. ${STOCK_FALLBACK_NOTE}`);
+        setPhotoError(`사진을 읽지 못했습니다. 다시 찍어 주세요. ${PHOTO_FALLBACK_NOTE}`);
         return;
       }
       await applyAsset(asset);
     } catch (caught) {
       setPhotoError(
         caught instanceof Error
-          ? `${caught.message} ${STOCK_FALLBACK_NOTE}`
-          : `카메라를 열지 못했습니다. 사진을 안 올려도 기본 사진으로 만들어집니다.`
+          ? `${caught.message} ${PHOTO_FALLBACK_NOTE}`
+          : `카메라를 열지 못했습니다. 사진을 안 올려도 글자형으로 만들어집니다.`
       );
     }
   };
@@ -223,8 +270,8 @@ export function SalesFlowStepTwo({
 
   const clearPhoto = () => {
     setPhotoError(null);
-    // 지운 뒤에는 빈 화면이 아니라 업종 기본 사진으로 돌아간다.
-    onChange({ photo: null, photoMode: 'stock' });
+    // 지운 뒤에는 빈 화면이 아니라 글자형(사진 없이)으로 돌아간다.
+    onChange({ photo: null, photoMode: 'none' });
   };
 
   const field = (
@@ -317,7 +364,7 @@ export function SalesFlowStepTwo({
               maxLength: 20,
               testID: 'v6-phone-input',
             })}
-            {field('intro', '한 줄 소개', '예: 매일 아침 빵을 구워요', {
+            {field('intro', '한 줄 소개', introPlaceholder, {
               maxLength: 60,
               testID: 'v6-intro-input',
             })}
@@ -329,6 +376,9 @@ export function SalesFlowStepTwo({
               <Text style={styles.label}>대표 사진</Text>
               <Text style={styles.opt}>선택</Text>
             </View>
+            <Text style={styles.previewHint} testID="v6-photo-helper">
+              {PHOTO_HELPER}
+            </Text>
 
             <View style={styles.modeRow} accessibilityRole="tablist">
               {PHOTO_MODES.map((mode) => {
@@ -354,24 +404,6 @@ export function SalesFlowStepTwo({
                 );
               })}
             </View>
-
-            {photoMode === 'stock' ? (
-              <View style={styles.previewRow} testID="v6-photo-stock-preview">
-                <Image
-                  source={{ uri: stock.url }}
-                  style={styles.photoThumb}
-                  resizeMode="cover"
-                  accessibilityLabel={`${stockLabel} 기본 사진 미리보기`}
-                />
-                <View style={styles.previewCol}>
-                  <Text style={styles.previewTitle}>{stockLabel} 기본 사진</Text>
-                  <Text style={styles.previewHint}>
-                    사진을 안 올려도 이 사진이 광고페이지에 그대로 들어가요. 업종을 바꾸면 사진도
-                    바뀝니다.
-                  </Text>
-                </View>
-              </View>
-            ) : null}
 
             {photoMode === 'custom' ? (
               values.photo ? (
@@ -427,8 +459,8 @@ export function SalesFlowStepTwo({
                     </Pressable>
                   </View>
                   <Text style={styles.previewHint}>
-                    사진은 자동으로 가볍게 줄여서(긴 변 1200px 이하) 넣어요. 고르지 않으면 기본
-                    사진으로 깔끔하게 만듭니다.
+                    사진은 자동으로 가볍게 줄여서(긴 변 1200px 이하) 넣어요. 고르지 않으면 글자형으로
+                    깔끔하게 만듭니다.
                   </Text>
                 </View>
               )
@@ -436,7 +468,7 @@ export function SalesFlowStepTwo({
 
             {photoMode === 'none' ? (
               <Text style={styles.previewHint} testID="v6-photo-none-hint">
-                사진 없이 글자만으로 깔끔하게 만듭니다.
+                사진 없이 글자만으로 깔끔한 광고페이지를 만듭니다.
               </Text>
             ) : null}
 
@@ -467,7 +499,7 @@ export function SalesFlowStepTwo({
             </Pressable>
             {moreOpen ? (
               <View style={styles.morePanel} testID="v6-more-panel">
-                {field('kind', '업종', '예: 베이커리', {
+                {field('kind', '업종', '예: 베이커리 · 한식당 · 카페', {
                   maxLength: 30,
                   testID: 'v6-kind-input',
                 })}
@@ -479,7 +511,7 @@ export function SalesFlowStepTwo({
                   maxLength: 40,
                   testID: 'v6-hours-input',
                 })}
-                {field('menu', '대표 메뉴', '예: 소금빵 3,500원', {
+                {field('menu', '대표 메뉴', menuPlaceholder, {
                   maxLength: 60,
                   testID: 'v6-menu-input',
                 })}

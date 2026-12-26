@@ -7,7 +7,7 @@
  *   - 링크·전화 도우미, 사장님 말 그대로의 기본 문구
  *   - 4종 5단락 랜딩 구조(히어로 → 스토리·약속 → 갤러리·BEST 메뉴판 → FAQ → 방문·마감)
  *     와 업종 라우팅(toneFromKind)
- *   - 대표 사진 모드 custom / stock(기본 사진) / none(글자만) + 갤러리 2장 + 레거시 폴백
+ *   - v6.2.2 대표 사진 모드: 본인 사진(custom) + 글자형(none, 기본값). 업종 기본 사진(stock) 0
  *   - LocalBusiness + FAQPage JSON-LD(GEO) — 화면 FAQ 문답과 글자까지 일치, </script> 주입 차단
  *   - 지도 버튼은 주소가 있을 때만(가짜 주소 링크 0)
  *   - 사장님 입력 XSS 이스케이프, description·og 메타
@@ -26,12 +26,10 @@ const {
   parseMenuItems,
   priceKrw,
   resolveSalesPhoto,
-  stockPhotoFor,
-  galleryPhotosFor,
-  STOCK_PHOTOS,
-  GALLERY_PHOTOS,
   salesFaqFor,
-  STOCK_PHOTO_BASE,
+  salesToneDefaults,
+  storeSubtypeOf,
+  STORE_SUBTYPE_LABELS,
   MAX_INLINE_PHOTO,
   ABI_CREDIT_URL,
   jsonForScript,
@@ -187,7 +185,7 @@ check('four architectures share the 5-section landing spine with distinct hero i
     // 5단락: 히어로·인용 스트립·약속 3·갤러리·BEST 메뉴판·FAQ 3문·사실 표·지도·마감 카드
     assert.ok(html.includes('class="pull"') && html.includes('class="pull-text"'), `${name}: quote strip`);
     assert.strictEqual((html.match(/class="p-no"/g) || []).length, 3, `${name}: three promises`);
-    assert.ok(html.includes('class="gallery"'), `${name}: 2-col gallery`);
+    assert.ok(!html.includes('class="gallery"'), `${name}: no stock gallery`);
     assert.ok(html.includes('class="badge">BEST<'), `${name}: BEST mark on first item`);
     assert.ok(
       html.includes('class="m-dots"') || html.includes('<table class="svc"'),
@@ -203,7 +201,8 @@ check('four architectures share the 5-section landing spine with distinct hero i
   }
 
   // 업종 고유 히어로 아이덴티티
-  assert.ok(store.includes('Fresh Daily') && store.includes('오늘의 빵') && store.includes('class="hero-photo"'));
+  assert.ok(store.includes('Fresh Daily') && store.includes('오늘의 빵'));
+  assert.ok(!store.includes('class="hero-photo"'), 'text-only hero when no owner photo');
   assert.ok(store.includes('>전화 주문</a>'), 'espresso sticky bar CTA');
 
   assert.ok(pro.includes('class="rail"') && pro.includes('class="arch"') && pro.includes('class="arch-mark"'));
@@ -295,35 +294,25 @@ check('empty page still renders without broken sections and never links a dummy 
   assert.ok(!html.includes('class="map-row"'), 'no map buttons without an address');
   assert.ok(!html.includes('map.naver.com'), 'no naver map link without an address');
   assert.ok(!html.includes('map.kakao.com'), 'no kakao map link without an address');
-  assert.ok(html.includes('class="nophoto"') === false, 'stock photo still used by default');
+  assert.ok(/class="[^"]*\bnophoto\b/.test(html), 'text-only page by default');
   assert.ok(html.includes('class="invite"'), 'closing invite card still renders');
   assert.ok(html.includes('class="chipDefaults"') === false);
   assert.ok(html.includes('>1:1 상담<'), 'industry chip defaults fill empty strengths');
 });
 
-/* ── 대표 사진 모드 ──────────────────────────────────────────────────── */
+/* ── 대표 사진 모드 (v6.2.2 — 본인 사진 + 텍스트만) ───────────────────── */
 
-check('default (no photo, no mode) automatically shows the curated stock photo', () => {
+check('default (no photo, no mode) is a text-only page: nophoto, zero images, no og:image, zero stock URLs', () => {
   for (const tone of ['store', 'pro', 'teacher', 'b2b']) {
     const html = render({ ...baseInput, tone });
-    const stock = STOCK_PHOTOS[tone];
-    assert.ok(stock.url.startsWith(`${STOCK_PHOTO_BASE}/`), `${tone} url`);
-    assert.ok(html.includes(`src="${stock.url}"`), `${tone} stock img`);
-    // v6.1.1 — og:image는 1200×630 JPEG 한 장(stock/*.jpg). 카톡 스크래퍼 호환.
-    assert.ok(html.includes(`<meta property="og:image" content="${stock.ogUrl}">`), `${tone} og:image`);
-    assert.ok(stock.ogUrl.endsWith('.jpg'), `${tone} og:image jpeg`);
-    assert.strictEqual((html.match(/property="og:image"/g) || []).length, 1, `${tone} single og:image`);
-    assert.ok(html.includes('<meta property="og:image:width" content="1200">'), `${tone} og:image:width`);
-    assert.ok(html.includes('<meta property="og:image:height" content="630">'), `${tone} og:image:height`);
-    assert.ok(html.includes('<html lang="ko" translate="no" class="notranslate">'), `${tone} translate lock`);
-    assert.ok(html.includes('<meta name="google" content="notranslate">'), `${tone} google notranslate`);
-    assert.ok(!/class="[^"]*\bnophoto\b/.test(html), `${tone} not nophoto`);
+    assert.ok(/<html[^>]*class="[^"]*\bnophoto\b/.test(html), `${tone}: html.nophoto`);
+    assert.ok(!/<img\s/i.test(html), `${tone}: zero <img>`);
+    assert.ok(!html.includes('abi-biz.pages.dev/stock/'), `${tone}: no stock URL`);
+    assert.ok(!html.includes('og:image'), `${tone}: no og:image`);
+    assert.ok(!html.includes('class="gallery"'), `${tone}: no gallery`);
+    assert.ok(html.includes('<html lang="ko" translate="no" class="notranslate nophoto">'), `${tone}: translate lock`);
+    assert.ok(html.includes('<meta name="google" content="notranslate">'), `${tone}: google notranslate`);
   }
-  assert.strictEqual(STOCK_PHOTOS.store.key, 'bakery');
-  assert.strictEqual(STOCK_PHOTOS.pro.key, 'beauty');
-  assert.strictEqual(STOCK_PHOTOS.teacher.key, 'boutique');
-  assert.strictEqual(STOCK_PHOTOS.b2b.key, 'service');
-  assert.strictEqual(stockPhotoFor('store').url, 'https://abi-biz.pages.dev/stock/bakery.webp');
 });
 
 check('photoMode none → html.nophoto, zero images, no og:image', () => {
@@ -337,51 +326,54 @@ check('photoMode none → html.nophoto, zero images, no og:image', () => {
   assert.ok(html.includes('class="board"') && html.includes('class="pull"') && html.includes('class="invite"'), 'story + menu + faq + visit remain');
 });
 
-check('photoMode stock ignores a custom photo and uses the industry photo', () => {
-  const html = render({ ...baseInput, photoMode: 'stock' }, tinyPhoto);
-  assert.ok(html.includes(`src="${STOCK_PHOTOS.store.url}"`));
-  assert.ok(!html.includes(tinyPhoto), 'custom photo not embedded');
-  assert.ok(!html.includes('class="nophoto"'));
+check('legacy photoMode stock is treated as text-only (no industry photos ever)', () => {
+  for (const tone of ['store', 'pro', 'teacher', 'b2b']) {
+    const html = render({ ...baseInput, tone, photoMode: 'stock' }, tinyPhoto);
+    assert.ok(/<html[^>]*class="[^"]*\bnophoto\b/.test(html), `${tone}: legacy stock → nophoto`);
+    assert.ok(!/<img\s/i.test(html), `${tone}: zero <img>`);
+    assert.ok(!html.includes('abi-biz.pages.dev/stock/'), `${tone}: no stock URL`);
+    assert.ok(!html.includes(tinyPhoto), `${tone}: custom photo ignored under legacy stock`);
+    assert.ok(!html.includes('og:image'), `${tone}: no og:image`);
+  }
 });
 
-check('photoMode custom embeds the owner’s photo as hero and keeps the stock gallery cohesive', () => {
+check('photoMode custom embeds only the owner’s photo (hero) — no gallery, no stock photos', () => {
   const html = render({ ...baseInput, photoMode: 'custom' }, tinyPhoto);
-  assert.ok(html.includes(`src="${tinyPhoto}"`), 'custom photo embedded');
-  assert.ok(!html.includes(`src="${STOCK_PHOTOS.store.url}"`), 'stock hero not used');
-  assert.ok(html.includes(`src="${GALLERY_PHOTOS.store[0].url}"`), 'gallery 1 stays full');
-  assert.ok(html.includes(`src="${GALLERY_PHOTOS.store[1].url}"`), 'gallery 2 stays full');
-  assert.ok(!html.includes('class="nophoto"'));
+  assert.ok(html.includes(`<img class="hero-img" src="${tinyPhoto}"`), 'owner photo embedded as hero');
+  assert.strictEqual((html.match(/<img /g) || []).length, 1, 'exactly one image: the owner hero');
+  assert.ok(!html.includes('abi-biz.pages.dev/stock/'), 'no stock photo');
+  assert.ok(!html.includes('class="gallery"'), 'no gallery');
+  assert.ok(!/class="[^"]*\bnophoto\b/.test(html), 'not nophoto');
   assert.ok(!html.includes('og:image'), 'no data-URI og:image');
 });
 
 check('legacy call with photo (no photoMode) still embeds the photo', () => {
   const html = render(baseInput, tinyPhoto);
   assert.ok(html.includes(`src="${tinyPhoto}"`));
-  assert.ok(!html.includes('class="nophoto"'));
+  assert.ok(!/class="[^"]*\bnophoto\b/.test(html));
 });
 
-check('custom photo that is missing/oversized/unreadable falls back to stock', () => {
+check('custom photo that is missing/oversized/unreadable falls back to a text-only page', () => {
   const missing = render({ ...baseInput, photoMode: 'custom' }, null);
-  assert.ok(missing.includes(`src="${STOCK_PHOTOS.store.url}"`), 'missing → stock');
+  assert.ok(/class="[^"]*\bnophoto\b/.test(missing) && !/<img\s/i.test(missing), 'missing → text-only');
   const huge = render({ ...baseInput, photoMode: 'custom' }, `data:image/jpeg;base64,${'A'.repeat(700000)}`);
-  assert.ok(huge.includes(`src="${STOCK_PHOTOS.store.url}"`), 'oversized → stock');
+  assert.ok(/class="[^"]*\bnophoto\b/.test(huge) && !/<img\s/i.test(huge), 'oversized → text-only');
   assert.ok(!huge.includes('A'.repeat(700000)), 'oversized photo not embedded');
   const bogus = render({ ...baseInput, photoMode: 'custom' }, 'data:text/html;base64,AAAA');
-  assert.ok(bogus.includes(`src="${STOCK_PHOTOS.store.url}"`), 'non-image → stock');
+  assert.ok(/class="[^"]*\bnophoto\b/.test(bogus) && !/<img\s/i.test(bogus), 'non-image → text-only');
   assert.ok(!bogus.includes('data:text/html'), 'bogus data url rejected');
   const legacyHuge = render(baseInput, `data:image/jpeg;base64,${'A'.repeat(700000)}`);
-  assert.ok(legacyHuge.includes(`src="${STOCK_PHOTOS.store.url}"`), 'legacy oversized → stock');
+  assert.ok(/class="[^"]*\bnophoto\b/.test(legacyHuge) && !/<img\s/i.test(legacyHuge), 'legacy oversized → text-only');
 });
 
 check('resolveSalesPhoto returns the expected mode/src table', () => {
-  assert.deepStrictEqual(
-    { mode: resolveSalesPhoto({ tone: 'store' }, null).mode, src: resolveSalesPhoto({ tone: 'store' }, null).src },
-    { mode: 'stock', src: STOCK_PHOTOS.store.url }
-  );
-  assert.strictEqual(resolveSalesPhoto({ tone: 'store', photoMode: 'none' }, tinyPhoto).mode, 'none');
-  assert.strictEqual(resolveSalesPhoto({ tone: 'store', photoMode: 'custom' }, tinyPhoto).mode, 'custom');
-  assert.strictEqual(resolveSalesPhoto({ tone: 'store', photoMode: 'custom' }, null).mode, 'stock');
-  assert.strictEqual(resolveSalesPhoto({ tone: 'pro', photoMode: 'stock' }, tinyPhoto).src, STOCK_PHOTOS.pro.url);
+  assert.deepStrictEqual(resolveSalesPhoto({ tone: 'store' }, null), { mode: 'none', src: null });
+  assert.deepStrictEqual(resolveSalesPhoto({ tone: 'store' }, tinyPhoto), { mode: 'custom', src: tinyPhoto });
+  assert.deepStrictEqual(resolveSalesPhoto({ tone: 'store', photoMode: 'none' }, tinyPhoto), { mode: 'none', src: null });
+  assert.deepStrictEqual(resolveSalesPhoto({ tone: 'store', photoMode: 'stock' }, tinyPhoto), { mode: 'none', src: null });
+  assert.deepStrictEqual(resolveSalesPhoto({ tone: 'store', photoMode: 'custom' }, tinyPhoto), { mode: 'custom', src: tinyPhoto });
+  assert.deepStrictEqual(resolveSalesPhoto({ tone: 'store', photoMode: 'custom' }, null), { mode: 'none', src: null });
+  assert.deepStrictEqual(resolveSalesPhoto({ tone: 'pro', photoMode: 'stock' }, tinyPhoto), { mode: 'none', src: null });
 });
 
 /* ── GEO: LocalBusiness JSON-LD + 메타 ──────────────────────────────── */
@@ -397,11 +389,7 @@ check('JSON-LD @graph carries the industry-subtype business + FAQPage and the re
   assert.strictEqual(bakery.address['@type'], 'PostalAddress');
   assert.strictEqual(bakery.address.addressCountry, 'KR');
   assert.strictEqual(bakery.address.streetAddress, '천안시 동네 골목길 12');
-  assert.deepStrictEqual(bakery.image, [
-    STOCK_PHOTOS.store.url,
-    GALLERY_PHOTOS.store[0].url,
-    GALLERY_PHOTOS.store[1].url,
-  ]);
+  assert.strictEqual(bakery.image, undefined, 'no stock image in JSON-LD');
   assert.ok(graph.some((node) => node['@type'] === 'FAQPage'), 'FAQPage node in graph');
 
   assert.strictEqual(jsonLdOf(render({ ...baseInput, tone: 'pro' }))[0]['@type'], 'BeautySalon');
@@ -434,11 +422,11 @@ check('JSON-LD menu data carries numeric KRW prices only (Bakery.hasMenu · othe
   assert.strictEqual(svc.hasOfferCatalog.itemListElement[0].itemOffered['@type'], 'Service');
 });
 
-check('JSON-LD image only when the stock URLs are used (no data URI)', () => {
-  const none = jsonLdOf(render({ ...baseInput, photoMode: 'none' }))[0];
-  assert.strictEqual(none.image, undefined);
-  const custom = jsonLdOf(render({ ...baseInput, photoMode: 'custom' }, tinyPhoto))[0];
-  assert.strictEqual(custom.image, undefined);
+check('JSON-LD never carries a stock image (owner data URI photo is not put in JSON-LD)', () => {
+  for (const photoMode of ['none', 'custom', 'stock']) {
+    const node = jsonLdOf(render({ ...baseInput, photoMode }, tinyPhoto))[0];
+    assert.strictEqual(node.image, undefined, photoMode);
+  }
 });
 
 check('JSON-LD escapes </script> injection and stays parseable', () => {
@@ -808,7 +796,8 @@ check('v6.2.1: mini 영업본부장 widget — real data only, zero network, ans
     assert.ok(data.place.html.includes(salesFaqFor(tone, { reserve: 'yes' })[0].a.slice(0, 20)));
     assert.ok(!/\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket/.test(html), `${tone}: no network in widget`);
     assert.ok(!/(API_KEY|apiKey)/.test(html), `${tone}: no keys`);
-    assert.strictEqual((html.match(/<img /g) || []).length, 3, `${tone}: still 3 content images`);
+    assert.strictEqual((html.match(/<img /g) || []).length, 0, `${tone}: text-only default has zero images`);
+    assert.strictEqual((render({ ...baseInput, tone, photoMode: 'custom' }, tinyPhoto).match(/<img /g) || []).length, 1, `${tone}: owner photo adds exactly one hero image`);
     assert.ok(html.includes('background-image:url("data:image/webp;base64,'));
   }
   const bare = render({ ...baseInput, hours: '', menu: '', address: '', phone: '' });
@@ -858,9 +847,308 @@ check('v6.2.1: no real personal data in the template source', () => {
   assert.deepStrictEqual(phones, []);
 });
 
+/* ── v6.2.2: 매장 세부 업종(해장국·한식·카페·베이커리·일반) — 사진·문구 완전 분리 ── */
+
+const soupInput = {
+  businessName: '엄가네 시골집 뼈해장국',
+  tagline: '',
+  strengths: [],
+  phone: '010-0000-0000',
+  hours: '24시간',
+  address: '직산 산동로',
+  menu: '뼈다귀 해장국 10,000원',
+  kind: '일반음식점',
+  tone: 'store',
+  kakao: '',
+  naver: '',
+  booking: '',
+};
+const koreanInput = {
+  businessName: '한솥밥상',
+  tagline: '',
+  strengths: [],
+  phone: '010-0000-0000',
+  hours: '매일 11:00 – 21:00',
+  address: '천안시 동네 길 5',
+  menu: '삼겹살 15,000원 · 비빔밥 9,000원 · 제육볶음 10,000원',
+  kind: '한식당',
+  tone: 'store',
+  kakao: '',
+  naver: '',
+  booking: '',
+};
+const cafeInput = {
+  businessName: '동네 카페',
+  tagline: '',
+  strengths: [],
+  phone: '010-0000-0000',
+  hours: '매일 10:00 – 22:00',
+  address: '천안시 카페 골목 3',
+  menu: '아메리카노 4,000원 · 카페라떼 4,500원',
+  kind: '카페',
+  tone: 'store',
+  kakao: '',
+  naver: '',
+  booking: '',
+};
+const generalInput = {
+  businessName: '엄가네 세탁소',
+  tagline: '',
+  strengths: [],
+  phone: '010-0000-0000',
+  hours: '평일 09:00 – 19:00',
+  address: '천안시 세탁 길 7',
+  menu: '와이셔츠 3,000원 · 정장 한 벌 8,000원',
+  kind: '세탁소',
+  tone: 'store',
+  kakao: '',
+  naver: '',
+  booking: '',
+};
+
+check('v6.2.2: storeSubtypeOf reads name/menu before a generic 일반음식점 kind', () => {
+  const cases = [
+    [{ kind: '일반음식점', businessName: '엄가네 시골집 뼈해장국', menu: '뼈다귀 해장국 10,000원' }, 'korean-soup'],
+    [{ kind: '', businessName: '엄가네 시골집', menu: '뼈다귀 해장국 10,000원' }, 'korean-soup'],
+    [{ kind: '', businessName: '엄가네 뼈해장국' }, 'korean-soup'],
+    [{ kind: '해장국' }, 'korean-soup'],
+    [{ kind: '국밥' }, 'korean-soup'],
+    [{ menu: '감자탕 11,000원 · 순대국 9,000원' }, 'korean-soup'],
+    // 한 메뉴판에 국물 메뉴와 삼겹살·비빔밥 같은 한식 메뉴가 섞여 있으면 한식당
+    [{ kind: '일반음식점', businessName: '우리 밥상', menu: '김치찌개 9,000원 · 삼겹살 15,000원 · 비빔밥 9,000원' }, 'korean'],
+    // 국물 메뉴만 있으면 칼국수·갈비탕도 국물집(‘갈비’·‘국수’ 부분 문자열에 속지 않는다)
+    [{ businessName: '손칼국수', menu: '칼국수 8,000원 · 왕만두 7,000원' }, 'korean-soup'],
+    [{ businessName: '명가설렁탕', menu: '설렁탕 12,000원 · 갈비탕 14,000원' }, 'korean-soup'],
+    [{ businessName: '그리고 국밥', kind: '국밥' }, 'korean-soup'],
+    [{ kind: '한식', businessName: '한솥밥상' }, 'korean'],
+    [{ kind: '일반음식점', businessName: '한솥밥상', menu: '삼겹살 15,000원 · 비빔밥 9,000원' }, 'korean'],
+    [{ kind: '분식', businessName: '김밥천국' }, 'korean'],
+    [{ kind: '일반음식점', businessName: '엄가네 식당' }, 'korean'],
+    [{ businessName: '만리장성', menu: '탕수육 25,000원 · 짜장면 7,000원' }, 'korean'],
+    [{ kind: '카페', businessName: '동네 카페' }, 'cafe'],
+    [{ kind: '카페', businessName: '모모네 커피', menu: '아메리카노 4,000원' }, 'cafe'],
+    [{ kind: '베이커리', businessName: '모모네 빵집', menu: '소금빵 3,500원' }, 'bakery'],
+    [{ kind: '제과점', businessName: '단짠 제과', menu: '케이크 30,000원' }, 'bakery'],
+    [{ kind: '세탁소', businessName: '엄가네 세탁소' }, 'general'],
+    [{ kind: '철물점', businessName: '만물 철물점' }, 'general'],
+    [{ kind: '문구점', businessName: '동네 문구점' }, 'general'],
+    [{ kind: '부동산', businessName: '우리 부동산' }, 'general'],
+    [{ kind: '편의점', businessName: '24시 편의점' }, 'general'],
+    [{}, 'bakery'],
+  ];
+  for (const [input, expected] of cases) {
+    assert.strictEqual(storeSubtypeOf(input), expected, JSON.stringify(input));
+  }
+  assert.strictEqual(STORE_SUBTYPE_LABELS['korean-soup'], '해장국·국밥');
+  assert.strictEqual(STORE_SUBTYPE_LABELS.general, '일반 가게');
+});
+
+check('v6.2.2: 뼈해장국 — korean-soup text-only page, Korean-only eyebrow and copy, zero stock URLs', () => {
+  const html = render(soupInput);
+  assert.ok(html.includes('data-subtype="korean-soup"'));
+  assert.ok(html.includes('<p class="eyebrow">매일 끓여내는 한 그릇 · 일반음식점</p>'));
+  assert.ok(/<html[^>]*class="[^"]*\bnophoto\b/.test(html), 'text-only by default');
+  assert.ok(!/<img\s/i.test(html), 'zero images');
+  assert.ok(!html.includes('abi-biz.pages.dev/stock/'), 'zero stock URLs');
+  assert.ok(!html.includes('og:image'), 'no og:image without owner photo');
+  assert.ok(html.includes('대표 메뉴') && html.includes('뼈다귀 해장국') && html.includes('10,000원'));
+  assert.ok(html.includes('정성껏 우려내 따뜻하게 내어 드립니다.'));
+  assert.ok(html.includes('단체 주문·포장은 미리 전화 주시면 빠르게 준비해 드려요.'));
+  assert.ok(html.includes('남은 음식은 어떻게 보관하나요?'));
+  assert.ok(html.includes('포장·식사 모두 가능한가요?'));
+  assert.ok(!html.includes('class="gallery"'), 'no gallery captions / figures');
+  const graph = jsonLdOf(html);
+  assert.strictEqual(graph[0]['@type'], 'Restaurant');
+  assert.strictEqual(graph[0].hasMenu.name, '대표 메뉴');
+  assert.strictEqual(graph[0].image, undefined);
+});
+
+check('v6.2.2: non-bakery subtypes never borrow bakery words or bakery photos', () => {
+  const BAKERY_WORDS = /빵|오븐|소금빵|바게트|깜빠뉴|FRESH DAILY/i;
+  const BAKERY_FILES = /bakery(-[a-z0-9]+)?\.(webp|jpg)/i;
+  const cases = [
+    ['korean-soup', soupInput],
+    ['korean', koreanInput],
+    ['cafe', cafeInput],
+    ['general', generalInput],
+  ];
+  for (const [sub, input] of cases) {
+    const html = render(input);
+    assert.ok(html.includes(`data-subtype="${sub}"`), sub);
+    assert.ok(!BAKERY_WORDS.test(html), `${sub}: bakery word leaked`);
+    assert.ok(!BAKERY_FILES.test(html), `${sub}: bakery stock photo leaked`);
+  }
+  // 예약 불가를 골라도 빵 말이 돌아오지 않는다
+  for (const [sub, input] of cases) {
+    const html = render({ ...input, reserve: 'no', parking: 'no' });
+    assert.ok(!BAKERY_WORDS.test(html), `${sub} reserve=no: bakery word leaked`);
+  }
+});
+
+check('v6.2.2: bakery keeps its bread copy — without a fake bread photo', () => {
+  const html = render(baseInput);
+  assert.ok(html.includes('data-subtype="bakery"'));
+  assert.ok(html.includes('Fresh Daily · 베이커리'));
+  assert.ok(html.includes('오늘의 빵'));
+  assert.ok(html.includes('소금빵') && html.includes('바게트') && html.includes('깜빠뉴'));
+  assert.ok(html.includes('오늘의 빵') && html.includes('남은 빵은 어떻게 보관하면 좋나요?'));
+  assert.ok(!html.includes('abi-biz.pages.dev/stock/'), 'no bakery stock photo');
+  assert.ok(!/<img\s/i.test(html), 'text-only without owner photo');
+  const graph = jsonLdOf(html);
+  assert.strictEqual(graph[0]['@type'], 'Bakery');
+  assert.strictEqual(graph[0].hasMenu.name, '오늘의 빵');
+});
+
+check('v6.2.2: korean and cafe subtype copy and FAQ follow the subtype (text-only, zero stock)', () => {
+  const k = render(koreanInput);
+  assert.ok(k.includes('<p class="eyebrow">정성 가득한 한 끼 · 한식당</p>'));
+  assert.ok(k.includes('매일 정갈하게 준비해 대접합니다.'));
+  assert.ok(k.includes('단체 방문·포장은 미리 연락 주시면 편하게 준비해 드려요.'));
+  assert.ok(!k.includes('abi-biz.pages.dev/stock/') && !/<img\s/i.test(k));
+  assert.strictEqual(jsonLdOf(k)[0]['@type'], 'Restaurant');
+
+  const c = render(cafeInput);
+  assert.ok(c.includes('<p class="eyebrow">매일 내리는 한 잔 · 카페</p>'));
+  assert.ok(c.includes('시그니처 메뉴') && c.includes('신선한 원두와 정성으로 준비합니다.'));
+  assert.ok(c.includes('음료 포장·단체 주문은 전화로 문의해 주세요.'));
+  assert.ok(c.includes('원두·음료 포장이 되나요?'));
+  assert.ok(!c.includes('abi-biz.pages.dev/stock/') && !/<img\s/i.test(c));
+  assert.strictEqual(jsonLdOf(c)[0]['@type'], 'CafeOrCoffeeShop');
+  assert.strictEqual(jsonLdOf(c)[0].hasMenu.name, '시그니처 메뉴');
+});
+
+check('v6.2.2: general store renders a clean text-only page; owner photo shows hero only', () => {
+  const html = render(generalInput);
+  assert.ok(/<html[^>]*class="[^"]*nophoto/.test(html), 'html.nophoto');
+  assert.ok(!/<img /.test(html), 'zero <img> tags');
+  assert.ok(!html.includes('abi-biz.pages.dev/stock/'), 'no stock photo URL');
+  assert.ok(html.includes('<p class="eyebrow">매장 안내 · 세탁소</p>'));
+  assert.ok(html.includes('대표 상품') && html.includes('필요하신 상품과 가격을 안내해 드립니다.'));
+  assert.ok(html.includes('재고·가격은 변동될 수 있어 방문 전 전화 문의가 가장 정확해요.'));
+  assert.ok(!html.includes('class="gallery"'), 'no gallery');
+  assert.ok(!html.includes('og:image'), 'no og:image');
+  const graph = jsonLdOf(html);
+  assert.strictEqual(graph[0]['@type'], 'LocalBusiness');
+  assert.strictEqual(graph[0].image, undefined);
+  assert.strictEqual(faqLdOf(html).mainEntity.length, 3);
+  assert.ok(html.includes('id="abiDock"'), 'mini director still answers with real data');
+
+  // 내 사진이 있으면 사진 히어로만 보여 주고 갤러리는 없다
+  const custom = render(generalInput, tinyPhoto);
+  assert.ok(custom.includes('<img class="hero-img" src="data:image/jpeg;base64,'));
+  assert.strictEqual((custom.match(/<img /g) || []).length, 1, 'hero only, no gallery');
+  assert.ok(!custom.includes('stock/'), 'still no stock photo');
+});
+
+check('v6.2.2: FAQ details and FAQPage JSON-LD match verbatim in every store subtype', () => {
+  const cases = [
+    ['korean-soup', soupInput],
+    ['korean', koreanInput],
+    ['cafe', cafeInput],
+    ['general', generalInput],
+    ['bakery', baseInput],
+  ];
+  const combos = [
+    { reserve: 'yes', parking: 'no' },
+    { reserve: 'no', parking: 'paid' },
+    { reserve: 'yes', parking: 'yes', extraFaq: '직접 적은 안내 문장입니다.' },
+  ];
+  for (const [sub, input] of cases) {
+    for (const combo of combos) {
+      const html = render({ ...input, ...combo });
+      const ld = faqLdOf(html);
+      assert.strictEqual(ld.mainEntity.length, 3, `${sub}: 3 questions`);
+      ld.mainEntity.forEach((q) => {
+        assert.ok(html.includes(`<span class="qt">${q.name}</span>`), `${sub}: question in DOM → ${q.name}`);
+        assert.ok(html.includes(`<span class="a">A.</span> ${q.acceptedAnswer.text}</p>`), `${sub}: answer in DOM`);
+      });
+    }
+  }
+});
+
+check('v6.2.2: tel target=_top and mini director answers stay intact in every store subtype', () => {
+  for (const input of [soupInput, koreanInput, cafeInput, generalInput, baseInput]) {
+    const html = render({ ...input, reserve: 'yes', parking: 'no' });
+    const sub = html.match(/data-subtype="([a-z-]+)"/)[1];
+    const telLinks = html.match(/<a\b[^>]*href="tel:[^"]*"[^>]*>/g) || [];
+    assert.ok(telLinks.length >= 5, `${sub}: tel links`);
+    for (const link of telLinks) assert.ok(/target="_top"/.test(link), `${sub}: ${link}`);
+    assert.ok(html.includes('data-answer="hours"') && html.includes('data-answer="menu"') && html.includes('data-answer="place"'));
+    const data = JSON.parse(html.match(/var DATA = (\{.*?\});\n/)[1]);
+    assert.ok(data.hours.html.includes(input.hours), `${sub}: hours answer`);
+    assert.ok(data.place.html.includes(input.address), `${sub}: address answer`);
+    const firstItem = parseMenuItems(input.menu)[0];
+    assert.ok(data.menu.html.includes(firstItem.name) && data.menu.html.includes(firstItem.price), `${sub}: menu answer`);
+    const faq = salesFaqFor('store', { reserve: 'yes', parking: 'no' }, sub);
+    assert.ok(data.place.html.includes(faq[0].a.slice(0, 20)), `${sub}: reservation answer matches FAQ`);
+  }
+});
+
+check('v6.2.2: 02 screen defaults follow the store subtype (strength placeholders · FAQ hint)', () => {
+  const soup = salesToneDefaults('store', 'korean-soup');
+  assert.strictEqual(soup.faqQuestion, '남은 음식은 어떻게 보관하나요?');
+  assert.ok(soup.strengths.every((s) => !/빵|오븐/.test(s)), soup.strengths.join(' / '));
+  assert.ok(!/빵|오븐/.test(soup.extraFaqPlaceholder));
+  const korean = salesToneDefaults('store', 'korean');
+  assert.strictEqual(korean.faqQuestion, '남은 음식은 어떻게 보관하면 좋나요?');
+  assert.ok(korean.strengths.every((s) => !/빵|오븐/.test(s)));
+  const cafe = salesToneDefaults('store', 'cafe');
+  assert.strictEqual(cafe.faqQuestion, '원두·음료 포장이 되나요?');
+  assert.ok(cafe.strengths.every((s) => !/빵|오븐/.test(s)));
+  const general = salesToneDefaults('store', 'general');
+  assert.ok(!/빵|오븐/.test(general.extraFaqPlaceholder));
+  const bakery = salesToneDefaults('store', 'bakery');
+  assert.deepStrictEqual(bakery.strengths, ['당일 생산, 당일 판매', '무첨가 천연발효', '편한 예약 포장']);
+  assert.deepStrictEqual(salesToneDefaults('store'), bakery, 'unset subtype behaves like bakery (v6.2.1 compat)');
+});
+
+check('v6.2.2: toneFromKind routes 일반음식점·한식·해장국·카페·국밥 into store (never service)', () => {
+  for (const kind of ['일반음식점', '한식', '한식당', '해장국', '국밥', '감자탕', '뼈해장국', '카페', '커피숍', '김치찌개', '삼겹살', '분식', '치킨', '호프']) {
+    assert.strictEqual(toneFromKind(kind), 'store', kind);
+  }
+  for (const [kind, tone] of [['네일', 'pro'], ['공방', 'teacher'], ['에어컨 청소', 'b2b'], ['세탁소', 'store']]) {
+    assert.strictEqual(toneFromKind(kind), tone, kind);
+  }
+});
+
+check('v6.2.2: floating dock stays hidden at scroll 0 and slides in after scrolling (no hero CTA overlap)', () => {
+  const html = render(soupInput);
+  assert.ok(html.includes('.abi-dock.shown{opacity:1;visibility:visible;transform:none'), 'css shown state');
+  assert.ok(html.includes('opacity:0;visibility:hidden;transform:translateY(10px)'), 'css hidden default');
+  assert.ok(html.includes("dock.classList.toggle('shown', isOpen() || y > 110)"), 'scroll threshold');
+  assert.ok(html.includes("window.addEventListener('scroll', updateShown, { passive: true })"), 'scroll listener');
+  assert.ok(html.includes('updateShown();'), 'initial state applied on load');
+});
+
+check('v6.2.2: zero abi-biz.pages.dev/stock/ URLs in every rendered page without an owner photo', () => {
+  const inputs = [
+    baseInput,
+    { ...baseInput, tone: 'pro', kind: '네일' },
+    { ...baseInput, tone: 'teacher', kind: '공방' },
+    { ...baseInput, tone: 'b2b', kind: '홈케어 · 청소' },
+    soupInput,
+    koreanInput,
+    cafeInput,
+    generalInput,
+  ];
+  for (const input of inputs) {
+    for (const photoMode of [undefined, 'none', 'stock']) {
+      const html = render({ ...input, ...(photoMode ? { photoMode } : {}) });
+      assert.ok(!html.includes('abi-biz.pages.dev/stock/'), 'stock URL leaked');
+      assert.ok(!/<img\s/i.test(html), 'img tag without owner photo');
+      assert.ok(!html.includes('og:image'), 'og:image without owner photo');
+    }
+    // 톤·세부 업종 어느 쪽이든 본인 사진을 넣으면 그 사진 1장만 들어간다
+    const custom = render({ ...input, photoMode: 'custom' }, tinyPhoto);
+    assert.ok(custom.includes(`src="${tinyPhoto}"`));
+    assert.strictEqual((custom.match(/<img /g) || []).length, 1, 'exactly one owner photo');
+    assert.ok(!custom.includes('abi-biz.pages.dev/stock/'), 'still zero stock');
+  }
+});
+
 const failed = results.filter(([, ok]) => !ok);
 if (failed.length > 0) {
   console.log(`\n${failed.length} check(s) failed`);
   process.exit(1);
 }
-console.log(`\nsales site v6.2.1: ${results.length} checks passed`);
+console.log(`\nsales site v6.2.2: ${results.length} checks passed`);
