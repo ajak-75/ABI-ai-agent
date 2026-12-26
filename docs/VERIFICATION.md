@@ -517,3 +517,29 @@ OG·커버 이미지 → 인사말 복사 → 카드 생성 → 수정 PUT 같�
 - 앱 커밋 **`b6c3eff`** (Ajak Studio <k.culture75@gmail.com>) · APK `ABI-v6.1.2-standalone.apk` · **31,946,861 bytes** · sha256 `9a39b97df8223eb780e6092e55dc533e8f269ab1cf269bdae2f7a2c18f4d9016` · GitHub Actions run **`51912792775`** success · `AndroidManifest` versionName **6.1.2** / versionCode **40** · v2 서명 인증서 sha256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c` (이전과 동일) · APK 리소스에 Gowun Batang 없음(NotoSansKR ×2 · LibreBaskerville · 아이콘 폰트), Hermes 번들에 `NotoSansKRBold`·`LibreBaskervilleBold` 있고 `GowunBatangBold` 없음.
 - Google Drive 비공개(소유자 1명, permissionCount 1): id `1r2E79hxXUciSuV5rDUrogn3sFoq2Yym5`
   https://drive.google.com/file/d/1r2E79hxXUciSuV5rDUrogn3sFoq2Yym5/view?usp=drivesdk
+
+## v6.2.0 — 4종 5단락 에디토리얼 랜딩페이지 · 갤러리 사진 8종 · FAQPage JSON-LD · 크래프트 패스 (2026-12-26)
+
+승인된 `work/abi-landing-v3/bakery.html`(모모네 빵집, 5단락·약 4화면)을 베이커리·뷰티·부티크·서비스 4업종 모두에 옮기고, 갤러리 사진 8장을 `abi-biz.pages.dev/stock/`에 배포한 판입니다. 사장님이 추가로 입력할 항목은 0개입니다.
+
+| 무엇을 | 어떻게 |
+| --- | --- |
+| **5단락 랜딩 뼈대** (`salesTemplate.ts` · `salesStyles.ts`) | 히어로(사진·이름·소개·약속 칩 3·듀얼 CTA·영업시간/주소) → 인용 스트립+소개 문단+`01·02·03` 헤어라인 약속 → 2열 4:5 갤러리+점선 리더 가격판(첫 항목 `BEST`) → 네이티브 `<details>` FAQ 3문(첫 항목 open, JS 없음) → 사실 표·지도 버튼·다크 마감 카드 + `Powered by A·BI` + 슬림 고정 바. 업종별 히어로 아이덴티티(베이커리 세리프 밴드 · 뷰티 아치+세로 MENU 레일 · 부티크 매트 플레이트 · 서비스 다크 슬레이트 헤더·배지·서비스 표·3단계 진행 순서) 유지. |
+| **빈 칸 자동 문구** | 강점이 없으면 업종 기본 약속(당일 생산·천연발효·예약 포장 / 1:1 상담·예약제·프리미엄 제품 / 직접 제작·소량 한정·맞춤 수선 / 투명한 견적·당일 응대·작업 후 A/S), 마무리·소개가 없으면 업종 인용·소개 문장. 수상·별점·후기·가격 지어내기 0. 지도 버튼은 `address`가 있을 때만(네이버지도·카카오맵, `encodeURIComponent`), 전화가 없으면 하단 바·`tel:` 링크·초대 CTA 없이 단일 CTA. |
+| **갤러리 사진 8장** (`pages/stock/*-gallery-{1,2}.webp`) | 업종 히어로와 같은 35mm 자연광 톤의 새 사진 6장(뷰티 2·부티크 2·서비스 2) + 승인된 베이커리 2장. 560×700 4:5 WebP, 18~53KB(합계 220KB), 텍스트·워터마크·사람 얼굴/손 0. `stock`: 히어로+갤러리 자동 / `custom`: 올린 사진=히어로, 갤러리는 업종 기본 2장 / `none`(글자만): `<img>` 0개·`html.nophoto`(베이커리·서비스 사진 숨김, 뷰티 이니셜 아치, 부티크 이니셜 매트). |
+| **JSON-LD** | `@graph`: 업종 하위 타입(`Bakery`·`BeautySalon`·`Store`·`ProfessionalService`) + `FAQPage`(화면 FAQ 문답과 글자까지 일치). `store`=`hasMenu`(Menu·MenuItem·Offer), 나머지=`hasOfferCatalog`. 기본 사진일 때만 `image`=[히어로 webp, 갤러리 2장]. |
+| **크래프트 패스** (Emil skills: emil-design-eng·mobile-native·break-ui + Impeccable craft-floor) | 버튼·지도·초대 CTA·하단 바 `:active{transform:scale(.97)}` `160ms cubic-bezier(.23,1,.32,1)` · `-webkit-tap-highlight-color:transparent` · 호버는 `@media (hover:hover) and (pointer:fine)` 안에만 · `env(safe-area-inset-bottom, 0px)` 폴백 · `.page` `100svh` · `prefers-reduced-motion` · `::selection`·`:focus-visible` 팔레트 · FAQ `+` 회전 160ms ease-out · 긴 강점 칩 줄바꿈(nowrap 제거) · 긴 메뉴 이름은 이름만 줄고 `BEST`·가격은 화면 안(`flex:0 1 auto;min-width:0`) · `overflow-wrap:anywhere`+h1 `text-wrap:balance` · 앱 01·02·03 `pressed` `transform:[{scale:0.97}]`. |
+| **03 도움말** | `SalesFlowStepThree` 도움말을 의미 단위 2줄(`누를 때 열리는 카톡에서` / `받을 분만 고르시면 돼요.`)로 — 320·360·390 모두 같은 2줄, `고르시 / 면 돼요.` 낱말 끊김 0. |
+| **호스팅** (`pages/_worker.js`) | `/stock/` 정규식 `[a-z-]+` → `[a-z0-9-]+`(숫자 파일명 404 수정), `STOCK_FILES`에 갤러리 8종 추가. `decorate()` og:image 단일성 6/6 그대로. |
+
+검증
+- `npx tsc --noEmit` **0건** · `npm test` **12단계 ALL TESTS PASSED** — sales **37검사**(5단락 골격·칩/CTA 조건·갤러리 3장·photoMode 3종·FAQPage 화면문답 일치·지도 조건부·`@graph` 타입 4종·XSS·비허위 문구).
+- `scripts/verify_v620_pages.py` — 실제 TS `renderSalesSite()` 출력 8페이지(4업종 × 스톡/글자만) **ALL OK**: 높이 3,282 / 3,315 / 3,284 / 3,217px(글자만 2,640~3,046px ≥ 2,000) · 이미지 3장(히어로 780/720/780/960 + 갤러리 560×2) 라이브 로드 · 대비 최소 7.1 / 5.63 / 5.64 / 5.99(≥4.5) · `Powered by A·BI`와 고정 바 간격 45px(≥30) · FAQ 토글 `[T,T,F]→[T,F,F]` · 390/360/1280 넘침 0 · 콘솔·실패·PII 0.
+- `scripts/verify_v620_worst.py` (break-ui 최악 데이터 — 긴 상호·공백 없는 긴 업종·긴 메뉴 「유기농 무화과 호두 통밀 깜빠뉴 스페셜」·긴 강점·빈 태그라인·주소 없음·전화 없음, 390·320·1280·글자 125%, 8케이스) **ALL OK**: 화면 밖 요소 0 · 넘친 상자 0 · `BEST`·가격 모두 화면 안 · 주소 없음 → 지도 0 · 전화 없음 → 하단 바 0·단일 CTA.
+- `abi-biz.pages.dev/stock/` 16파일(webp 12 + jpg 4) **HTTP 200** · `image/webp`/`image/jpeg` · sha256 로컬과 일치 · `/health` 200 · `/` 200 · `/stock/evil.webp` 404 · `/api/site/abcdefgh` 404 JSON. Cloudflare 배포는 7일 Pages:Edit 임시 토큰으로 수행 후 대시보드·vault에서 삭제(401 확인, 토큰 목록 기존 `ABI sites hosting` 1개).
+- 체험판 라이브 https://ajak-75.github.io/abi-preview/ — 커밋 `603ddbc`(ajak-75.github.io, Ajak Studio). 기능 흐름 **52/52**, 레이아웃(320/360/390 + 1.25×) **95/95**(03 도움말 2줄 고정 포함).
+- 스크린샷: `downloads/abi-v620-4up-landing.jpg`(4업종 전체 비교) · `downloads/abi-v620-preview-live.png`(01·02·03·손님 페이지 + 03 도움말 확대) · `downloads/abi-v620-live-{bakery,beauty,boutique,service}[-nophoto].png`.
+- 앱 커밋 **`ae378cb`** (Ajak Studio <k.culture75@gmail.com>) · APK `ABI-v6.2.0-standalone.apk` · **31,944,337 bytes** · sha256 `b3fad6782ddbdae76d1aabf6041d62361744943a90f927a820bbd5c00cec8a68` · GitHub Actions run **`51924332615`** success · `AndroidManifest` versionName **6.2.0** / versionCode **41** · v2 서명 인증서 sha256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c` (이전과 동일) · Hermes 번들에 `bakery-gallery-1.webp`·`FAQPage`·`ProfessionalService`·`hasMenu`·`오늘의 빵`·`누를 때 열리는 카톡에서`·`받을 분만 고르시면 돼요.` 있고 예전 한 줄 도움말·`GowunBatangBold` 없음, APK 전체 압축 해제 스캔 실제 개인정보 0.
+- Google Drive 비공개(소유자 1명, permissionCount 1): id `132i9Zazh9IU-KkevmaLTes9D_BLRKRKT`
+  https://drive.google.com/file/d/132i9Zazh9IU-KkevmaLTes9D_BLRKRKT/view?usp=drivesdk
+- 실기기 확인 필요: 카메라/갤러리 리사이즈 경로 · 시스템 큰 글씨 · 실제 카카오톡 링크 미리보기(라이브 KV 사이트).
