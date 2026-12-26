@@ -453,3 +453,25 @@ OG·커버 이미지 → 인사말 복사 → 카드 생성 → 수정 PUT 같�
   Hermes 번들(UTF-16)에 `우리 가게 소개 만들기`·`손님 화면 보기`·`카톡으로 보내기`·`잠깐만 기다려 주세요.`·`가게 정보를`·`GowunBatangBold`·`#1D608B`·`01 / 03` 확인, `4024-5785`·`songa5785` 0.
 - Google Drive 비공개(소유자 1명): id `12kVmPzOX3ZsbpGzxHE3pAD5fOBZzT9kg`
   https://drive.google.com/file/d/12kVmPzOX3ZsbpGzxHE3pAD5fOBZzT9kg/view?usp=drivesdk
+
+## v6.1.0 — 4종 광고페이지 v2 아키텍처 · 업종별 기본 사진 · 대표 사진 3선택+자동 리사이즈 · LocalBusiness JSON-LD (2026-12-26)
+
+승인된 4종 손님용 페이지(`work/abi-customer-pages-v2`)를 `renderSalesSite()`에 그대로 옮기고, 사진을 안 올려도 업종 사진이 자동으로 들어가게 한 판입니다.
+
+| 무엇을 | 어떻게 |
+| --- | --- |
+| **4종 아키텍처** | `src/docs/salesTemplate.ts` + `src/docs/salesStyles.ts`(승인 v2 CSS 그대로) — store→bakery · pro→beauty · teacher→boutique · b2b→service. 기존 `SalesSiteInput`/`SalesCopy`/`ABI_CREDIT_URL`/`salesToneStyle`/`salesHeroPalette`/`salesToneFont` 호환 |
+| **업종 라우팅** | `toneFromKind` — 베이커리·빵·카페·커피·디저트·식당·음식·맛집→store / 뷰티·네일·헤어·미용·피부·에스테틱·왁싱·속눈썹·살롱·메이크업→pro / 공방·플라워·꽃·도자기·세라믹·부티크·소품·의류·편집샵·클래스·스튜디오·선생·레슨→teacher / 청소·수리·홈케어·에어컨·배관·방역·이사·인테리어·세무·법무·노무·보험·학원·케어·시공·설치·업체·B2B→b2b. `SALES_TONE_LABELS` = 베이커리·음식 / 뷰티·살롱 / 부티크·공방 / 서비스·전문직 |
+| **대표 사진 모드** | `photoMode?: 'custom' \| 'stock' \| 'none'` + `resolveSalesPhoto()` — 없음→custom이 있으면 custom, 없으면 stock(업종 기본 사진 URL) · 'none'→`<html class="nophoto">` · 'custom'인데 못 읽으면 stock 폴백 · 레거시 `photo` 인자 호환 |
+| **기본 사진 4종 배포** | `pages/stock/{bakery,beauty,boutique,service}.webp`(합계 160KB) + `pages/_worker.js` `/stock/*`(ASSETS→KV 폴백) → Cloudflare Pages `abi-biz` 배포 `c7c09b27`. 라이브 4종 HTTP 200 · `content-type: image/webp` · sha256 일치. 배포용 임시 Pages 토큰은 대시보드·vault에서 즉시 삭제(기존 ABI 토큰 1개만 유지) |
+| **02 / 03 사진 UI** | `SalesFlowStepTwo.tsx` — `대표 사진` 블록을 `더 적기` 밖으로 → `내 사진`(갤러리/카메라) · `기본 사진`(업종 썸네일 미리보기, 업종 바꾸면 사진 바뀜) · `글자만`. `expo-image-manipulator ~58.0.16` + `src/docs/photoResize.ts` — 긴 변 1200px·0.78 → 960px·0.68 → 800px·0.6, 580KB 넘으면 재시도, `MAX_INLINE_PHOTO` 620KB |
+| **GEO** | `localBusinessJsonLd()` — `Bakery`/`BeautySalon`/`Store`/`LocalBusiness` · name·description·telephone·address(PostalAddress, KR)·openingHours·image(기본 사진일 때만)·hasOfferCatalog(숫자 KRW 가격만, Offer+itemOffered) · `jsonForScript()` `<`→`\u003c` · description·og:title·og:description·og:image |
+
+검증
+- `npx tsc --noEmit` **0건** · `npm test` **12단계 통과** (ALL TESTS PASSED) — sales 34검사(4종 아키텍처·사진 3모드·폴백·JSON-LD·`</script>` 차단·XSS·resize·업종 라우팅 49케이스) · send kit 14검사.
+- `scripts/verify_v610_web.py` Playwright 390×844 @2x **28/28** — 02 대표 사진 블록 접힘 없이 표시 · 기본값 `기본 사진`(#1D608B) · 베이커리 webp 로드(780px) · 업종 네일/공방/에어컨 청소별 beauty/boutique/service 미리보기 전환 · 글자만/내 사진 전환 · 더 적기 안 사진 없음 · 제출→03 · meta.photoMode 'stock' · 생성 HTML `page bakery`+기본 사진+JSON-LD `Bakery`+description+Powered by A·BI · PII 0 · 앱 오류 0.
+- `scripts/verify_v610_pages.py` — 실제 `renderSalesSite()` 출력 4종+글자만 8페이지 ALL OK: 콘솔/페이지 오류 0 · 실패 요청 0 · 기본 사진 자연 크기 780/720/780/960 로드 · 390/360/1280 가로 넘침 0 · 대비 최소 6.86/6.06/5.64/5.44(≥4.5) · `Powered by A·BI`와 고정 바 간격 35/35/35/34px · JSON-LD 파싱 · og:image · 글자만 html.nophoto·이미지 0 · PII 0.
+- 스크린샷: `downloads/abi-v610-step2-photo.png`(02 대표 사진) · `downloads/abi-v610-live-4up.jpg`(실제 렌더 4종 비교 시트) · `downloads/abi-v610-live-{bakery,beauty,boutique,service}.png` · `-nophoto.png` · 생성 HTML `downloads/abi-v610-generated-page.html`.
+- 커밋 **`5cd899f`** (Ajak Studio <k.culture75@gmail.com>) · APK `ABI-v6.1.0-standalone.apk` · **32,310,837 bytes** · sha256 `caa7ad4b151e35688b506c828118db190c1bdc54034617f2e4373e8d8abcfdca` · GitHub Actions run **`51891805180`** success · `AndroidManifest` versionName **6.1.0** / versionCode **38** · v2 서명 인증서 sha256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c` — v6.0.0과 **동일**(덮어 설치 가능) · Hermes 번들에 `대표 사진`·`기본 사진`·`글자만`·`abi-biz.pages.dev/stock`·`bakery.webp`…`service.webp`·`hasOfferCatalog`·`nophoto` 확인, 실제 개인정보 0.
+- Google Drive 비공개(소유자 1명): id `1jtKIe09baP8svZMtcMmItYb213gNX9kQ`
+  https://drive.google.com/file/d/1jtKIe09baP8svZMtcMmItYb213gNX9kQ/view?usp=drivesdk

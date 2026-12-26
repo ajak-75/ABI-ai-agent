@@ -3,6 +3,24 @@
 가게 이야기 몇 줄로 **고급스러운 한 장짜리 모바일 광고페이지**를 만들고, 그 링크·손님 인사말·홍보 카드를
 문자·카카오톡으로 바로 보내는 1인 사업자용 앱입니다. 기본 이름은 **ABI**입니다.
 
+**v6.1.0 · 4종 광고페이지 v2 아키텍처 · 업종별 기본 사진 자동 · 대표 사진 3선택(내 사진/기본 사진/글자만) + 자동 리사이즈 · LocalBusiness JSON-LD** — 승인된 `work/abi-customer-pages-v2` 4종 페이지를 앱에 그대로 옮겼습니다:
+
+- **4종 아키텍처** (`src/docs/salesTemplate.ts` · `src/docs/salesStyles.ts`) — `store`→베이커리(풀블리드 아침 사진 · `FRESH DAILY` · 점선 가격판 · 종이 인용구 · `전화 주문` 바) ·
+  `pro`→뷰티(비대칭 매거진 커버 · 세로 `MENU` 레일 + 아치 사진 · `01·02·03` 시술 리스트 · `예약 문의` 필) ·
+  `teacher`→부티크(흰 갤러리 마스트헤드 · 매트 플레이트 · 2단 `소개/대표 작품` · 밑줄 CTA) ·
+  `b2b`→서비스(다크 슬레이트 `#14212E` 헤더 · `No./서비스/예상 비용` 표 · 3단계 `전화→방문 점검→완료 확인` · `전화 상담하기`).
+- **업종 라우팅** (`toneFromKind`) — 베이커리·빵·카페·커피·디저트·식당·음식·맛집→store, 뷰티·네일·헤어·미용·피부·에스테틱·왁싱·속눈썹·살롱·메이크업→pro,
+  공방·플라워·꽃·도자기·세라믹·부티크·소품·의류·편집샵·클래스·스튜디오·선생·레슨→teacher, 청소·수리·홈케어·에어컨·배관·방역·이사·인테리어·세무·법무·노무·보험·학원·케어·시공·설치·업체·B2B→b2b.
+  `SALES_TONE_LABELS` = 베이커리·음식 / 뷰티·살롱 / 부티크·공방 / 서비스·전문직.
+- **업종별 기본 사진 자동** — 사진을 안 올리면(`photoMode 'stock'`, 기본값) 페이지가 `https://abi-biz.pages.dev/stock/{bakery|beauty|boutique|service}.webp` 를 자동으로 넣습니다
+  (4종 합계 160KB, `pages/stock/` + `pages/_worker.js` `/stock/*` 정적 라우트). `글자만`(`none`)만 `<html class="nophoto">`, `내 사진`(`custom`)은 인라인(≤620KB)이고 못 읽으면 기본 사진으로 폴백. 기존 `photo` 인자 호환.
+- **02 / 03 화면** (`SalesFlowStepTwo.tsx`) — `대표 사진` 블록을 `더 적기` 밖으로 꺼내 바로 보이게: `내 사진`(갤러리에서 고르기 · 카메라로 찍기) / `기본 사진`(업종 기본 사진 썸네일 미리보기 — 업종 바꾸면 사진도 바뀜) / `글자만`.
+  고른 사진은 `expo-image-manipulator`(~58.0.16)로 긴 변 1200px·JPEG 0.78 → 580KB 넘으면 960px·0.68 → 800px·0.6 로 줄여 `MAX_INLINE_PHOTO`(620KB) 안에 넣음(EXIF 제거).
+- **GEO** — 모든 생성 페이지에 `LocalBusiness` 계열 JSON-LD(`Bakery`/`BeautySalon`/`Store`/`LocalBusiness`) + description·og:title·og:description·og:image(기본 사진일 때).
+  메뉴의 숫자 가격은 `hasOfferCatalog`(KRW)로, JSON은 `<` → `\u003c` 로 이스케이프.
+- 검증: `npx tsc --noEmit` 0 · `npm test` ALL TESTS PASSED · Playwright 390×844 @2x 앱 28/28(`scripts/verify_v610_web.py`) · 생성 페이지 4종+글자만 ALL OK(`scripts/verify_v610_pages.py`).
+- 버전 `6.1.0` / `versionCode 38`.
+
 **v6.0.0 · 한지 에디토리얼 통일(#1D608B) · 01→02→로딩→03 3단계 흐름 · 6프레임 본부장 애니메이션 · 통일 A·BI 아이콘** — 승인된 v2 로컬 프리뷰(2026-12-26)를 그대로 앱에 옮겼습니다:
 
 - **따뜻한 한지 팔레트로 통일** (`src/theme/index.ts`) — 한지 바탕 `#FCF9F2` · 베이지 띠 `#F3E9DD` · 먹빛 제목 `#322A22` ·
