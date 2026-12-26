@@ -543,3 +543,27 @@ OG·커버 이미지 → 인사말 복사 → 카드 생성 → 수정 PUT 같�
 - Google Drive 비공개(소유자 1명, permissionCount 1): id `132i9Zazh9IU-KkevmaLTes9D_BLRKRKT`
   https://drive.google.com/file/d/132i9Zazh9IU-KkevmaLTes9D_BLRKRKT/view?usp=drivesdk
 - 실기기 확인 필요: 카메라/갤러리 리사이즈 경로 · 시스템 큰 글씨 · 실제 카카오톡 링크 미리보기(라이브 KV 사이트).
+
+## v6.2.1 — 고유 주소+[복사] · 버튼형 미니 영업본부장 · tel target=_top · 강점/예약/주차/FAQ 간편 수정 (2026-12-26)
+
+사용자 지시 `#77600`(고유 주소를 알려 주고 본부장을 챗봇처럼) · `#77655`(전화걸기 버튼이 다이얼로 안 감 — 번호 자체만 눌러야 감 / 강점·FAQ도 주인이 간단히 적어야)를 `v6.2.1`(`versionCode 42`)로 반영했습니다.
+
+| 무엇을 | 어떻게 |
+| --- | --- |
+| **`03` 고유 주소 카드** (`SalesFlowStepThree.tsx`) | `우리 가게` 띠 아래 흰 카드(334×103·라운드 12): `내 가게 고유 주소` + 모노스페이스 `link.url`(한 줄·가운데 말줄임, 폭<360→12 / <390→13 / 그 외 14.5) + 1탭 `[복사]`(`expo-clipboard`) → `복사됨 ✓` `#2F6B4F` 1.8초 원복 + `AccessibilityInfo.announceForAccessibility`. `publishing`이면 카드 안 `고유 주소를 만들고 있어요…`(복사 숨김, 옛 상태 줄 삭제), `failed`면 기존 재시도 상자 유지. `actions.marginTop` 42→14 · `tail.paddingTop` 24→4로 390×844 스크롤 0. 조용한 링크 `#8C8173`→`#756C60`(≈4.6:1). 캡션은 의미 단위 2줄(`당근 · 인스타 · 네이버 플레이스에` / `그대로 붙여 넣으세요.`). |
+| **버튼형 미니 영업본부장** (`salesTemplate.ts`·`salesStyles.ts`, 4업종 공통) | 오른쪽 아래 **48px 원형 아바타 + `문의` 칩**(닫힘, 점멸 0). 탭 → 위로 뜨는 팝오버(`role=dialog`·`inert`, 160ms `cubic-bezier(.23,1,.32,1)`, `:active scale(.97)`, `prefers-reduced-motion`, `Escape`/바깥 탭/`×` 닫기 + 포커스 복귀). 버튼 `영업시간`(빈 값이면 뺌) · `대표 메뉴·가격`(상위 5개) · `위치·예약`(주소 + 실제 화면 FAQ의 예약 답변, 없으면 뺌) · `전화 바로 걸기`(`tel:`, `target="_top"`). 답변은 `RenderBits`의 사장님 데이터만(`var DATA` jsonForScript 이스케이프, `innerHTML`). **AI 호출 0 · 네트워크 요청 0**, 푸터 `가게에 등록된 정보로만 안내해요`. 아바타는 CSS `data:image/webp;base64` data URI — `<img>`를 늘리지 않아 글자만 모드 이미지 0 유지. 업종 변수(`--paper/--ink/--accent/--hair/--btn-solid-*/--serif`) 상속, 하단 바 있으면 `bottom:74px`·없으면 `.abi-nobar` `16px`. |
+| **`tel:` 즉시 다이얼** | `heroCtaOf`·`contactValue(전화)`·`inviteCardOf`·`barOf`·미니 본부장까지 **모든 `tel:` 링크에 `target="_top"`**. `.btn/.inv-cta/.bar-cta`의 `-webkit-touch-callout:none` 제거(`touch-action:manipulation`·`scale(.97)` 유지), `tel:` 클릭을 가로채는 JS 0. `__preview.html` iframe은 sandbox 없이 유지(srcdoc 동일 출처) — Playwright로 srcdoc 안에서 `details`·위젯·`tel` target 확인. |
+| **`02` 접힌 칸** (`SalesFlowStepTwo.tsx`·`salesFlowShared.ts`·`salesSite.ts`·`store/types.ts`) | 첫 화면은 그대로(이름·전화·한 줄 소개·대표 사진). `영업시간 · 강점 · 자주 묻는 질문 더 넣기` 안에 ① **가게 강점 3줄**(업종 기본 약속 자리표시, 빈 줄은 기본 문구로, 직접 적은 줄은 그 자리) ② **예약 가능?** `미선택(안내 숨김)/가능/불가(현장 방문)` ③ **주차 가능?** `미선택(안내 숨김)/가능/불가/인근 유료 주차`(원터치 칩·`aria-selected`) ④ **자주 묻는 질문 한 줄**(「업종 질문」 답으로 들어감 안내). 값은 `DocumentMeta`(`strengths·reserve·parking·extraFaq`)에 저장되고 `formFromDoc`/`inputFromDoc`으로 되돌아옴. |
+| **동적 FAQ + FAQPage JSON-LD** (`salesFaqFor(tone, opts)`·`faqPageJsonLd`·`faqOptionsOf`) | 예약·주차 칩을 고른 경우에만 해당 문답이 3문 안에 들어가고 **불가·미선택이면 약속하지 않음**(`불가`= 예약 안 받음 / 주차 공간 없음, `인근 유료 주차`= 근처 유료 주차장). 미선택이면 업종 안전 기본 문답으로 채움. `불가`를 고르면 기본 약속 칩·문구도 예약 표현 제거(store `예약 포장`→`꼼꼼한 포장`·menuNote, pro `예약제`→`현장 방문`). 하드코딩 `매일 아침 7시 반, 첫 빵이 나옵니다.` 제거 → `매일 아침, 갓 구운 빵으로 하루를 열어요.`, story `골목` 가정 완화. 화면 `<details>` 문답과 JSON-LD 글자까지 일치. |
+
+검증
+- `npx tsc --noEmit` **0건** · `npm test` **12단계 ALL TESTS PASSED** — sales **45검사**(tel target=_top 5개·미선택 시 예약/주차 약속 0·예약/주차/한 줄 조합별 FAQ+JSON-LD 일치·7시 반 없음·강점 자리 채움·미니 본부장 데이터/네트워크 0·touch-callout 제거·소스 PII 0).
+- `scripts/verify_v621_pages.py` — 실제 `renderSalesSite()` 8페이지(4업종 × 스톡/글자만) **ALL OK**: 높이 3,271 / 3,290 / 3,284 / 3,192px(글자만 2,629~3,021px) · 대비 7.1 / 5.63 / 5.64 / 5.99 · FAQ 3문 첫 항목 열림·화면==JSON-LD · 미니 본부장 닫힘(패널 숨김+inert·48px 아바타·`문의` 칩) → 열림(뷰포트 안·버튼 4개 44px·글자 잘림 0) → 답변 3종이 화면 DOM 원문과 일치 → 바깥 탭/Escape/× 닫힘+포커스 복귀 → 조작 중 새 요청 0(폰트 제외) → 320×700 패널 화면 안 · 하단 바 위 13px·`Powered by A·BI` 겹침 0 · 오류·PII 0.
+- `scripts/verify_v621_worst.py` (break-ui 최악 데이터 + 긴 예약/주차/한 줄 FAQ) **ALL OK**: 4업종×스톡/글자만 8장 390·320·1280·글자 125% 모두 넘침 0·화면 밖 요소 0·미니 본부장 패널 안 줄바꿈·전화 없으면 `.abi-nobar` 16px.
+- 체험판 라이브 https://ajak-75.github.io/abi-preview/ — 커밋 `09cd43d`(ajak-75.github.io, Ajak Studio). 흐름 **90/90** · 레이아웃 **92/92**(390×844@2x·360×740·320×700·1.25× 글씨): 02 강점 자리표시가 업종 따라 바뀜 · 칩 선택 → meta 저장 · 03 카드 [복사]→`복사됨 ✓`→1.8초 원복·클립보드 원문 일치·카드 높이 변동 0·390×844 스크롤 0 · `__preview.html` srcdoc 안에서 생성 페이지(예약 불가·주차 불가·한 줄 FAQ·tel 5개 target=_top·지도 `_blank`·미니 본부장 열기/즉답/전화 클릭 `defaultPrevented=false`) 정상 · 호스팅 POST 0.
+- 스크린샷: `downloads/abi-v621-live-check.jpg`(4패널 증빙: 03 카드·02 칩·01 베이커리 주차 불가 FAQ+미니 본부장·04 서비스 미니 본부장 열림) · `downloads/abi-v621-4up-landing.jpg` · `downloads/abi-v621-live-{bakery,beauty,boutique,service}[-nophoto].png` · `downloads/abi-v621-director-open-{key}-320.png`.
+- 앱 커밋 **`8296f73`** (Ajak Studio <k.culture75@gmail.com>) · Actions run **`51930748475`** success · APK `ABI-v6.2.1-standalone.apk` · **31,994,429 bytes** · sha256 `cb36eb7416b4243b052b6b13ecbfabe6673656a79bd84761d6bd987ad84f8429`.
+- Manifest **6.2.1 / 42** · v2 서명 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c` **동일(덮어 설치 가능)** · 번들에 `내 가게 고유 주소`·`복사됨 ✓`·`abi-dock`·`target="_top"`·`가게 강점 3줄`·`예약 가능?`·`주차 가능?`·`인근 유료 주차`·`가게에 등록된 정보로만 안내해요`·`예약은 받지 않고`·`근처 유료 주차장`·`매일 아침, 갓 구운 빵으로 하루를 열어요.` 있고 옛 `7시 반` 문구·`영업시간 · 메뉴 · 주소 더 넣기` 없음 · **APK 전체 엔트리 압축 해제 스캔 실제 PII 0**.
+- Google Drive 비공개(소유자 1명, permissionCount 1): id `1oDn_45TEwML-mAlBdlJsEoD41j_W8Qh-`
+  https://drive.google.com/file/d/1oDn_45TEwML-mAlBdlJsEoD41j_W8Qh-/view?usp=drivesdk
+- 실기기 확인 필요: 안드로이드 크롬(또는 인앱 브라우저)에서 `전화 주문/전화 바로 걸기` 버튼 탭 시 실제 다이얼러가 뜨는지(체험판 srcdoc·실제 abi-biz 링크 양쪽), 카메라/갤러리, 시스템 큰 글씨.
