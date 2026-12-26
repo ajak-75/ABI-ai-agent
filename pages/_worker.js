@@ -12,24 +12,29 @@
  *   GET  /{id}                                          → 손님에게 보이는 가게 홈페이지
  *   GET  /{id}/cover                                    → 카톡·문자 미리보기 이미지 (1200×630)
  *   GET  /stock/{bakery|beauty|boutique|service}.webp   → v6.1 업종별 기본 사진 (정적 자산)
+ *   GET  /stock/{bakery|beauty|boutique|service}.jpg    → v6.1.1 기본 사진 og:image용 JPEG (1200×630)
  *   GET  /                                              → 안내 페이지
  */
 const MAX_HTML_BYTES = 900 * 1024;
 const MAX_COVER_BYTES = 1_500 * 1024;
 const DAILY_PUBLISH_LIMIT = 120;
 
-/** v6.1 — 승인된 업종별 기본 사진 4종 (pages/stock/*.webp). */
-const STOCK_FILES = new Set(['bakery.webp', 'beauty.webp', 'boutique.webp', 'service.webp']);
+/** v6.1 — 승인된 업종별 기본 사진 4종 (pages/stock/*.webp) + v6.1.1 og:image용 JPEG 4종. */
+const STOCK_TONES = ['bakery', 'beauty', 'boutique', 'service'];
+const STOCK_FILES = new Set([
+  ...STOCK_TONES.map((tone) => `${tone}.webp`),
+  ...STOCK_TONES.map((tone) => `${tone}.jpg`),
+]);
 
 /**
  * 업종별 기본 사진을 돌려준다. 1순위는 같은 배포의 정적 자산(pages/stock/*.webp),
  * 없으면 KV `stock:<file>`(base64) 백업, 둘 다 없으면 null(→ 404).
  */
 async function serveStock(request, env, path) {
-  const match = path.match(/^\/stock\/([a-z-]+\.webp)$/);
+  const match = path.match(/^\/stock\/([a-z-]+\.(?:webp|jpg))$/);
   if (!match || !STOCK_FILES.has(match[1])) return null;
   const headers = {
-    'content-type': 'image/webp',
+    'content-type': match[1].endsWith('.jpg') ? 'image/jpeg' : 'image/webp',
     'cache-control': 'public, max-age=86400',
     'access-control-allow-origin': '*',
     'x-content-type-options': 'nosniff',
@@ -124,16 +129,23 @@ function decorate(html, id, origin, hasCover, coverExtension, updatedAt) {
   const coverSuffix = coverExtension || 'jpg';
   // 그림이 바뀌면 카톡도 새로 읽도록 판올림 값을 주소에 붙인다.
   const coverUrl = `${pageUrl}/cover.${coverSuffix}${updatedAt ? `?v=${updatedAt}` : ''}`;
+  // v6.1.1 — og:image는 언제나 딱 한 장.
+  //   1) 페이지에 이미 og:image가 있으면(기본 사진 페이지의 stock/*.jpg) 그대로 대표로 둔다.
+  //   2) 없으면(내 사진·글자만) 커버(있으면, 1200×630 JPEG) → 없으면 업종 기본 사진 JPEG.
+  const hasOgImage = /<meta[^>]+property=["']og:image["']/i.test(html);
+  const toneMatch = html.match(/class=["'][^"']*\bpage\s+(bakery|beauty|boutique|service)\b/i);
+  const stockFallback = toneMatch ? `${origin}/stock/${toneMatch[1].toLowerCase()}.jpg` : '';
+  const imageUrl = hasOgImage ? '' : hasCover ? coverUrl : stockFallback;
   const extra = [
     `<meta property="og:url" content="${pageUrl}" />`,
-    hasCover ? `<meta property="og:image" content="${coverUrl}" />` : '',
+    imageUrl ? `<meta property="og:image" content="${imageUrl}" />` : '',
     // 1200×630 — 카카오톡 링크 미리보기 표준 비율(1.91:1).
-    hasCover ? '<meta property="og:image:width" content="1200" />' : '',
-    hasCover ? '<meta property="og:image:height" content="630" />' : '',
-    hasCover ? '<meta property="og:image:type" content="image/jpeg" />' : '',
-    hasCover ? `<meta property="og:image:alt" content="${titleOf(html, '가게 소개')} 대표 이미지" />` : '',
-    hasCover ? '<meta name="twitter:card" content="summary_large_image" />' : '',
-    hasCover ? `<meta name="twitter:image" content="${coverUrl}" />` : '',
+    imageUrl ? '<meta property="og:image:width" content="1200" />' : '',
+    imageUrl ? '<meta property="og:image:height" content="630" />' : '',
+    imageUrl ? '<meta property="og:image:type" content="image/jpeg" />' : '',
+    imageUrl ? `<meta property="og:image:alt" content="${titleOf(html, '가게 소개')} 대표 이미지" />` : '',
+    imageUrl ? '<meta name="twitter:card" content="summary_large_image" />' : '',
+    imageUrl ? `<meta name="twitter:image" content="${imageUrl}" />` : '',
     `<link rel="canonical" href="${pageUrl}" />`,
   ]
     .filter(Boolean)

@@ -253,9 +253,15 @@ check('default (no photo, no mode) automatically shows the curated stock photo',
     const stock = STOCK_PHOTOS[tone];
     assert.ok(stock.url.startsWith(`${STOCK_PHOTO_BASE}/`), `${tone} url`);
     assert.ok(html.includes(`src="${stock.url}"`), `${tone} stock img`);
-    assert.ok(html.includes(`<meta property="og:image" content="${stock.url}">`), `${tone} og:image`);
-    assert.ok(!html.includes('class="nophoto"'), `${tone} not nophoto`);
-    assert.ok(!html.includes('<html lang="ko" class="nophoto">'), `${tone} no nophoto class`);
+    // v6.1.1 — og:image는 1200×630 JPEG 한 장(stock/*.jpg). 카톡 스크래퍼 호환.
+    assert.ok(html.includes(`<meta property="og:image" content="${stock.ogUrl}">`), `${tone} og:image`);
+    assert.ok(stock.ogUrl.endsWith('.jpg'), `${tone} og:image jpeg`);
+    assert.strictEqual((html.match(/property="og:image"/g) || []).length, 1, `${tone} single og:image`);
+    assert.ok(html.includes('<meta property="og:image:width" content="1200">'), `${tone} og:image:width`);
+    assert.ok(html.includes('<meta property="og:image:height" content="630">'), `${tone} og:image:height`);
+    assert.ok(html.includes('<html lang="ko" translate="no" class="notranslate">'), `${tone} translate lock`);
+    assert.ok(html.includes('<meta name="google" content="notranslate">'), `${tone} google notranslate`);
+    assert.ok(!/class="[^"]*\bnophoto\b/.test(html), `${tone} not nophoto`);
   }
   assert.strictEqual(STOCK_PHOTOS.store.key, 'bakery');
   assert.strictEqual(STOCK_PHOTOS.pro.key, 'beauty');
@@ -266,7 +272,7 @@ check('default (no photo, no mode) automatically shows the curated stock photo',
 
 check('photoMode none → html.nophoto, zero images, no og:image', () => {
   const html = render({ ...baseInput, photoMode: 'none' }, tinyPhoto);
-  assert.ok(html.includes('<html lang="ko" class="nophoto">'));
+  assert.ok(html.includes('<html lang="ko" translate="no" class="notranslate nophoto">'));
   assert.ok(!/<img\s/i.test(html), 'no img tag at all');
   assert.ok(!html.includes('abi-biz.pages.dev/stock/'), 'no stock photo url');
   assert.ok(!html.includes('og:image'), 'no og:image');

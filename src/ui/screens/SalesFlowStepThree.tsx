@@ -19,10 +19,10 @@ interface SalesFlowStepThreeProps {
 }
 
 /**
- * 03 / 03 — 영업본부장이 소개를 완성했어요 (v6.0).
+ * 03 / 03 — 우리 가게 광고페이지가 준비됐어요 (v6.1.1).
  *
- *   · 손님 화면 보기  → 실제 https 주소(abi-biz.pages.dev/…)를 브라우저로 연다
- *   · 카톡으로 보내기 → 인사말 + 링크를 공유 시트(카카오톡)로 넘긴다 (복사 흐름 유지)
+ *   · 완성된 화면 보기 → 실제 https 주소(abi-biz.pages.dev/…)를 브라우저로 연다
+ *   · 손님 카톡으로 보내기 → 인사말 + 링크를 공유 시트(카카오톡)로 넘긴다 (복사 흐름 유지)
  *   · 아래 조용한 링크 → 기존 SNS 글 · 고객 답장 화면으로 바통터치
  */
 export function SalesFlowStepThree({
@@ -45,7 +45,7 @@ export function SalesFlowStepThree({
       >
         <View style={styles.body}>
           <Text style={styles.headline} testID="v6-step3-headline">
-            영업본부장이{'\n'}소개를 완성했어요
+            우리 가게 광고페이지가{'\n'}준비됐어요
           </Text>
 
           <View style={styles.storeBand}>
@@ -62,32 +62,32 @@ export function SalesFlowStepThree({
             <Pressable
               testID="v6-view-customer"
               accessibilityRole="button"
-              accessibilityLabel="손님 화면 보기"
+              accessibilityLabel="완성된 화면 보기"
               onPress={onViewCustomer}
               style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
             >
-              <Text style={styles.primaryLabel}>손님 화면 보기</Text>
+              <Text style={styles.primaryLabel}>완성된 화면 보기</Text>
               <Ionicons name="arrow-forward" size={19} color={colors.onAccent} />
             </Pressable>
             <Pressable
               testID="v6-share-kakao"
               accessibilityRole="button"
-              accessibilityLabel="카톡으로 보내기"
+              accessibilityLabel="손님 카톡으로 보내기"
               onPress={onShareKakao}
               style={({ pressed }) => [styles.outlineBtn, styles.secondBtn, pressed && styles.pressed]}
             >
-              <Text style={styles.outlineLabel}>카톡으로 보내기</Text>
+              <Text style={styles.outlineLabel}>손님 카톡으로 보내기</Text>
               <Ionicons name="arrow-forward" size={19} color="#3F372D" />
             </Pressable>
           </View>
 
           <Text style={styles.helper}>
-            카카오톡이 열리면 보낼 사람을 골라{'\n'}직접 보내세요.
+            누를 때 열리는 카톡에서 받을 분만 고르시면 돼요.
           </Text>
 
           {link.status === 'publishing' ? (
             <Text style={styles.status} testID="v6-link-status">
-              손님 화면 링크를 만들고 있어요…
+              광고페이지 주소를 만들고 있어요…
             </Text>
           ) : null}
           {link.status === 'failed' ? (

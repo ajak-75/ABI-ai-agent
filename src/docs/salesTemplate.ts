@@ -48,6 +48,8 @@ export interface StockPhoto {
   width: number;
   height: number;
   alt: string;
+  /** 카톡 링크 미리보기(og:image)용 JPEG — stock/{key}.jpg, 1200×630 (v6.1.1). */
+  ogUrl: string;
 }
 
 /** 업종별 기본 사진 — 4-up 승인 시트(abi-cpv2-4up-sheet)와 같은 사진. */
@@ -55,6 +57,7 @@ export const STOCK_PHOTOS: Record<SalesTone, StockPhoto> = {
   store: {
     key: 'bakery',
     url: `${STOCK_PHOTO_BASE}/bakery.webp`,
+    ogUrl: `${STOCK_PHOTO_BASE}/bakery.jpg`,
     width: 780,
     height: 840,
     alt: '햇살 드는 나무 작업대 위 갓 구운 소금빵과 깜빠뉴',
@@ -62,6 +65,7 @@ export const STOCK_PHOTOS: Record<SalesTone, StockPhoto> = {
   pro: {
     key: 'beauty',
     url: `${STOCK_PHOTO_BASE}/beauty.webp`,
+    ogUrl: `${STOCK_PHOTO_BASE}/beauty.jpg`,
     width: 720,
     height: 960,
     alt: '자연광이 드는 살롱 데스크 위 세라믹 화병과 뉴트럴 톤 용기들',
@@ -69,6 +73,7 @@ export const STOCK_PHOTOS: Record<SalesTone, StockPhoto> = {
   teacher: {
     key: 'boutique',
     url: `${STOCK_PHOTO_BASE}/boutique.webp`,
+    ogUrl: `${STOCK_PHOTO_BASE}/boutique.jpg`,
     width: 780,
     height: 585,
     alt: '오후 햇살이 드는 선반 위 스톤웨어 머그와 마른 가지',
@@ -76,6 +81,7 @@ export const STOCK_PHOTOS: Record<SalesTone, StockPhoto> = {
   b2b: {
     key: 'service',
     url: `${STOCK_PHOTO_BASE}/service.webp`,
+    ogUrl: `${STOCK_PHOTO_BASE}/service.jpg`,
     width: 960,
     height: 600,
     alt: '햇살 드는 밝은 거실, 흰 커튼과 원목 바닥',
@@ -530,12 +536,26 @@ interface PageHead {
   noPhoto: boolean;
 }
 
+/** 카톡·페이스북 링크 미리보기 표준 비율 — 기본 사진 og:image(JPEG) 크기. */
+export const OG_IMAGE_WIDTH = 1200;
+export const OG_IMAGE_HEIGHT = 630;
+
 function pageHead(o: PageHead): string {
-  const ogImage = o.ogImage ? `<meta property="og:image" content="${esc(o.ogImage)}">\n` : '';
+  // og:image는 한 장만 내보낸다 — 기본 사진은 1200×630 JPEG(stock/*.jpg).
+  const ogImage = o.ogImage
+    ? `<meta property="og:image" content="${esc(o.ogImage)}">\n` +
+      `<meta property="og:image:width" content="${OG_IMAGE_WIDTH}">\n` +
+      `<meta property="og:image:height" content="${OG_IMAGE_HEIGHT}">\n` +
+      `<meta property="og:image:type" content="image/jpeg">\n` +
+      `<meta property="og:image:alt" content="${esc(o.title)}">\n` +
+      `<meta name="twitter:card" content="summary_large_image">\n` +
+      `<meta name="twitter:image" content="${esc(o.ogImage)}">\n`
+    : '';
   return `<!DOCTYPE html>
-<html lang="ko"${o.noPhoto ? ' class="nophoto"' : ''}>
+<html lang="ko" translate="no" class="notranslate${o.noPhoto ? ' nophoto' : ''}">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="${THEME_COLOR[o.tone]}">
 <meta name="description" content="${esc(o.desc)}">
@@ -700,7 +720,7 @@ ${infoHtml}
     tone: 'store',
     title: b.title,
     desc: b.desc,
-    ogImage: b.photo.mode === 'stock' ? b.photo.src : null,
+    ogImage: b.photo.mode === 'stock' ? b.photo.stock.ogUrl : null,
     jsonLd: b.jsonLd,
     noPhoto: b.noPhoto,
   });
@@ -812,7 +832,7 @@ ${sl}
     tone: 'pro',
     title: b.title,
     desc: b.desc,
-    ogImage: b.photo.mode === 'stock' ? b.photo.src : null,
+    ogImage: b.photo.mode === 'stock' ? b.photo.stock.ogUrl : null,
     jsonLd: b.jsonLd,
     noPhoto: b.noPhoto,
   });
@@ -904,7 +924,7 @@ function renderBoutique(b: RenderBits): string {
     tone: 'teacher',
     title: b.title,
     desc: b.desc,
-    ogImage: b.photo.mode === 'stock' ? b.photo.src : null,
+    ogImage: b.photo.mode === 'stock' ? b.photo.stock.ogUrl : null,
     jsonLd: b.jsonLd,
     noPhoto: b.noPhoto,
   });
@@ -1018,7 +1038,7 @@ function renderService(b: RenderBits): string {
     tone: 'b2b',
     title: b.title,
     desc: b.desc,
-    ogImage: b.photo.mode === 'stock' ? b.photo.src : null,
+    ogImage: b.photo.mode === 'stock' ? b.photo.stock.ogUrl : null,
     jsonLd: b.jsonLd,
     noPhoto: b.noPhoto,
   });

@@ -55,10 +55,10 @@ const MIN_LOADING_MS = 1900;
 /**
  * ABI v6.0 첫 화면 — "우리 가게를 손님에게 소개해요" 3단계 흐름.
  *
- *   01 / 03  우리 가게를 손님에게 소개해요  → [우리 가게 소개 만들기 →]
- *   02 / 03  가게 정보를 적어 주세요        → [소개 만들기 →]
- *   loading  노트북 타자 치는 영업본부장    → "잠깐만 기다려 주세요. 영업본부장이 다 하고 있어요."
- *   03 / 03  영업본부장이 소개를 완성했어요  → [손님 화면 보기 →] · [카톡으로 보내기 →]
+ *   01 / 03  우리 가게 광고페이지, 한 번에 완성해요 → [시작하기 →]
+ *   02 / 03  기본 정보만 알려 주세요        → [광고페이지 만들기 →]
+ *   loading  노트북 타자 치는 영업본부장    → "잠시만요. 영업본부장이 광고페이지를 꾸미고 있어요."
+ *   03 / 03  우리 가게 광고페이지가 준비됐어요 → [완성된 화면 보기 →] · [손님 카톡으로 보내기 →]
  *
  * 조용한 링크(SNS 글 쓰기 · 고객 답장 쓰기)는 기존 SNS·고객 답장 화면으로 이어지고,
  * 1→2→3→4 바통터치는 그 화면들 안에서 그대로 동작한다.
@@ -78,7 +78,7 @@ export function SalesHomeScreen() {
   const [site, setSite] = useState<VaultDocument | null>(null);
   const [link, setLink] = useState<LinkState>({ status: 'publishing' });
   const [notice, setNotice] = useState<string | null>(null);
-  const [caption, setCaption] = useState('가게 소개를 만들고 있어요');
+  const [caption, setCaption] = useState('광고페이지를 만들고 있어요');
   const [savedOpen, setSavedOpen] = useState(false);
   const [trialOpen, setTrialOpen] = useState(false);
 
@@ -323,7 +323,7 @@ export function SalesHomeScreen() {
       const alive = () => mountedRef.current && runIdRef.current === runId;
       const started = Date.now();
 
-      setCaption('가게 소개를 만들고 있어요');
+      setCaption('광고페이지를 만들고 있어요');
       setNotice(null);
       setLink({ status: 'publishing' });
       setStep('loading');
@@ -376,7 +376,7 @@ export function SalesHomeScreen() {
         if (!alive()) return;
         if (generated.aiNote) await store.recordAudit('sales_site.ai_fallback', generated.aiNote);
 
-        setCaption('손님 화면 링크를 만들고 있어요');
+        setCaption('광고페이지 주소를 만들고 있어요');
         let result = await publishSalesSite({
           html: generated.html,
           hostId: job.baseHost.hostId,
@@ -418,7 +418,7 @@ export function SalesHomeScreen() {
         if (result.ok) void refreshCover(runId, docId, result.url);
       } catch (caught) {
         if (!alive()) return;
-        setFormError(caught instanceof Error ? caught.message : '가게 소개를 만들지 못했습니다.');
+        setFormError(caught instanceof Error ? caught.message : '광고페이지를 만들지 못했습니다.');
         setStep(2);
       }
     },
@@ -477,7 +477,7 @@ export function SalesHomeScreen() {
     const url = link.status === 'live' ? link.url : site?.meta.siteUrl ?? null;
     if (!url) {
       if (link.status === 'failed' && site) void publishDoc(site);
-      setNotice('손님 화면 링크를 만들고 있어요. 잠시만 기다려 주세요.');
+      setNotice('광고페이지 주소를 만들고 있어요. 잠시만 기다려 주세요.');
       return;
     }
     if (site && link.status !== 'live') setLink({ status: 'live', url });
@@ -492,7 +492,7 @@ export function SalesHomeScreen() {
     const url = link.status === 'live' ? link.url : site?.meta.siteUrl ?? null;
     if (!url) {
       if (link.status === 'failed' && site) void publishDoc(site);
-      setNotice('손님 화면 링크를 만들고 있어요. 잠시만 기다려 주세요.');
+      setNotice('광고페이지 주소를 만들고 있어요. 잠시만 기다려 주세요.');
       return;
     }
     if (site && link.status !== 'live') setLink({ status: 'live', url });
@@ -504,7 +504,7 @@ export function SalesHomeScreen() {
 
     const result = await shareText(text, site?.title ?? '가게 안내');
     if (result.ok) {
-      setNotice('공유 창을 열었습니다. 카카오톡이 열리면 보낼 사람을 골라 주세요.');
+      setNotice('공유 창을 열었어요. 카톡에서 받을 분만 골라 보내세요.');
       if (site) {
         const store = await getStore();
         const current = await store.getDocument(site.id);
@@ -552,10 +552,10 @@ export function SalesHomeScreen() {
             <View style={styles.stepOneInner}>
               <View style={styles.stepOneBody}>
                 <Text style={styles.display} testID="v6-step1-headline">
-                  우리 가게를{'\n'}손님에게{'\n'}소개해요
+                  우리 가게 광고페이지,{'\n'}한 번에 완성해요
                 </Text>
                 <Text style={styles.stepOneSubtitle} testID="v6-step1-subtitle">
-                  전담 영업본부장이{'\n'}가게 이름만 받아서 다 만들어요
+                  가게 이름만 알려 주세요.{'\n'}나머지는 영업본부장이 챙길게요.
                 </Text>
               </View>
 
@@ -573,11 +573,11 @@ export function SalesHomeScreen() {
                 <Pressable
                   testID="v6-start"
                   accessibilityRole="button"
-                  accessibilityLabel="우리 가게 소개 만들기"
+                  accessibilityLabel="광고페이지 만들기 시작"
                   onPress={openNew}
                   style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
                 >
-                  <Text style={styles.primaryLabel}>우리 가게 소개 만들기</Text>
+                  <Text style={styles.primaryLabel}>시작하기</Text>
                   <Ionicons name="arrow-forward" size={19} color={colors.onAccent} />
                 </Pressable>
 

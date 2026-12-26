@@ -4,7 +4,7 @@ import { colors, fonts, spacing } from '../../theme';
 import { DirectorTyping } from './DirectorCharacter';
 
 export interface DirectorLoadingProps {
-  /** 그림 아래 큰 글씨로 보여줄 말. 기본 '잠깐만 기다려 주세요. 영업본부장이 다 하고 있어요.' */
+  /** 그림 아래 큰 글씨로 보여줄 말. 기본 '잠시만요. 영업본부장이 광고페이지를 꾸미고 있어요.' */
   message?: string;
   /** 그림 한 변의 길이(dp). 기본 180. */
   size?: number;
@@ -23,7 +23,7 @@ export interface DirectorLoadingProps {
  *   <DirectorLoading message="SNS 글을 쓰고 있어요…" />
  */
 export function DirectorLoading({
-  message = '잠깐만 기다려 주세요.\n영업본부장이 다 하고 있어요.',
+  message = '잠시만요.\n영업본부장이 광고페이지를 꾸미고 있어요.',
   size = 180,
   testID,
 }: DirectorLoadingProps) {

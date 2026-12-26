@@ -79,6 +79,15 @@ check('translation-ese is caught, natural copy passes', () => {
     korean.awkwardPhrases('매일 아침 직접 굽고, 주차와 포장이 편하고, 예약 손님은 기다리지 않아요.'),
     []
   );
+  // v6.1.1 — AI 인사말이 내던 엉성한 약속·말끝.
+  assert.ok(korean.awkwardPhrases('오늘도 맛있는 빵을 만들어놨어요').length > 0);
+  assert.ok(korean.awkwardPhrases('매일 아침에 꼭 한 번 찾아주시면 더 맛있게 만들어드릴게요').length > 0);
+  assert.ok(korean.awkwardPhrases('꼭 한 번 찾아주세요').length > 0);
+  assert.ok(korean.awkwardPhrases('더 맛있게 만들어드릴게요').length > 0);
+  assert.deepStrictEqual(
+    korean.awkwardPhrases('오늘도 갓 구운 빵 준비해 두었어요. 편하실 때 아래에서 메뉴와 영업시간 확인해 보세요.'),
+    []
+  );
 });
 
 check('banmal check separates thread writing from polite copy', () => {

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko" translate="no" class="notranslate">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="google" content="notranslate" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <title>ABI 광고페이지 미리보기</title>
+    <!-- 카톡 링크 미리보기(공유 카드) — 체험판 링크를 보내도 깨져 보이지 않게. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="ABI · 광고페이지 미리보기" />
+    <meta property="og:description" content="가게 정보로 만든 모바일 1장 광고페이지" />
+    <meta property="og:image" content="https://abi-biz.pages.dev/stock/bakery.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://abi-biz.pages.dev/stock/bakery.jpg" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #f4f2ee; }
+      iframe { border: 0; width: 100%; height: 100%; display: block; }
+      .empty { font-family: -apple-system, 'Noto Sans KR', sans-serif; padding: 28px; color: #655c53; line-height: 1.6; }
+    </style>
+  </head>
+  <body class="notranslate">
+    <iframe id="page" title="생성된 광고페이지 미리보기"></iframe>
+    <script>
+      (function () {
+        var raw = null;
+        try { raw = window.localStorage.getItem('abiceo.preview.html.v1'); } catch (e) {}
+        var html = '';
+        try { html = raw ? (JSON.parse(raw).html || '') : ''; } catch (e) {}
+        if (!html) {
+          document.body.innerHTML =
+            '<p class="empty">아직 만든 광고페이지가 없습니다.<br>ABI 체험판에서 광고페이지를 먼저 만들어 주세요.</p>';
+          return;
+        }
+        // 생성된 광고페이지(iframe srcdoc)에도 자동 번역 금지 표시를 붙인다.
+        function lockTranslate(doc) {
+          doc = doc.replace(/<html\b([^>]*)>/i, function (whole, attrs) {
+            if (!/\btranslate=/i.test(attrs)) attrs += ' translate="no"';
+            if (/\bclass="[^"]*"/i.test(attrs)) {
+              if (!/\bnotranslate\b/i.test(attrs)) attrs = attrs.replace(/\bclass="([^"]*)"/i, 'class="$1 notranslate"');
+            } else if (/\bclass='[^']*'/i.test(attrs)) {
+              if (!/\bnotranslate\b/i.test(attrs)) attrs = attrs.replace(/\bclass='([^']*)'/i, "class='$1 notranslate'");
+            } else if (!/\bclass=/i.test(attrs)) {
+              attrs += ' class="notranslate"';
+            }
+            return '<html' + attrs + '>';
+          });
+          if (!/name=["']google["'][^>]*content=["']notranslate["']/i.test(doc)) {
+            doc = doc.replace(/<head\b[^>]*>/i, function (head) {
+              return head + '\n    <meta name="google" content="notranslate" />';
+            });
+          }
+          return doc;
+        }
+        document.getElementById('page').setAttribute('srcdoc', lockTranslate(html));
+      })();
+    </script>
+  </body>
+</html>

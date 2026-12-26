@@ -150,7 +150,10 @@ export async function saveImage(dataUrl: string, fileName: string): Promise<Expo
 
 export async function shareText(text: string, title: string): Promise<ExportResult> {
   try {
-    await Share.share({ message: text, title });
+    // v6.1.1 — 안드로이드에서 content.title은 EXTRA_SUBJECT로 들어가고, 카카오톡이
+    // 본문 앞에 "상호 - "를 붙여 보낸다. 받는 사람에겐 제목이 필요 없으니
+    // 공유 창 제목(dialogTitle)으로만 넘긴다.
+    await Share.share({ message: text }, { dialogTitle: title });
     return { ok: true, message: '공유 창을 열었습니다.' };
   } catch {
     return { ok: false, message: '공유하지 못했습니다.' };

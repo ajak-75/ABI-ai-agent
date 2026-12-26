@@ -6,7 +6,7 @@ import { DirectorTyping } from '../components/DirectorCharacter';
 import { FlowHeader } from '../components/FlowHeader';
 
 interface SalesFlowLoadingProps {
-  /** 작은 회색 설명 — "가게 소개를 만들고 있어요" */
+  /** 작은 회색 설명 — "광고페이지를 만들고 있어요" */
   caption?: string;
 }
 
@@ -14,10 +14,10 @@ interface SalesFlowLoadingProps {
  * 02 → 03 로딩 화면 (v6.0).
  *
  * 노트북으로 타자 치는 영업본부장(4프레임 · 2,440ms 루프) 아래
- * "잠깐만 기다려 주세요. / 영업본부장이 다 하고 있어요." 와 진행 막대가 흐른다.
+ * "잠시만요. / 영업본부장이 광고페이지를 꾸미고 있어요." 와 진행 막대가 흐른다.
  * 머리글은 02 / 03 그대로다.
  */
-export function SalesFlowLoading({ caption = '가게 소개를 만들고 있어요' }: SalesFlowLoadingProps) {
+export function SalesFlowLoading({ caption = '광고페이지를 만들고 있어요' }: SalesFlowLoadingProps) {
   const slide = useRef(new Animated.Value(0)).current;
   const reduceMotion = useRef(false);
 
@@ -56,7 +56,7 @@ export function SalesFlowLoading({ caption = '가게 소개를 만들고 있어�
           <DirectorTyping size={180} testID="v6-typing-director" />
         </View>
         <Text style={styles.msg} testID="v6-loading-msg">
-          잠깐만 기다려 주세요.{'\n'}영업본부장이 다 하고 있어요.
+          잠시만요.{'\n'}영업본부장이 광고페이지를 꾸미고 있어요.
         </Text>
         <Text style={styles.caption} testID="v6-loading-caption">
           {caption}

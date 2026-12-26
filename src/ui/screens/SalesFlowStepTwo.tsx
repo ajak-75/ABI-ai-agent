@@ -56,7 +56,7 @@ const PHOTO_MODES = [
 const STOCK_FALLBACK_NOTE = '사진 없이도 깔끔한 기본 사진으로 만들어집니다.';
 
 /**
- * 02 / 03 — 가게 정보를 적어 주세요 (v6.1).
+ * 02 / 03 — 기본 정보만 알려 주세요 (v6.1.1).
  *
  * 이름 하나만 있으면 나머지는 영업본부장이 채운다. 전화번호·한 줄 소개는 선택,
  * 업종·주소·영업시간·대표 메뉴는 `더 적기 ⌄` 안에 접어 둔다.
@@ -263,11 +263,11 @@ export function SalesFlowStepTwo({
           showsVerticalScrollIndicator={false}
         >
           <Text style={styles.headline} testID="v6-step2-headline">
-            가게 정보를{'\n'}적어 주세요
+            기본 정보만 알려 주세요
           </Text>
           <View style={styles.subrow}>
             <Text style={styles.subtitle}>
-              이름만 주시면, 나머지는{'\n'}영업본부장이 채울게요.
+              비워 둔 칸은 알아서{'\n'}깔끔하게 채울게요.
             </Text>
             <DirectorCharacter size={52} accessibilityLabel="전담 영업 본부장 캐릭터" testID="v6-step2-director" />
           </View>
@@ -334,7 +334,7 @@ export function SalesFlowStepTwo({
                 <View style={styles.previewCol}>
                   <Text style={styles.previewTitle}>{stockLabel} 기본 사진</Text>
                   <Text style={styles.previewHint}>
-                    사진을 안 올려도 이 사진이 손님 화면에 그대로 들어가요. 업종을 바꾸면 사진도
+                    사진을 안 올려도 이 사진이 광고페이지에 그대로 들어가요. 업종을 바꾸면 사진도
                     바뀝니다.
                   </Text>
                 </View>
@@ -347,7 +347,7 @@ export function SalesFlowStepTwo({
                   <Image source={{ uri: values.photo }} style={styles.photoThumb} resizeMode="cover" />
                   <View style={styles.previewCol}>
                     <Text style={styles.previewTitle}>내 사진이 들어갑니다</Text>
-                    <Text style={styles.previewHint}>손님 화면 맨 위에 크게 보여요.</Text>
+                    <Text style={styles.previewHint}>광고페이지 맨 위에 크게 보여요.</Text>
                     <View style={styles.actionRow}>
                       <Pressable
                         testID="v6-photo-gallery"
@@ -420,12 +420,12 @@ export function SalesFlowStepTwo({
             <Pressable
               testID="v6-more-toggle"
               accessibilityRole="button"
-              accessibilityLabel="더 적기 — 업종, 주소, 영업시간, 대표 메뉴"
+              accessibilityLabel="영업시간, 메뉴, 주소 더 넣기"
               accessibilityState={{ expanded: moreOpen }}
               onPress={() => setMoreOpen((open) => !open)}
               style={({ pressed }) => [styles.moreToggle, pressed && styles.pressed]}
             >
-              <Text style={styles.moreLabel}>더 적기</Text>
+              <Text style={styles.moreLabel}>영업시간 · 메뉴 · 주소 더 넣기</Text>
               <Ionicons
                 name="chevron-down"
                 size={20}
@@ -464,11 +464,11 @@ export function SalesFlowStepTwo({
           <Pressable
             testID="v6-submit"
             accessibilityRole="button"
-            accessibilityLabel={editing ? '소개 다시 만들기' : '소개 만들기'}
+            accessibilityLabel={editing ? '광고페이지 다시 만들기' : '광고페이지 만들기'}
             onPress={onSubmit}
             style={({ pressed }) => [styles.primaryBtn, styles.submit, pressed && styles.pressed]}
           >
-            <Text style={styles.primaryLabel}>{editing ? '소개 다시 만들기' : '소개 만들기'}</Text>
+            <Text style={styles.primaryLabel}>{editing ? '광고페이지 다시 만들기' : '광고페이지 만들기'}</Text>
             <Ionicons name="arrow-forward" size={19} color={colors.onAccent} />
           </Pressable>
         </ScrollView>

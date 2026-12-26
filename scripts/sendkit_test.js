@@ -17,6 +17,7 @@ const { promoCardHtml, PROMO_CARD_WIDTH, PROMO_CARD_HEIGHT } = require(
 );
 const { SALES_SITE_HOST, prettyUrl, isHostedUrl } = require(path.join(root, 'docs/hosting.js'));
 const { salesToneStyle } = require(path.join(root, 'docs/salesTemplate.js'));
+const { awkwardPhrases } = require(path.join(root, 'docs/korean.js'));
 
 const results = [];
 function check(name, run) {
@@ -76,6 +77,13 @@ check('greeting: a different tagline still gets its own line', () => {
 check('greeting: no translation-ese left in the owner’s message', () => {
   const { awkwardPhrases } = require(path.join(root, 'docs/korean.js'));
   assert.deepStrictEqual(awkwardPhrases(localGreeting(input, copy)), []);
+});
+
+check('greeting: menu/hours in a stock shop invites to the page, not a forced visit', () => {
+  const text = localGreeting({ ...input, menu: '소금빵 3,500원', hours: '매일 09:00 – 19:00' }, copy);
+  assert.ok(text.includes('편하실 때 아래에서 메뉴와 영업시간 확인해 보세요.'), text);
+  assert.ok(!text.includes('만들어놨어요'), text);
+  assert.deepStrictEqual(awkwardPhrases(text), []);
 });
 
 check('greeting: never contains a link (the app appends it)', () => {

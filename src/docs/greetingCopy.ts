@@ -16,16 +16,20 @@ function taglineSentence(tagline: string, tone: SalesSiteInput['tone']): string 
   const value = tidyFragment(tagline);
   if (!value) return '';
   if (/(다|요|까|죠|네|야|어|해|돼|오)$/.test(value)) return asSentence(value);
-  if (tone === 'teacher') return asSentence(`${value}, 이런 수업을 열고 있습니다`);
-  if (tone === 'b2b' || tone === 'pro') return asSentence(`${value}, 이 일을 하고 있습니다`);
-  return asSentence(`${value} 준비해 두고 있어요`);
+  if (tone === 'teacher') return asSentence(`${value}, 이런 수업을 열고 있어요`);
+  if (tone === 'b2b' || tone === 'pro') return asSentence(`${value}, 이 일을 하고 있어요`);
+  return asSentence(`${value} 준비해 두었어요`);
 }
 
-/** 업종마다 손님을 부르는 마지막 한 마디. */
-function invitation(tone: SalesSiteInput['tone']): string {
+/** 업종마다 손님을 부르는 마지막 한 마디 — 부담 없는 초대. */
+function invitation(input: SalesSiteInput): string {
+  const tone = input.tone;
   if (tone === 'teacher') return '관심 있으시면 편하게 연락 주세요. 수업 안내는 아래 링크에서 보실 수 있습니다.';
   if (tone === 'b2b') return '자료와 진행 방식은 아래 링크에 정리해 두었습니다. 편하게 연락 주세요.';
   if (tone === 'pro') return '상담이 필요하시면 편하게 연락 주세요. 자세한 내용은 아래 링크에 있습니다.';
+  // 메뉴·영업시간을 적어 두었으면 광고페이지에서 확인해 보시라고 권한다.
+  const hasDetails = Boolean((input.menu ?? '').trim() || (input.hours ?? '').trim());
+  if (hasDetails) return '편하실 때 아래에서 메뉴와 영업시간 확인해 보세요.';
   return '편하게 들러 주세요. 궁금하신 점은 전화로 물어보셔도 됩니다.';
 }
 
@@ -44,7 +48,7 @@ export function localGreeting(input: SalesSiteInput, copy: SalesCopy): string {
   if (intro) lines.push(intro);
   const strengthLine = stitch(strengths, 'haeyo');
   if (strengthLine) lines.push(strengthLine);
-  lines.push(invitation(input.tone));
+  lines.push(invitation(input));
   if (input.phone.trim()) lines.push(`전화 ${input.phone.trim()}`);
   return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
