@@ -567,3 +567,29 @@ OG·커버 이미지 → 인사말 복사 → 카드 생성 → 수정 PUT 같�
 - Google Drive 비공개(소유자 1명, permissionCount 1): id `1oDn_45TEwML-mAlBdlJsEoD41j_W8Qh-`
   https://drive.google.com/file/d/1oDn_45TEwML-mAlBdlJsEoD41j_W8Qh-/view?usp=drivesdk
 - 실기기 확인 필요: 안드로이드 크롬(또는 인앱 브라우저)에서 `전화 주문/전화 바로 걸기` 버튼 탭 시 실제 다이얼러가 뜨는지(체험판 srcdoc·실제 abi-biz 링크 양쪽), 카메라/갤러리, 시스템 큰 글씨.
+
+## v6.2.2 — 본인 사진 + 글자형(업종 기본 사진 제거) · 업종별 문구 완전 분리(해장국·한식·카페·베이커리·일반) · 도크 스크롤 등장 (2026-12-26)
+
+사용자 지시 `#77720`(뼈해장국인데 빵 사진·빵 문구가 나옴) → `#77806`("사진 세트만 확장하면 답이 없다! 천가지 만가지 가게가 있는데 본인 사진과 텍스트로만 가자!")를 `v6.2.2`(`versionCode 43`)로 반영했습니다.
+
+| 무엇을 | 어떻게 |
+| --- | --- |
+| **대표 사진 = 2선택** (`SalesFlowStepTwo.tsx`·`salesFlowShared.ts`) | `내 사진 올리기`(갤러리·카메라, 자동 리사이즈 유지) / `사진 없이 글자로만`(기본값 `photoMode: 'none'`). 안내 한 줄 "가게·대표 메뉴 사진이 있으면 넣어 주세요. 없으면 깔끔한 글자형으로 만들어요." `기본 사진` 버튼·썸네일 제거. 저장된 예전 문서(`photoMode: 'stock'` 또는 사진 있는 레거시)도 안전하게 매핑, 예전 'stock' 값은 화면·렌더 모두 글자형으로 처리. |
+| **업종 기본 사진 0** (`salesTemplate.ts`) | `abi-biz.pages.dev/stock/*` 히어로·갤러리(2장)·캡션(`01 소금빵` 등)·og:image 전부 제거. `resolveSalesPhoto` = `custom` / `none` 만. 사장님이 올린 사진이 있을 때만 `<img class="hero-img">` 1장(갤러리 없음). JSON-LD `image` 없음. `photoMode` 없음(레거시)은 올린 사진이 있으면 custom, 없으면 글자형. |
+| **업종별 문구 완전 분리** (`storeSubtypeOf`·`STORE_SUBTYPE_TEXT/FAQ/NO_RESERVE`) | 매장(store) 안에서 이름 → 메뉴 → (두루뭉술하지 않은) 업종 → 소개·강점 → 두루뭉술한 업종(일반음식점·한식당·식당) 순으로 `korean-soup`(해장국·국밥·찌개·탕·칼국수…) / `korean`(한식당) / `cafe` / `bakery` / `general`(음식 단서 없는 가게)을 고른다. 한 메뉴판에 국물 메뉴와 삼겹살·비빔밥처럼 한식 메뉴가 섞여 있으면 한식당(`korean`). `toneFromKind` 도 일반음식점·한식·해장국·국밥·카페·감자탕 등을 store 로 보냄. `엄가네 시골집 뼈해장국`(일반음식점·뼈다귀 해장국 10,000원) → 눈썹 `매일 끓여내는 한 그릇 · 일반음식점` · `대표 메뉴` · `정성껏 우려내 따뜻하게 내어 드립니다.` · `단체 주문·포장은 미리 전화 주시면 빠르게 준비해 드려요.` · FAQ `남은 음식은 어떻게 보관하나요?` / `포장·식사 모두 가능한가요?` / `국물에 어떤 재료가 들어가나요?` · JSON-LD `Restaurant` + `hasMenu(대표 메뉴)`. 비베이커리 화면에 `빵·오븐·소금빵·바게트·깜빠뉴·FRESH DAILY` 0. 02 화면의 강점 자리표시·FAQ 질문·한 줄 안내 예시·한 줄 소개/대표 메뉴 예시도 세부 업종을 따라감. |
+| **글자형 히어로 크래프트 패스** (`salesStyles.ts`) | store: 짧은 강조 헤어라인 + 큰 세리프 제목(`.nophoto .hero-copy::before`). 뷰티: 3:4 빈 아치 → 56px 모노그램 씰. 부티크: 4:3 빈 매트 플레이트 → 58px 모노그램 씰(테두리·그림자 제거). 서비스: 다크 슬레이트 헤더 유지. `html.nophoto` · `<img>` 0 · 빈 이미지 구멍 0. |
+| **미니 영업본부장 도크** (`salesStyles.ts`·`miniDirectorScriptOf`) | v6.2.1 위젯 유지 + **스크롤 0에서는 숨김**(`opacity:0·visibility:hidden`, 히어로 CTA 가림 0) → 스크롤 >110px 이면 `.shown` 으로 슬쩍 올라옴(패널 열림 중엔 유지, 맨 위로 돌아오면 다시 숨김). |
+| **`_worker.js` `decorate()`** | og:image 는 사장님 사진 커버(`/{id}/cover`, 1200×630 JPEG)만. 사진이 없으면 업종 기본 사진(bakery.jpg 등)을 절대 넣지 않음 → og:image 없음. 페이지가 이미 가진 og:image(예전 발급 페이지)는 그대로 둠. `/stock/*` 정적 자산은 예전 KV 페이지 호환용으로만 계속 서빙. `public/__preview.html` 의 stock og:image 제거. |
+
+검증
+- `npx tsc --noEmit` **0건** · `npm test` **12단계 ALL TESTS PASSED** — sales **57검사**: 사진 없는 모든 생성 페이지(4업종 + 해장국·한식·카페·베이커리·일반)에 `abi-biz.pages.dev/stock/` URL 0 · `<img>` 0 · og:image 0, 비베이커리 `빵·오븐·소금빵·바게트·깜빠뉴·FRESH DAILY` 0, 베이커리 문구 유지(가짜 빵 사진 없이), legacy `photoMode:'stock'` → 글자형, 본인 사진 → 정확히 1장 히어로(갤러리 0), `resolveSalesPhoto` 표, FAQ==FAQPage JSON-LD 글자까지 일치, tel 5개 전부 `target="_top"`, 미니 본부장 답변==DOM, 도크 스크롤 등장, 소스 PII 0.
+- `scripts/verify_v622_pages.py` **ALL OK (199검사)** — 390×844@2x·360×740·320×700·1280×800: 해장국·한식·카페·베이커리·세탁소·해장국+본인사진·뷰티·부티크·서비스 **9장** — nophoto·img 0·stock 0·og:image 0·JSON-LD `Restaurant`/`CafeOrCoffeeShop`/`Bakery`/`LocalBusiness`·FAQ 3문 첫 항목 열림·지도 2개·도크 스크롤0 숨김→ 등장→답변 3종==DOM→Escape→새 요청 0·가로 넘침 0·오류 0·PII 0 · 대비 최저 7.1(뷰티 5.63·부티크 5.64·서비스 5.99) · 높이 2,504~3,025px · 본인 사진 장: 320×214 data URL 1장만(히어로)·nophoto 아님.
+- worker `decorate()` 로컬 하네스 32케이스 **ALL OK** (사진 없음 → og:image 0, 사진+커버 → `cover.jpg`, 예전 자체 og:image 페이지 유지, 업종 기본 사진 폴백 없음).
+- 체험판 라이브 https://ajak-75.github.io/abi-preview/ — 커밋 `2754e79`(ajak-75.github.io, Ajak Studio). 흐름 **103/103**(390×844@2x): 02 대표 사진 2선택·안내·업종 기본 사진 미리보기 0 · 강점/예약/주차/한줄 FAQ → 03 고유 주소 [복사]→`복사됨 ✓`→1.8초 원복 → srcdoc 미리보기(글자형·img 0·미니 본부장) + **해장국 시나리오**(엄가네 시골집 뼈해장국·일반음식점·24시간·직산 산동로·뼈다귀 해장국 10,000원 → 02 자리표시 `매일 끓여낸 국물`/`남은 음식은 어떻게 보관하나요?`/`예: 뼈 해장국 10,000원`/`예: 매일 뼈를 우려낸 해장국` → 생성 HTML `data-subtype="korean-soup"`·`매일 끓여내는 한 그릇 · 일반음식점`·빵 0·img 0·og:image 0 → 미리보기 iframe 동일) · 호스팅(abi-biz) POST 0.
+- `abi-biz.pages.dev` 라이브 재배포(`12539a6b` production): `/health` 200·`/` 200·`/stock/evil.webp` 404·`/api/site/abcdefgh` 404. 임시 Cloudflare Pages:Edit 토큰은 대시보드 삭제 + vault 삭제 + 401 확인.
+- 스크린샷: `downloads/abi-v622-textonly-sheet.jpg`(4패널: 02 2선택 · 엄가네 시골집 뼈해장국 글자형 · 한솥밥상 글자형 · 본인 사진 1장 버전) · `downloads/abi-v622-live-{korean-soup,korean,cafe,bakery,general,owner}.png` · `downloads/abi-v622-live-tone-{beauty,boutique,service}.png` · `downloads/abi-v622-hero-{key}-320.png`.
+- 앱 커밋 **`a972d6a`** (Ajak Studio <k.culture75@gmail.com>) · Actions run **`51953996794`** success · APK `ABI-v6.2.2-standalone.apk` · **32,006,981 bytes** · sha256 `0aeac3abb615a80627f2b0529910f1626e79c339aa09f9b6ac996168a96ac8b8`.
+- Manifest **6.2.2 / 43** · v2 서명 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c` **동일(덮어 설치 가능)** · 번들에 `사진 없이 글자로만`·`내 사진 올리기`·`가게·대표 메뉴 사진이 있으면 넣어 주세요`·`data-subtype`·`korean-soup`·`매일 끓여내는 한 그릇`·`남은 음식은 어떻게 보관하나요?`·`Restaurant`·`abi-dock.shown` 등 있고 `기본 사진`·`abi-biz.pages.dev/stock`·`bakery-gallery-1.webp` 없음 · **APK 전체 엔트리 압축 해제 스캔 실제 PII 0**.
+- Google Drive 비공개(소유자 1명): id `1wLaf8X0kbUFUg-NWMnjFeD72iGrmWcsd`
+  https://drive.google.com/file/d/1wLaf8X0kbUFUg-NWMnjFeD72iGrmWcsd/view?usp=drivesdk
+- 실기기 확인 필요: 갤러리/카메라 사진 선택·리사이즈 경로, 시스템 큰 글씨, 실제 카카오톡 링크 미리보기(본인 사진 커버).
