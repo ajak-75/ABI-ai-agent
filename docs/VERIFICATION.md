@@ -416,3 +416,40 @@ OG·커버 이미지 → 인사말 복사 → 카드 생성 → 수정 PUT 같�
 `abi-v594-sendkit-actions.png`, `abi-v594-sns.png`, `abi-v594-reply.png`, `abi-v594-loading.png`,
 `abi-v594-published-site.png`(상단+하단), `abi-v594-published-top.png` / `-bottom.png`,
 `abi-v594-hero-tones.png`(네 업종 서체·색 비교), `abi-v593-hero-tones.png`.
+
+## v6.0.0 — 한지 에디토리얼 통일(#1D608B) · 01→02→로딩→03 3단계 흐름 · 6프레임 본부장 애니메이션 · 통일 A·BI 아이콘 (2026-12-26)
+
+승인된 v2 로컬 프리뷰(`work/abi-v6-preview`)를 앱에 그대로 옮긴 판입니다.
+
+| 무엇을 | 어떻게 |
+| --- | --- |
+| **한지 팔레트 통일** | `src/theme/index.ts` — 한지 바탕 `#FCF9F2` · 베이지 띠 `#F3E9DD` · 먹빛 제목 `#322A22` · 부제 `#655C53` · 조용한 링크 `#8C8173` · 헤어라인 `#D8D1C7` · 입력칸 `#FDFCF7`/테두리 `#A39C90` · 예시 `#9CA3AF` · **기본 버튼·아이콘 바탕 `#1D608B`**(통일 CTA). SNS 글·고객 답장 화면도 같은 토큰을 씁니다 |
+| **글꼴 번들** | `assets/fonts/` + `expo-font` `useFonts()` — **Gowun Batang Bold**(제목) · **Libre Baskerville Bold**(A·BI 워드마크) · **Noto Sans KR Regular/Bold**(본문). OFL 서브셋(KS X 1001 음절+라틴, 합계 2.55MB). APK 안 `res/LR.ttf`(1,400,204) · `res/ED.ttf`(556,260) · `res/Ki.ttf`(555,832) · `res/iV.ttf`(38,524)로 들어감 |
+| **머리글** | `FlowHeader` — 01/02/로딩/03 모두 `#1D608B` A·BI 배지(30dp) + Libre Baskerville `A·BI` + `01 / 03`·`02 / 03`·`03 / 03` 단계 + 좌우 28dp 헤어라인 |
+| **01 / 03** | `우리 가게를 / 손님에게 / 소개해요` · `전담 영업본부장이 / 가게 이름만 받아서 다 만들어요` · idle 본부장 108dp · 베이지 띠 단일 `#1D608B` 버튼 `[우리 가게 소개 만들기 →]` · 조용한 링크 `만든 가게 보기 · SNS 글 쓰기 · 고객 답장 쓰기` · `무료 체험 D-14 · 이용 안내` 배지(시트 그대로) |
+| **02 / 03** | `‹` 뒤로 · `가게 정보를 / 적어 주세요` · `이름만 주시면, 나머지는 영업본부장이 채울게요.` · `가게 이름`(필수)·`전화번호`(선택)·`한 줄 소개`(선택) · `더 적기 ⌄`(업종·주소·영업시간·대표 메뉴·사진 넣기 — 기존 빌더 필드로 연결, 업종 글에서 4가지 톤 자동 선택) · `[소개 만들기 →]` · 빈 이름 막힘 · 같은 상호 중복 방지 · 저장 매장 `고치기` |
+| **로딩 (02 → 03)** | `DirectorTyping` — 4프레임 노트북 타자(`type_a·type_b·type_c_open·type_c`, anim-manifest 2,440ms 루프, 겹친 Image opacity만 교체) · `잠깐만 기다려 주세요. / 영업본부장이 다 하고 있어요.` · 캡션 · 진행 막대. 실제로 `generateSalesSite → 저장 → publishSalesSite`를 돌리고 최소 1.9초 뒤 03으로 |
+| **03 / 03** | `영업본부장이 / 소개를 완성했어요` · 베이지 띠 `우리 가게`+상호 · 본부장 92dp · `[손님 화면 보기 →]`=실제 `https://abi-biz.pages.dev/{id}` 열기 · `[카톡으로 보내기 →]`=인사말+링크 공유(공유 시트가 없으면 복사) · `카카오톡이 열리면 보낼 사람을 골라 직접 보내세요.` · 조용한 링크 `SNS 글도 쓰기 · 고객 답장도 쓰기` (SNS → 고객 답장 1→2→3→4 바통터치 유지) |
+| **본부장 프레임** | `directorAssetsV6.ts` — 승인된 512px WebP 6장(`idle_open·idle_blink·type_a·type_b·type_c_open·type_c`)을 data URI로 박음. `DirectorCharacter`=idle 5,200ms 눈 깜빡임+2.6초 숨쉬기, `DirectorLoading`=타자 2,440ms |
+| **통일 A·BI 아이콘** | `scripts/make_icon_v600.py` — 원본에서 네이비만 `(−9,+43,+66)`로 올려 `#1D608B` 계열로(승인된 unified-512와 평균차 1.24), 골드 글자는 그대로. `icon.png`(1024 꽉 찬 그라디언트) · `adaptive-icon.png`(1024 투명+글자 폭 **599px=58.5%**, 66% safe zone 676px 안 · 잘림 0) · `android-icon-background.png #1D608B` · `splash-icon.png`(둥근 판, 스플래시 바탕 `#FCF9F2`) · `favicon.png` · `monochrome` |
+| **생성 페이지** | 기존 4업종 에디토리얼 템플릿 유지 + 연락처에 `대표 메뉴`·`주소` 줄 추가(`SalesSiteInput.kind/address/menu`). 호스팅·옛 `workers.dev` 정리·중복 방지·× 지우기·14일 체험 모두 유지 |
+
+검증
+- `npx tsc --noEmit` **0건** · `npm test` **12단계 통과** (ALL TESTS PASSED).
+- `npx expo export --platform web` 통과 — 번들에 `GowunBatangBold`·`LibreBaskervilleBold`·`NotoSansKR`·`NotoSansKRBold` 4종 포함.
+- Playwright 390×844 @2x **72/72** (`scripts/verify_v600_web.py`, 호스팅 API 가짜 응답·AI 게이트웨이 차단):
+  01(단계 표시·제목·부제·한지 바탕 `rgb(252,249,242)`·버튼 `rgb(29,96,139)`·베이지 띠 `rgb(243,233,221)`·Gowun Batang 적용·idle 프레임 open↔blink·108dp·조용한 링크 3종·`무료 체험 D-14`·시트) →
+  SNS·고객 답장 화면 왕복 → 02(제목·부제·라벨 3·예시 3·`더 적기` 접힘→펼침·빈 이름 막힘) → 제출 → 로딩(문구·캡션·`data-v6frame` a·b·c_open 순환) → 03 자동 전환(제목·`우리 가게` 띠·버튼 2·도움말·조용한 링크·92dp) →
+  로컬 저장소 `businessName/kind/address/hours/menu/phone/tone/siteUrl/greeting` · 생성 HTML(상호·한 줄 소개·전화·영업시간·대표 메뉴·주소·`page store`·`Powered by A·BI`→`ajak-75.github.io`) →
+  `[손님 화면 보기]` → 팝업 `https://abi-biz.pages.dev/k7m2p9qd` 에 가게 내용 표시 · `[카톡으로 보내기]` → 인사말+`\n\n`+링크 복사·`sharedAt` →
+  `SNS 글도 쓰기`(모모네 빵집 기준) → 글 복사 → `[4]` 바통터치 → 고객 답장(영업시간 반영) → `첫 화면으로` → 01 + `만든 가게 보기` →
+  새로고침 유지 → 만든 가게 시트(상호·`abi-biz.pages.dev/k7m2p9qd`·×) → 열기 → 03 그대로 → 같은 상호 재제출 시 중복 질문(새로 만들기=2개) → × 지우기(1개·0개면 버튼 사라짐) · 가로 넘침 0 · 콘솔/페이지 오류 **0** · 실제 전화번호·계정 문자열 0.
+- 스크린샷: `downloads/abi-v600-01.png` · `abi-v600-01-trial.png` · `abi-v600-02.png` · `abi-v600-02-more.png` · `abi-v600-loading.png` · `abi-v600-03.png` · `abi-v600-customer-page.png`(생성 페이지 전체) · `abi-v600-saved-sheet.png` · `abi-v600-sns.png` · `abi-v600-step3-sns.png` · `abi-v600-reply.png` · `abi-v600-step4-reply.png` · `abi-v600-icon-preview.png`(원형·스쿼클·사각 마스크). 생성 HTML 원본 `downloads/abi-v600-generated-page.html`.
+- 아이콘: adaptive 글자 상자 x 212..810(폭 599px) y 385..639 · safe zone 675.8px · 잘림 0px · `icon.png` 모서리 `(36,106,150)`…`(19,80,117)` · 중심 `(27,92,133)`.
+- 개인정보: 앱 UI·예시·테스트·웹 번들·Hermes 번들에서 실제 전화번호·계정명 0건(가상 번호 `010-0000-0000`만). 저장소의 기존 `LICENSE` 저작권자 이름은 그대로.
+- 커밋 **`7d90377`** (Ajak Studio <k.culture75@gmail.com>) · APK `ABI-v6.0.0-standalone.apk` · **32,254,173 bytes** · sha256 `5fc4954a3307b5055e0d869bd80a468a56898de6e2f70f52b1f65e02d6fba5fb` ·
+  GitHub Actions run **`51866658590`** success (11m25s) · `app.config` version **6.0.0** / versionCode **37** / adaptiveIcon `#1D608B` · `AndroidManifest` versionName **6.0.0** ·
+  v2 서명 인증서 sha256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c` — v5.9.8과 **동일**(덮어 설치 가능) ·
+  Hermes 번들(UTF-16)에 `우리 가게 소개 만들기`·`손님 화면 보기`·`카톡으로 보내기`·`잠깐만 기다려 주세요.`·`가게 정보를`·`GowunBatangBold`·`#1D608B`·`01 / 03` 확인, `4024-5785`·`songa5785` 0.
+- Google Drive 비공개(소유자 1명): id `12kVmPzOX3ZsbpGzxHE3pAD5fOBZzT9kg`
+  https://drive.google.com/file/d/12kVmPzOX3ZsbpGzxHE3pAD5fOBZzT9kg/view?usp=drivesdk
