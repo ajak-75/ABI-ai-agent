@@ -224,11 +224,14 @@ export function isMarketingKind(kind: DocumentKind): boolean {
 /** 업종 톤 — the four voices the 1-page sales site can speak in. */
 export type SalesTone = 'store' | 'teacher' | 'b2b' | 'pro';
 
+/** v6.1 — 대표 사진 모드: 내 사진 / 기본 사진 / 글자만. */
+export type SalesPhotoMode = 'custom' | 'stock' | 'none';
+
 export const SALES_TONE_LABELS: Record<SalesTone, string> = {
-  store: '매장·음식점',
-  teacher: '강사·클래스',
-  b2b: '영업·B2B',
-  pro: '전문직·서비스',
+  store: '베이커리·음식',
+  pro: '뷰티·살롱',
+  teacher: '부티크·공방',
+  b2b: '서비스·전문직',
 };
 
 export const SALES_TONE_HINTS: Record<SalesTone, string> = {
@@ -293,6 +296,8 @@ export interface DocumentMeta {
   };
   /** 가게 대표 사진 (data URL) — 있으면 홍보 카드 상단에 들어간다 */
   photo?: string;
+  /** v6.1 — 대표 사진 모드. 'stock'이면 업종 기본 사진, 'none'이면 글자만 */
+  photoMode?: SalesPhotoMode;
   /** 첫 화면 1→2→3→4 진행 표시 — 02 인사말+링크를 실제로 복사·보냈을 때 */
   sharedAt?: number;
   /** 03 SNS 글을 만들었을 때 */

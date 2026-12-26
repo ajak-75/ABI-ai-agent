@@ -29,12 +29,12 @@ echo "== 4/12 Pure logic tests (routing reply, approval policy) =="
 node scripts/logic_test.js
 
 echo "== 5/12 Compile the 1-page sales site renderer =="
-npx tsc src/store/types.ts src/docs/templates.ts src/docs/salesTemplate.ts \
+npx tsc src/store/types.ts src/docs/templates.ts src/docs/salesTemplate.ts src/ui/screens/salesFlowShared.ts \
   --ignoreConfig --outDir "$SCRATCH" --module commonjs --target es2020 \
   --skipLibCheck --moduleResolution node --ignoreDeprecations 6.0
 echo "   ok"
 
-echo "== 6/12 1-page sales site tests (escaping, links, honest copy, white shell) =="
+echo "== 6/12 1-page sales site v6.1 tests (4 architectures, photoMode, JSON-LD, escaping) =="
 node scripts/sales_test.js
 
 echo "== 7/12 Compile the v4.2 send kit (greeting, promo card, hosting client) =="

@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import {
@@ -13,11 +14,22 @@ import {
   View,
 } from 'react-native';
 
+import {
+  PHOTO_RESIZE_STEPS,
+  fitLongestSide,
+  isPhotoWithinLimit,
+  jpegDataUrl,
+  shouldRetryPhoto,
+  MAX_INLINE_PHOTO,
+  PHOTO_RETRY_TARGET,
+} from '../../docs/photoResize';
+import { stockPhotoFor } from '../../docs/salesTemplate';
+import { SALES_TONE_LABELS } from '../../store/types';
 import { colors, fonts, v6Type } from '../../theme';
 import { DirectorCharacter } from '../components/DirectorCharacter';
 import { FlowHeader } from '../components/FlowHeader';
 import { noFocusRing } from '../inputStyles';
-import type { StoreFormValues } from './salesFlowShared';
+import { toneFromKind, type StoreFormValues } from './salesFlowShared';
 
 type FieldKey = 'name' | 'phone' | 'intro' | 'kind' | 'addr' | 'hours' | 'menu';
 
@@ -35,12 +47,22 @@ interface SalesFlowStepTwoProps {
   editing?: boolean;
 }
 
+const PHOTO_MODES = [
+  { key: 'custom', label: '내 사진' },
+  { key: 'stock', label: '기본 사진' },
+  { key: 'none', label: '글자만' },
+] as const;
+
+const STOCK_FALLBACK_NOTE = '사진 없이도 깔끔한 기본 사진으로 만들어집니다.';
+
 /**
- * 02 / 03 — 가게 정보를 적어 주세요 (v6.0).
+ * 02 / 03 — 가게 정보를 적어 주세요 (v6.1).
  *
  * 이름 하나만 있으면 나머지는 영업본부장이 채운다. 전화번호·한 줄 소개는 선택,
- * 업종·주소·영업시간·대표 메뉴·사진은 `더 적기 ⌄` 안에 접어 둔다.
- * 입력은 기존 사이트 빌더의 필드로 그대로 이어진다(salesFlowShared.ts).
+ * 업종·주소·영업시간·대표 메뉴는 `더 적기 ⌄` 안에 접어 둔다.
+ * 대표 사진은 이 화면에서 바로 보이게 올렸다(v6.1) — 내 사진 / 기본 사진 / 글자만.
+ * 올린 사진은 자동으로 긴 변 1200px 이하·JPEG로 줄이고, 그래도 580KB를 넘으면
+ * 한 번 더 줄여서 base64 인라인 한도(620KB) 안에 반드시 들어오게 한다.
  */
 export function SalesFlowStepTwo({
   values,
@@ -55,33 +77,130 @@ export function SalesFlowStepTwo({
   const [focused, setFocused] = useState<FieldKey | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
 
-  const pickPhoto = async () => {
+  const tone = toneFromKind(values.kind);
+  const stock = stockPhotoFor(tone);
+  const stockLabel = SALES_TONE_LABELS[tone];
+  const photoMode = values.photoMode;
+
+  /** 고른 사진을 단계별로 줄인다: 1200px·0.78 → (580KB 넘으면) 960px·0.68 → 800px·0.6. */
+  const shrinkPhoto = async (asset: ImagePicker.ImagePickerAsset): Promise<string | null> => {
+    const width = asset.width ?? 0;
+    const height = asset.height ?? 0;
+    let last: string | null = null;
+    for (let index = 0; index < PHOTO_RESIZE_STEPS.length; index += 1) {
+      const step = PHOTO_RESIZE_STEPS[index];
+      const context = ImageManipulator.manipulate(asset.uri, { maxWidth: 2400, maxHeight: 2400 });
+      const fit = fitLongestSide(width, height, step.maxSide);
+      if (fit) context.resize({ width: fit.width, height: fit.height });
+      const rendered = await context.renderAsync();
+      const saved = await rendered.saveAsync({
+        compress: step.quality,
+        format: SaveFormat.JPEG,
+        base64: true,
+      });
+      if (!saved.base64) return null;
+      const dataUrl = jpegDataUrl(saved.base64);
+      last = dataUrl;
+      if (dataUrl.length <= PHOTO_RETRY_TARGET) return dataUrl;
+      if (!shouldRetryPhoto(dataUrl.length, index)) break;
+    }
+    if (last && isPhotoWithinLimit(last, MAX_INLINE_PHOTO)) return last;
+    return null;
+  };
+
+  const applyAsset = async (asset: ImagePicker.ImagePickerAsset) => {
+    setPhotoBusy(true);
+    try {
+      // ImageManipulator로 다시 저장하면 EXIF(GPS·촬영 정보)는 사라진다.
+      const dataUrl = await shrinkPhoto(asset);
+      if (!dataUrl) {
+        onChange({ photo: null, photoMode: 'stock' });
+        setPhotoError(`사진이 너무 커서 기본 사진으로 넣었어요. ${STOCK_FALLBACK_NOTE}`);
+        return;
+      }
+      onChange({ photo: dataUrl, photoMode: 'custom' });
+      setPhotoError(null);
+    } catch {
+      onChange({ photo: null, photoMode: 'stock' });
+      setPhotoError(`사진을 줄이지 못해 기본 사진으로 넣었어요. ${STOCK_FALLBACK_NOTE}`);
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const pickFromGallery = async () => {
+    if (photoBusy) return;
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        setPhotoError('사진을 넣으려면 사진 접근을 허용해 주세요. 사진 없이도 만들어집니다.');
+        setPhotoError(`사진을 넣으려면 사진 접근을 허용해 주세요. ${STOCK_FALLBACK_NOTE}`);
         return;
       }
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: false,
-        quality: 0.7,
+        quality: 1,
         exif: false,
-        base64: true,
+        base64: false,
       });
       if (result.canceled) return;
       const asset = result.assets?.[0];
-      if (!asset?.base64) {
-        setPhotoError('사진을 읽지 못했습니다. 다른 사진으로 다시 시도해 주세요.');
+      if (!asset?.uri) {
+        setPhotoError(`사진을 읽지 못했습니다. 다른 사진으로 다시 시도해 주세요. ${STOCK_FALLBACK_NOTE}`);
         return;
       }
-      const mime = asset.mimeType && asset.mimeType.startsWith('image/') ? asset.mimeType : 'image/jpeg';
-      onChange({ photo: `data:${mime};base64,${asset.base64}` });
-      setPhotoError(null);
+      await applyAsset(asset);
     } catch (caught) {
-      setPhotoError(caught instanceof Error ? caught.message : '사진을 불러오지 못했습니다.');
+      setPhotoError(
+        caught instanceof Error
+          ? `${caught.message} ${STOCK_FALLBACK_NOTE}`
+          : `사진을 불러오지 못했습니다. ${STOCK_FALLBACK_NOTE}`
+      );
     }
+  };
+
+  const takeWithCamera = async () => {
+    if (photoBusy) return;
+    try {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permission.granted) {
+        setPhotoError(`카메라 권한을 허용하면 바로 찍어서 넣을 수 있어요. ${STOCK_FALLBACK_NOTE}`);
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 1,
+        exif: false,
+        base64: false,
+      });
+      if (result.canceled) return;
+      const asset = result.assets?.[0];
+      if (!asset?.uri) {
+        setPhotoError(`사진을 읽지 못했습니다. 다시 찍어 주세요. ${STOCK_FALLBACK_NOTE}`);
+        return;
+      }
+      await applyAsset(asset);
+    } catch (caught) {
+      setPhotoError(
+        caught instanceof Error
+          ? `${caught.message} ${STOCK_FALLBACK_NOTE}`
+          : `카메라를 열지 못했습니다. 사진을 안 올려도 기본 사진으로 만들어집니다.`
+      );
+    }
+  };
+
+  const chooseMode = (mode: StoreFormValues['photoMode']) => {
+    setPhotoError(null);
+    onChange({ photoMode: mode });
+  };
+
+  const clearPhoto = () => {
+    setPhotoError(null);
+    // 지운 뒤에는 빈 화면이 아니라 업종 기본 사진으로 돌아간다.
+    onChange({ photo: null, photoMode: 'stock' });
   };
 
   const field = (
@@ -172,11 +291,136 @@ export function SalesFlowStepTwo({
             })}
           </View>
 
+          {/* ── 대표 사진 (v6.1) — 접힘 없이 02 화면에 바로 보인다 ───────── */}
+          <View style={styles.photoBlock} testID="v6-photo-block">
+            <View style={styles.labelRow}>
+              <Text style={styles.label}>대표 사진</Text>
+              <Text style={styles.opt}>선택</Text>
+            </View>
+
+            <View style={styles.modeRow} accessibilityRole="tablist">
+              {PHOTO_MODES.map((mode) => {
+                const active = photoMode === mode.key;
+                return (
+                  <Pressable
+                    key={mode.key}
+                    testID={`v6-photo-mode-${mode.key}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`대표 사진 ${mode.label}`}
+                    accessibilityState={{ selected: active }}
+                    onPress={() => chooseMode(mode.key)}
+                    style={({ pressed }) => [
+                      styles.modePill,
+                      active && styles.modePillActive,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text style={[styles.modePillText, active && styles.modePillTextActive]}>
+                      {mode.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {photoMode === 'stock' ? (
+              <View style={styles.previewRow} testID="v6-photo-stock-preview">
+                <Image
+                  source={{ uri: stock.url }}
+                  style={styles.photoThumb}
+                  resizeMode="cover"
+                  accessibilityLabel={`${stockLabel} 기본 사진 미리보기`}
+                />
+                <View style={styles.previewCol}>
+                  <Text style={styles.previewTitle}>{stockLabel} 기본 사진</Text>
+                  <Text style={styles.previewHint}>
+                    사진을 안 올려도 이 사진이 손님 화면에 그대로 들어가요. 업종을 바꾸면 사진도
+                    바뀝니다.
+                  </Text>
+                </View>
+              </View>
+            ) : null}
+
+            {photoMode === 'custom' ? (
+              values.photo ? (
+                <View style={styles.previewRow} testID="v6-photo-custom-preview">
+                  <Image source={{ uri: values.photo }} style={styles.photoThumb} resizeMode="cover" />
+                  <View style={styles.previewCol}>
+                    <Text style={styles.previewTitle}>내 사진이 들어갑니다</Text>
+                    <Text style={styles.previewHint}>손님 화면 맨 위에 크게 보여요.</Text>
+                    <View style={styles.actionRow}>
+                      <Pressable
+                        testID="v6-photo-gallery"
+                        accessibilityRole="button"
+                        accessibilityLabel="사진 바꾸기 — 갤러리에서 고르기"
+                        onPress={() => void pickFromGallery()}
+                        style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]}
+                      >
+                        <Text style={styles.actionBtnText}>바꾸기</Text>
+                      </Pressable>
+                      <Pressable
+                        testID="v6-photo-clear"
+                        accessibilityRole="button"
+                        accessibilityLabel="사진 지우기"
+                        onPress={clearPhoto}
+                        style={({ pressed }) => [styles.clearBtn, pressed && styles.pressed]}
+                      >
+                        <Text style={styles.clearBtnText}>지우기</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                </View>
+              ) : (
+                <View style={styles.customEmpty}>
+                  <View style={styles.actionRow}>
+                    <Pressable
+                      testID="v6-photo-gallery"
+                      accessibilityRole="button"
+                      accessibilityLabel="갤러리에서 고르기"
+                      onPress={() => void pickFromGallery()}
+                      style={({ pressed }) => [styles.actionBtn, styles.actionBtnGrow, pressed && styles.pressed]}
+                    >
+                      <Ionicons name="images-outline" size={18} color="#3F372D" />
+                      <Text style={styles.actionBtnText}>갤러리에서 고르기</Text>
+                    </Pressable>
+                    <Pressable
+                      testID="v6-photo-camera"
+                      accessibilityRole="button"
+                      accessibilityLabel="카메라로 찍기"
+                      onPress={() => void takeWithCamera()}
+                      style={({ pressed }) => [styles.actionBtn, styles.actionBtnGrow, pressed && styles.pressed]}
+                    >
+                      <Ionicons name="camera-outline" size={18} color="#3F372D" />
+                      <Text style={styles.actionBtnText}>카메라로 찍기</Text>
+                    </Pressable>
+                  </View>
+                  <Text style={styles.previewHint}>
+                    사진은 자동으로 가볍게 줄여서(긴 변 1200px 이하) 넣어요. 고르지 않으면 기본
+                    사진으로 깔끔하게 만듭니다.
+                  </Text>
+                </View>
+              )
+            ) : null}
+
+            {photoMode === 'none' ? (
+              <Text style={styles.previewHint} testID="v6-photo-none-hint">
+                사진 없이 글자만으로 깔끔하게 만듭니다.
+              </Text>
+            ) : null}
+
+            {photoBusy ? <Text style={styles.previewHint}>사진을 줄이는 중…</Text> : null}
+            {photoError ? (
+              <Text style={styles.hintText} testID="v6-photo-error">
+                {photoError}
+              </Text>
+            ) : null}
+          </View>
+
           <View style={styles.moreWrap}>
             <Pressable
               testID="v6-more-toggle"
               accessibilityRole="button"
-              accessibilityLabel="더 적기 — 업종, 주소, 영업시간, 대표 메뉴, 사진"
+              accessibilityLabel="더 적기 — 업종, 주소, 영업시간, 대표 메뉴"
               accessibilityState={{ expanded: moreOpen }}
               onPress={() => setMoreOpen((open) => !open)}
               style={({ pressed }) => [styles.moreToggle, pressed && styles.pressed]}
@@ -207,47 +451,6 @@ export function SalesFlowStepTwo({
                   maxLength: 60,
                   testID: 'v6-menu-input',
                 })}
-
-                <View style={styles.photoRow}>
-                  <View style={styles.labelRow}>
-                    <Text style={styles.label}>사진</Text>
-                    <Text style={styles.opt}>선택</Text>
-                  </View>
-                  {values.photo ? (
-                    <View style={styles.photoChosen}>
-                      <Image source={{ uri: values.photo }} style={styles.photoThumb} resizeMode="cover" />
-                      <Pressable
-                        testID="v6-photo-button"
-                        accessibilityRole="button"
-                        accessibilityLabel="사진 바꾸기"
-                        onPress={() => void pickPhoto()}
-                        style={({ pressed }) => [styles.photoBtn, styles.photoBtnInline, pressed && styles.pressed]}
-                      >
-                        <Text style={styles.photoBtnText}>사진 바꾸기</Text>
-                      </Pressable>
-                      <Pressable
-                        testID="v6-photo-clear"
-                        accessibilityRole="button"
-                        accessibilityLabel="사진 지우기"
-                        onPress={() => onChange({ photo: null })}
-                        style={({ pressed }) => [styles.photoClear, pressed && styles.pressed]}
-                      >
-                        <Text style={styles.photoClearText}>지우기</Text>
-                      </Pressable>
-                    </View>
-                  ) : (
-                    <Pressable
-                      testID="v6-photo-button"
-                      accessibilityRole="button"
-                      accessibilityLabel="사진 넣기"
-                      onPress={() => void pickPhoto()}
-                      style={({ pressed }) => [styles.photoBtn, pressed && styles.pressed]}
-                    >
-                      <Text style={styles.photoBtnText}>사진 넣기</Text>
-                    </Pressable>
-                  )}
-                  {photoError ? <Text style={styles.hintText}>{photoError}</Text> : null}
-                </View>
               </View>
             ) : null}
           </View>
@@ -316,14 +519,89 @@ const styles = StyleSheet.create({
   },
   inputError: { borderColor: '#B0563F' },
   hintText: {
-    marginTop: 6,
+    marginTop: 8,
     marginLeft: 2,
     fontFamily: fonts.sans,
     fontSize: 13.5,
+    lineHeight: 20,
     color: '#A04B36',
   },
+  photoBlock: { marginTop: 26 },
+  modeRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
+  modePill: {
+    height: 42,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#C9C1B4',
+    backgroundColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modePillActive: {
+    borderColor: colors.accent,
+    backgroundColor: colors.accent,
+  },
+  modePillText: {
+    fontFamily: fonts.sansBold,
+    fontSize: 15,
+    letterSpacing: -0.2,
+    color: '#3F372D',
+  },
+  modePillTextActive: { color: colors.onAccent },
+  previewRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 14 },
+  previewCol: { flex: 1, minWidth: 0 },
+  previewTitle: {
+    fontFamily: fonts.sansBold,
+    fontSize: 15.5,
+    letterSpacing: -0.2,
+    color: colors.text,
+  },
+  previewHint: {
+    marginTop: 4,
+    fontFamily: fonts.sans,
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: colors.textMuted,
+  },
+  photoThumb: {
+    width: 76,
+    height: 76,
+    borderRadius: 8,
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  customEmpty: { marginTop: 14 },
+  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 },
+  actionBtn: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.field,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  actionBtnGrow: { flexGrow: 1, flexBasis: 140 },
+  actionBtnText: {
+    fontFamily: fonts.sansBold,
+    fontSize: 15,
+    letterSpacing: -0.2,
+    color: '#3F372D',
+  },
+  clearBtn: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  clearBtnText: { fontFamily: fonts.sans, fontSize: 14.5, color: colors.textMuted },
   moreWrap: {
-    marginTop: 18,
+    marginTop: 22,
     borderTopWidth: 1,
     borderBottomWidth: 1,
     borderColor: '#E2DACE',
@@ -345,24 +623,6 @@ const styles = StyleSheet.create({
   chev: { transform: [{ rotate: '0deg' }] },
   chevOpen: { transform: [{ rotate: '180deg' }] },
   morePanel: { paddingTop: 2, paddingBottom: 22 },
-  photoRow: { marginTop: 19 },
-  photoChosen: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
-  photoThumb: { width: 52, height: 52, borderRadius: 8, backgroundColor: colors.surfaceMuted },
-  photoBtn: {
-    height: 50,
-    width: '100%',
-    marginTop: 8,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#8F887C',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'transparent',
-  },
-  photoBtnInline: { flex: 1, width: 'auto', marginTop: 0, height: 44 },
-  photoBtnText: { fontFamily: fonts.sansBold, fontSize: 16, color: '#3F372D' },
-  photoClear: { paddingHorizontal: 10, paddingVertical: 10 },
-  photoClearText: { fontFamily: fonts.sans, fontSize: 14.5, color: colors.textMuted },
   error: {
     marginTop: 14,
     fontFamily: fonts.sans,

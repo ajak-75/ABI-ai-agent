@@ -11,11 +11,50 @@
  *   GET  /health                                        → { ok, kv }
  *   GET  /{id}                                          → 손님에게 보이는 가게 홈페이지
  *   GET  /{id}/cover                                    → 카톡·문자 미리보기 이미지 (1200×630)
+ *   GET  /stock/{bakery|beauty|boutique|service}.webp   → v6.1 업종별 기본 사진 (정적 자산)
  *   GET  /                                              → 안내 페이지
  */
 const MAX_HTML_BYTES = 900 * 1024;
 const MAX_COVER_BYTES = 1_500 * 1024;
 const DAILY_PUBLISH_LIMIT = 120;
+
+/** v6.1 — 승인된 업종별 기본 사진 4종 (pages/stock/*.webp). */
+const STOCK_FILES = new Set(['bakery.webp', 'beauty.webp', 'boutique.webp', 'service.webp']);
+
+/**
+ * 업종별 기본 사진을 돌려준다. 1순위는 같은 배포의 정적 자산(pages/stock/*.webp),
+ * 없으면 KV `stock:<file>`(base64) 백업, 둘 다 없으면 null(→ 404).
+ */
+async function serveStock(request, env, path) {
+  const match = path.match(/^\/stock\/([a-z-]+\.webp)$/);
+  if (!match || !STOCK_FILES.has(match[1])) return null;
+  const headers = {
+    'content-type': 'image/webp',
+    'cache-control': 'public, max-age=86400',
+    'access-control-allow-origin': '*',
+    'x-content-type-options': 'nosniff',
+  };
+  if (env.ASSETS && typeof env.ASSETS.fetch === 'function') {
+    try {
+      const asset = await env.ASSETS.fetch(request);
+      if (asset && asset.ok) {
+        return new Response(asset.body, { status: 200, headers });
+      }
+    } catch (error) {
+      // 정적 자산 조회 실패 → KV 백업으로.
+    }
+  }
+  try {
+    const base64 = await env.SITES.get(`stock:${match[1]}`);
+    if (base64) {
+      const binary = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+      return new Response(binary, { status: 200, headers });
+    }
+  } catch (error) {
+    // KV 오류 → 404
+  }
+  return null;
+}
 
 const ID_ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz';
 const ID_LENGTH = 8;
@@ -272,6 +311,12 @@ export default {
         return new Response('User-agent: *\nAllow: /\n', {
           headers: { 'content-type': 'text/plain; charset=utf-8' },
         });
+      }
+
+      if (path.startsWith('/stock/')) {
+        const stock = await serveStock(request, env, path);
+        if (stock) return stock;
+        return fail('not_found', '사진을 찾지 못했습니다.', 404);
       }
 
       if (path === '/api/site') {

@@ -3,8 +3,9 @@
 
     python3 scripts/build_pages_bundle.py
 
-결과: pages/abi-pages.zip (_worker.js + index.html)
+결과: pages/abi-pages.zip (_worker.js + index.html + stock/*.webp)
 대시보드 → Workers & Pages → abi-biz → Create deployment 에 올린다.
+(v6.1 — 업종별 기본 사진 4종 pages/stock/*.webp 도 함께 묶는다.)
 """
 import os
 import zipfile
@@ -12,10 +13,11 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGES = os.path.join(ROOT, "pages")
 OUT = os.path.join(PAGES, "abi-pages.zip")
+STOCK = ["bakery.webp", "beauty.webp", "boutique.webp", "service.webp"]
 
 
 def main():
-    files = ["_worker.js", "index.html"]
+    files = ["_worker.js", "index.html"] + [f"stock/{name}" for name in STOCK]
     with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as bundle:
         for name in files:
             bundle.write(os.path.join(PAGES, name), name)

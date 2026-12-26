@@ -19,7 +19,7 @@ import { prettyUrl, publishSalesSite } from '../../docs/hosting';
 import { splitLegacySalesPages } from '../../docs/legacySites';
 import type { PromoCardData } from '../../docs/promoCard';
 import { generateSalesSite } from '../../docs/salesSite';
-import { salesToneStyle } from '../../docs/salesTemplate';
+import { resolveSalesPhoto, salesToneStyle } from '../../docs/salesTemplate';
 import type { SalesCopy, SalesSiteInput } from '../../docs/salesTemplate';
 import { findSameShopName } from '../../docs/shopIndex';
 import { trialBadgeLabel, TRIAL_COPY } from '../../docs/trial';
@@ -292,7 +292,8 @@ export function SalesHomeScreen() {
         accent: tone.accent,
         accentInk: tone.accentInk,
         tone: input.tone,
-        photo: doc.meta.photo ?? null,
+        // 기본 사진(stock)·글자만(none) 모드에서는 홍보 카드가 글자 카드로 그려진다.
+        photo: resolveSalesPhoto(input, doc.meta.photo ?? null).mode === 'custom' ? (doc.meta.photo ?? null) : null,
       };
       const image = await renderPromoCard(data);
       if (!image || !mountedRef.current || runIdRef.current !== runId) return;
@@ -329,7 +330,10 @@ export function SalesHomeScreen() {
 
       try {
         const input = salesInputFromForm(job.values);
-        const generated = await generateSalesSite(input, { photo: job.values.photo });
+        const generated = await generateSalesSite(input, {
+          photo: job.values.photo,
+          photoMode: job.values.photoMode,
+        });
         if (!alive()) return;
 
         const store = await getStore();

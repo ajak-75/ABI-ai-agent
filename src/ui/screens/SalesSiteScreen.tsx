@@ -19,7 +19,7 @@ import { saveImage, shareImage, shareText } from '../../docs/export';
 import { generateGreeting, composeShareText, localGreeting } from '../../docs/greeting';
 import { publishSalesSite } from '../../docs/hosting';
 import type { PromoCardData } from '../../docs/promoCard';
-import { salesToneStyle } from '../../docs/salesTemplate';
+import { resolveSalesPhoto, salesToneStyle } from '../../docs/salesTemplate';
 import type { SalesCopy, SalesSiteInput } from '../../docs/salesTemplate';
 import { getStore, formatRelativeTime } from '../../store';
 import type { DocumentMeta, VaultDocument } from '../../store/types';
@@ -179,7 +179,8 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
         accent: tone.accent,
         accentInk: tone.accentInk,
         tone: input.tone,
-        photo: meta.photo ?? null,
+        // 기본 사진(stock)·글자만(none) 모드에서는 홍보 카드가 글자 카드로 그려진다.
+        photo: resolveSalesPhoto(input, meta.photo ?? null).mode === 'custom' ? (meta.photo ?? null) : null,
       };
       const image = await renderPromoCard(data);
       if (job !== cardJob.current) return;

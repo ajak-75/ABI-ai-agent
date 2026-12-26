@@ -7,7 +7,7 @@
  */
 
 import type { SalesCopy, SalesSiteInput } from '../../docs/salesTemplate';
-import type { DocumentMeta, SalesTone, VaultDocument } from '../../store/types';
+import type { DocumentMeta, SalesPhotoMode, SalesTone, VaultDocument } from '../../store/types';
 
 export interface StoreFormValues {
   name: string;
@@ -18,6 +18,8 @@ export interface StoreFormValues {
   hours: string;
   menu: string;
   photo: string | null;
+  /** v6.1 — 대표 사진 모드: 내 사진 · 기본 사진(기본값) · 글자만 */
+  photoMode: SalesPhotoMode;
 }
 
 export const EMPTY_FORM: StoreFormValues = {
@@ -29,6 +31,7 @@ export const EMPTY_FORM: StoreFormValues = {
   hours: '',
   menu: '',
   photo: null,
+  photoMode: 'stock',
 };
 
 export type LinkState =
@@ -37,23 +40,26 @@ export type LinkState =
   | { status: 'failed'; message: string };
 
 /**
- * 업종 글에서 생성 홈페이지의 4가지 톤을 고른다.
+ * 업종 글에서 생성 홈페이지의 4가지 아키텍처를 고른다 (v6.1).
  *
- *   pro     전문직·서비스 / 뷰티·살롱 (로즈)   — 법률·세무·병원·미용·상담 …
- *   teacher 강사·클래스 / 공방·부티크 (아이보리) — 요가·수업·강사·공방 …
- *   b2b     영업·B2B / 시공·자동차 (블랙)      — 도매·유통·시공·부동산 …
- *   store   매장·음식점 / 베이커리·카페 (크림)   — 그 밖(기본)
+ *   store   베이커리·음식   → 01 bakery    베이커리·빵·카페·커피·디저트·식당·음식·맛집
+ *   pro     뷰티·살롱      → 02 beauty    뷰티·네일·헤어·미용·피부·에스테틱·왁싱·속눈썹·살롱·메이크업
+ *   teacher 부티크·공방   → 03 boutique  공방·플라워·꽃·도자기·세라믹·부티크·소품·의류·편집샵·클래스·스튜디오·선생·레슨
+ *   b2b     서비스·전문직 → 04 service   청소·수리·홈케어·에어컨·배관·방역·이사·인테리어·세무·법무·노무·보험·학원·케어·시공·설치·업체·B2B
  */
 export function toneFromKind(kind: string): SalesTone {
   const k = kind.trim();
   if (!k) return 'store';
-  if (/법률|변호|법무|세무|회계|노무|병원|의원|치과|한의원|약국|클리닉|미용|헤어|네일|피부|에스테|살롱|뷰티|상담|사진관|스튜디오/.test(k)) {
+  if (/베이커리|빵|카페|커피|디저트|식당|음식|맛집|제과|베이글|와플|분식/.test(k)) {
+    return 'store';
+  }
+  if (/뷰티|네일|헤어|미용|피부|에스테|왁싱|속눈썹|살롱|메이크업|반영구|바버|렛시/.test(k)) {
     return 'pro';
   }
-  if (/요가|필라테스|수업|강사|클래스|과외|레슨|학원|공방|교습|피아노|미술|체육|교육/.test(k)) {
+  if (/공방|플라워|꽃|도자기|세라믹|부티크|소품|의류|편집샵|클래스|스튜디오|선생|레슨|요가|필라테스|수업|강사|과외|교습/.test(k)) {
     return 'teacher';
   }
-  if (/유통|도매|소매|제조|건설|시공|자동차|정비|부동산|물류|b2b|기업|영업|컨설팅|광고|세차/.test(k.toLowerCase())) {
+  if (/청소|수리|홈케어|에어컨|배관|방역|이사|인테리어|세무|법무|노무|보험|학원|케어|시공|설치|업체|b2b/i.test(k)) {
     return 'b2b';
   }
   return 'store';
@@ -74,6 +80,7 @@ export function salesInputFromForm(form: StoreFormValues): SalesSiteInput {
     naver: '',
     booking: '',
     tone: toneFromKind(form.kind),
+    photoMode: form.photoMode,
   };
 }
 
@@ -89,6 +96,7 @@ export function formFromDoc(doc: VaultDocument): StoreFormValues {
     hours: meta.hours ?? '',
     menu: meta.menu ?? '',
     photo: meta.photo ?? null,
+    photoMode: meta.photoMode ?? (meta.photo ? 'custom' : 'stock'),
   };
 }
 
@@ -111,6 +119,7 @@ export function inputFromDoc(meta: DocumentMeta, title: string): SalesSiteInput 
     naver: meta.naver ?? '',
     booking: meta.booking ?? '',
     tone: meta.tone ?? 'store',
+    photoMode: meta.photoMode ?? (meta.photo ? 'custom' : 'stock'),
   };
 }
 

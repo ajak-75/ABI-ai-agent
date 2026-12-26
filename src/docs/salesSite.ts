@@ -119,6 +119,7 @@ export function normalizeSalesInput(input: SalesSiteInput): SalesSiteInput {
     naver: input.naver.trim().slice(0, 160),
     booking: input.booking.trim().slice(0, 200),
     tone: input.tone,
+    ...(input.photoMode ? { photoMode: input.photoMode } : {}),
   };
 }
 
@@ -140,15 +141,19 @@ export function salesMetaOf(
     naver: input.naver || undefined,
     booking: input.booking || undefined,
     tone: input.tone,
+    photoMode: input.photoMode,
     generatedBy,
   };
 }
 
 export async function generateSalesSite(
   rawInput: SalesSiteInput,
-  options: { photo?: string | null } = {}
+  options: { photo?: string | null; photoMode?: SalesSiteInput['photoMode'] } = {}
 ): Promise<GeneratedSalesSite> {
-  const input = normalizeSalesInput(rawInput);
+  const input = normalizeSalesInput({
+    ...rawInput,
+    ...(options.photoMode ? { photoMode: options.photoMode } : {}),
+  });
   const base = localSalesCopy(input);
   let copy = base;
   let generatedBy: 'local' | 'auto' = 'local';

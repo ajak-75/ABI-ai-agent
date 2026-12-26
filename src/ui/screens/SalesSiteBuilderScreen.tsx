@@ -394,7 +394,7 @@ export function SalesSiteBuilderScreen({ siteId }: { siteId?: string }) {
         })}
 
         <Text style={styles.stepLabel}>05 대표 사진 (선택)</Text>
-        <Text style={styles.stepHint}>넣으면 홍보 카드 위쪽에 들어갑니다. 없어도 됩니다.</Text>
+        <Text style={styles.stepHint}>넣으면 홈페이지와 홍보 카드 맨 위에 들어갑니다. 비워 두면 업종에 맞는 기본 사진이 들어갑니다.</Text>
         <View style={styles.photoRow}>
           {photo ? (
             <Image source={{ uri: photo }} style={styles.photoThumb} resizeMode="cover" />
