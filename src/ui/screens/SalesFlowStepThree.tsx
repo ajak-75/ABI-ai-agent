@@ -45,7 +45,7 @@ export function SalesFlowStepThree({
       >
         <View style={styles.body}>
           <Text style={styles.headline} testID="v6-step3-headline">
-            우리 가게 광고페이지가{'\n'}준비됐어요
+            우리 가게{'\n'}광고페이지가{'\n'}준비됐어요
           </Text>
 
           <View style={styles.storeBand}>

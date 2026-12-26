@@ -552,7 +552,7 @@ export function SalesHomeScreen() {
             <View style={styles.stepOneInner}>
               <View style={styles.stepOneBody}>
                 <Text style={styles.display} testID="v6-step1-headline">
-                  우리 가게 광고페이지,{'\n'}한 번에 완성해요
+                  우리 가게{'\n'}광고페이지,{'\n'}한 번에 완성해요
                 </Text>
                 <Text style={styles.stepOneSubtitle} testID="v6-step1-subtitle">
                   가게 이름만 알려 주세요.{'\n'}나머지는 영업본부장이 챙길게요.
@@ -819,7 +819,8 @@ const styles = StyleSheet.create({
   stepOneContent: { flexGrow: 1 },
   stepOneInner: { flex: 1 },
   stepOneBody: { paddingHorizontal: 28 },
-  display: { ...v6Type.display, marginTop: 108 },
+  // v6.1.1 — '광고페이지'가 길어져 3줄로 나눴다. 55px에선 단어가 중간에서 끊겨 46px로 맞춤.
+  display: { ...v6Type.display, fontSize: 46, lineHeight: 56, marginTop: 108 },
   stepOneSubtitle: { ...v6Type.subtitle, marginTop: 28 },
   airy: { flex: 1, minHeight: 120, position: 'relative' },
   directorOne: { position: 'absolute', right: 28, bottom: 22 },
