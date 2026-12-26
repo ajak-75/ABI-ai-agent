@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { colors, fonts } from '../../theme';
+import { colors, fitHeadlineSize, fonts, HEADLINE_MAX_SCALE } from '../../theme';
 import { DirectorTyping } from '../components/DirectorCharacter';
 import { FlowHeader } from '../components/FlowHeader';
 
@@ -20,6 +20,10 @@ interface SalesFlowLoadingProps {
 export function SalesFlowLoading({ caption = '광고페이지를 만들고 있어요' }: SalesFlowLoadingProps) {
   const slide = useRef(new Animated.Value(0)).current;
   const reduceMotion = useRef(false);
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  // v6.1.2 — '영업본부장이 광고페이지를' 한 줄이 좁은 폰·큰 글씨에서도 끊기지 않게 계산한다.
+  const msgSize = fitHeadlineSize(windowWidth, fontScale, 11.5, 20, 15);
+  const msgLine = Math.round(msgSize * 1.5);
 
   useEffect(() => {
     let mounted = true;
@@ -55,10 +59,14 @@ export function SalesFlowLoading({ caption = '광고페이지를 만들고 있�
         <View style={styles.director}>
           <DirectorTyping size={180} testID="v6-typing-director" />
         </View>
-        <Text style={styles.msg} testID="v6-loading-msg">
-          잠시만요.{'\n'}영업본부장이 광고페이지를 꾸미고 있어요.
+        <Text
+          style={[styles.msg, { fontSize: msgSize, lineHeight: msgLine }]}
+          maxFontSizeMultiplier={HEADLINE_MAX_SCALE}
+          testID="v6-loading-msg"
+        >
+          잠시만요.{'\n'}영업본부장이 광고페이지를{'\n'}꾸미고 있어요.
         </Text>
-        <Text style={styles.caption} testID="v6-loading-caption">
+        <Text style={styles.caption} maxFontSizeMultiplier={HEADLINE_MAX_SCALE} testID="v6-loading-caption">
           {caption}
         </Text>
         <View style={styles.progress} accessibilityRole="progressbar" accessibilityLabel={caption}>

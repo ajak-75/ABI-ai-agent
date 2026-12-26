@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { colors, fonts, v6Type } from '../../theme';
+import { colors, fitHeadlineSize, fonts, HEADLINE_EM, HEADLINE_MAX_SCALE, v6Type } from '../../theme';
 import { DirectorCharacter } from '../components/DirectorCharacter';
 import { FlowHeader } from '../components/FlowHeader';
 import type { LinkState } from './salesFlowShared';
@@ -35,6 +35,10 @@ export function SalesFlowStepThree({
   onReply,
   onRetryPublish,
 }: SalesFlowStepThreeProps) {
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  // v6.1.2 — '광고페이지가' 한 줄이 좁은 폰·큰 글씨에서도 끊기지 않게 계산한다.
+  const headlineSize = fitHeadlineSize(windowWidth, fontScale, HEADLINE_EM.stepThree, 40, 28);
+  const headlineLine = Math.round(headlineSize * (49 / 40));
   return (
     <View style={styles.screen}>
       <FlowHeader stepLabel="03 / 03" />
@@ -44,15 +48,21 @@ export function SalesFlowStepThree({
         testID="v6-step3"
       >
         <View style={styles.body}>
-          <Text style={styles.headline} testID="v6-step3-headline">
+          <Text
+            style={[styles.headline, { fontSize: headlineSize, lineHeight: headlineLine }]}
+            maxFontSizeMultiplier={HEADLINE_MAX_SCALE}
+            testID="v6-step3-headline"
+          >
             우리 가게{'\n'}광고페이지가{'\n'}준비됐어요
           </Text>
 
           <View style={styles.storeBand}>
-            <Text style={styles.bandLabel}>우리 가게</Text>
-            <Text style={styles.storeName} testID="v6-store-name" numberOfLines={1}>
-              {storeName}
-            </Text>
+            <View style={styles.bandText}>
+              <Text style={styles.bandLabel}>우리 가게</Text>
+              <Text style={styles.storeName} testID="v6-store-name" numberOfLines={1}>
+                {storeName}
+              </Text>
+            </View>
             <View style={styles.bandDirector}>
               <DirectorCharacter size={92} accessibilityLabel="전담 영업 본부장 캐릭터" testID="v6-step3-director" />
             </View>
@@ -153,12 +163,18 @@ const styles = StyleSheet.create({
   storeBand: {
     marginTop: 33,
     marginHorizontal: -28,
-    height: 119,
+    minHeight: 119,
     backgroundColor: colors.band,
-    paddingTop: 24,
+    paddingTop: 20,
+    paddingBottom: 14,
     paddingHorizontal: 28,
-    position: 'relative',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
   },
+  // v6.1.2 — 본부장을 절대 위치로 띄우지 않고 가게 이름과 나란한 흐름 안에 둔다(글과 겹침 0).
+  bandText: { flex: 1, minWidth: 0 },
   bandLabel: {
     fontFamily: fonts.sans,
     fontSize: 14,
@@ -174,9 +190,8 @@ const styles = StyleSheet.create({
     lineHeight: 36,
     letterSpacing: -0.56,
     color: colors.text,
-    maxWidth: 210,
   },
-  bandDirector: { position: 'absolute', right: 28, top: 13 },
+  bandDirector: { flexShrink: 0 },
   actions: { marginTop: 42 },
   primaryBtn: {
     height: 63,

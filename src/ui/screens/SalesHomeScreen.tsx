@@ -9,6 +9,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,7 +26,7 @@ import { findSameShopName } from '../../docs/shopIndex';
 import { trialBadgeLabel, TRIAL_COPY } from '../../docs/trial';
 import { getStore } from '../../store';
 import type { DocumentMeta, VaultDocument } from '../../store/types';
-import { colors, fonts, v6Type } from '../../theme';
+import { colors, fitHeadlineSize, fonts, HEADLINE_EM, HEADLINE_MAX_SCALE, v6Type } from '../../theme';
 import { useApp } from '../AppContext';
 import { confirmAction, confirmActionAsync } from '../confirm';
 import { DirectorCharacter } from '../components/DirectorCharacter';
@@ -68,6 +69,13 @@ export function SalesHomeScreen() {
   const nav = useAppNav();
   const insets = useSafeAreaInsets();
   const { version, bumpVersion, trialDaysLeft } = useApp();
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  // v6.1.2 — 360·320dp 좁은 폰이나 큰 글씨 설정에서도 '한 번에 완성해요'가 한 줄에 머물게 폭으로 크기를 맞춘다.
+  const displaySize = fitHeadlineSize(windowWidth, fontScale, HEADLINE_EM.stepOne, 40);
+  const displayLineHeight = Math.round(displaySize * 1.28);
+  // 부제도 '나머지는 영업본부장이 챙길게요.'가 320dp에서 '요.'만 떨어지지 않게 폭에 맞춰 줄인다.
+  const subSize = fitHeadlineSize(windowWidth, fontScale, 13.6, 21, 14);
+  const subLineHeight = Math.round(subSize * (30 / 21));
 
   const [step, setStep] = useState<FlowStep>(1);
   const [sites, setSites] = useState<VaultDocument[]>([]);
@@ -551,10 +559,18 @@ export function SalesHomeScreen() {
           >
             <View style={styles.stepOneInner}>
               <View style={styles.stepOneBody}>
-                <Text style={styles.display} testID="v6-step1-headline">
+                <Text
+                  style={[styles.display, { fontSize: displaySize, lineHeight: displayLineHeight }]}
+                  maxFontSizeMultiplier={HEADLINE_MAX_SCALE}
+                  testID="v6-step1-headline"
+                >
                   우리 가게{'\n'}광고페이지,{'\n'}한 번에 완성해요
                 </Text>
-                <Text style={styles.stepOneSubtitle} testID="v6-step1-subtitle">
+                <Text
+                  style={[styles.stepOneSubtitle, { fontSize: subSize, lineHeight: subLineHeight }]}
+                  maxFontSizeMultiplier={HEADLINE_MAX_SCALE}
+                  testID="v6-step1-subtitle"
+                >
                   가게 이름만 알려 주세요.{'\n'}나머지는 영업본부장이 챙길게요.
                 </Text>
               </View>
@@ -819,11 +835,19 @@ const styles = StyleSheet.create({
   stepOneContent: { flexGrow: 1 },
   stepOneInner: { flex: 1 },
   stepOneBody: { paddingHorizontal: 28 },
-  // v6.1.1 — '광고페이지'가 길어져 3줄로 나눴다. 55px에선 단어가 중간에서 끊겨 46px로 맞춤.
-  display: { ...v6Type.display, fontSize: 46, lineHeight: 56, marginTop: 108 },
+  // v6.1.2 — 제목을 Noto Sans KR Bold로 바꾸고, 크기는 fitHeadlineSize가 폭·글씨 배율에 맞춰 정한다(최대 40).
+  display: { ...v6Type.display, fontSize: 40, lineHeight: 51, letterSpacing: -1.1, marginTop: 64 },
   stepOneSubtitle: { ...v6Type.subtitle, marginTop: 28 },
-  airy: { flex: 1, minHeight: 120, position: 'relative' },
-  directorOne: { position: 'absolute', right: 28, bottom: 22 },
+  // v6.1.2 — 본부장을 절대 위치로 띄우지 않고 세로 흐름 안에 둔다(글과 겹침 0).
+  // minHeight 152 = 위 여유 22 + 캐릭터 108 + 아래 여유 22.
+  airy: {
+    flex: 1,
+    minHeight: 152,
+    alignItems: 'flex-end',
+    justifyContent: 'flex-end',
+    paddingRight: 28,
+  },
+  directorOne: { marginTop: 22, marginBottom: 22 },
   band: {
     backgroundColor: colors.band,
     paddingTop: 34,
@@ -971,7 +995,7 @@ const styles = StyleSheet.create({
 
   /* 만든 가게 목록 */
   savedTitle: {
-    fontFamily: fonts.serifKr,
+    fontFamily: fonts.heading,
     fontSize: 26,
     lineHeight: 34,
     color: colors.text,

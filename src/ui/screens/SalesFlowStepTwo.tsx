@@ -11,6 +11,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 
@@ -25,7 +26,7 @@ import {
 } from '../../docs/photoResize';
 import { stockPhotoFor } from '../../docs/salesTemplate';
 import { SALES_TONE_LABELS } from '../../store/types';
-import { colors, fonts, v6Type } from '../../theme';
+import { colors, fitHeadlineSize, fonts, HEADLINE_EM, HEADLINE_MAX_SCALE, v6Type } from '../../theme';
 import { DirectorCharacter } from '../components/DirectorCharacter';
 import { FlowHeader } from '../components/FlowHeader';
 import { noFocusRing } from '../inputStyles';
@@ -78,6 +79,13 @@ export function SalesFlowStepTwo({
   const [moreOpen, setMoreOpen] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  // v6.1.2 — '기본 정보만 / 알려 주세요' 두 줄이 좁은 폰·큰 글씨에서도 한 줄씩 들어오게 계산한다.
+  const headlineSize = fitHeadlineSize(windowWidth, fontScale, HEADLINE_EM.stepTwo, 42, 28);
+  const headlineLine = Math.round(headlineSize * (51 / 42));
+  // 본부장 52 + 간격 10을 빼고 남는 폭에 부제가 두 줄로 깔끔하게 들어오게 맞춘다.
+  const subSize = fitHeadlineSize(windowWidth, fontScale, 8.0, 21, 14, 62);
+  const subLineHeight = Math.round(subSize * (30 / 21));
 
   const tone = toneFromKind(values.kind);
   const stock = stockPhotoFor(tone);
@@ -262,11 +270,19 @@ export function SalesFlowStepTwo({
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <Text style={styles.headline} testID="v6-step2-headline">
-            기본 정보만 알려 주세요
+          <Text
+            style={[styles.headline, { fontSize: headlineSize, lineHeight: headlineLine }]}
+            maxFontSizeMultiplier={HEADLINE_MAX_SCALE}
+            testID="v6-step2-headline"
+          >
+            기본 정보만{'\n'}알려 주세요
           </Text>
           <View style={styles.subrow}>
-            <Text style={styles.subtitle}>
+            <Text
+              style={[styles.subtitle, { fontSize: subSize, lineHeight: subLineHeight }]}
+              maxFontSizeMultiplier={HEADLINE_MAX_SCALE}
+              testID="v6-step2-subtitle"
+            >
               비워 둔 칸은 알아서{'\n'}깔끔하게 채울게요.
             </Text>
             <DirectorCharacter size={52} accessibilityLabel="전담 영업 본부장 캐릭터" testID="v6-step2-director" />

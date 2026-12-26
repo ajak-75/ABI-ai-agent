@@ -76,10 +76,9 @@ function Overlay() {
 function Shell() {
   const { ready, error, brandTitle } = useApp();
 
-  // v6.0 — 한지 에디토리얼 글꼴 네 가지를 앱에 번들로 넣고 첫 화면 전에 올린다.
-  // (Gowun Batang Bold · Libre Baskerville Bold · Noto Sans KR Regular/Bold · 모두 OFL)
+  // v6.1.2 — 제목 글꼴을 Noto Sans KR Bold로 통일했다. 앱에 번들하는 글꼴은 세 가지.
+  // (Noto Sans KR Regular/Bold · Libre Baskerville Bold — 모두 OFL, A·BI 워드마크 전용)
   const [fontsLoaded, fontError] = useFonts({
-    GowunBatangBold: require('./assets/fonts/GowunBatang-Bold.ttf'),
     LibreBaskervilleBold: require('./assets/fonts/LibreBaskerville-Bold.ttf'),
     NotoSansKR: require('./assets/fonts/NotoSansKR-Regular.ttf'),
     NotoSansKRBold: require('./assets/fonts/NotoSansKR-Bold.ttf'),

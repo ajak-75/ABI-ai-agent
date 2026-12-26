@@ -65,12 +65,15 @@ export const colors = {
 
 /**
  * v6.0 글꼴 이름 — App.tsx의 useFonts()가 같은 이름으로 번들 .ttf를 등록한다.
- * (Gowun Batang Bold · Libre Baskerville Bold · Noto Sans KR Regular/Bold — OFL)
+ * (Noto Sans KR Regular/Bold · Libre Baskerville Bold — OFL)
+ *
+ * v6.1.2 — 앱 화면 제목(Gowun Batang Bold)을 Noto Sans KR Bold로 바꿨다.
+ * Gowun Batang은 손님에게 보여 주는 광고페이지(salesTemplate.ts · 크림 톤)에서만 쓴다.
  */
 export const fonts = {
-  /** 제목 — Gowun Batang Bold (한지 에디토리얼 명조). */
-  serifKr: 'GowunBatangBold',
-  /** A·BI 워드마크 — Libre Baskerville Bold. */
+  /** 제목 — Noto Sans KR Bold (v6.1.2: Gowun Batang Bold → Noto Sans KR Bold). */
+  heading: 'NotoSansKRBold',
+  /** A·BI 워드마크 — Libre Baskerville Bold (브랜드 워드마크 전용). */
   serifLat: 'LibreBaskervilleBold',
   /** 본문 — Noto Sans KR Regular. */
   sans: 'NotoSansKR',
@@ -78,14 +81,14 @@ export const fonts = {
   sansBold: 'NotoSansKRBold',
 } as const;
 
-/** v6.0 화면 전용 타이포 스케일 (승인된 프리뷰의 px를 그대로). */
+/** v6.0 화면 전용 타이포 스케일 (v6.1.2: 제목 = Noto Sans KR Bold). */
 export const v6Type = {
-  /** 01 제목 — 55 / 65 */
-  display: { fontFamily: fonts.serifKr, fontSize: 55, lineHeight: 65, letterSpacing: -1.2, color: colors.text },
+  /** 01 제목 — 40 / 51 (폭에 맞춰 24–40 사이로 계산해 쓴다 · fitHeadlineSize) */
+  display: { fontFamily: fonts.heading, fontSize: 40, lineHeight: 51, letterSpacing: -1.1, color: colors.text },
   /** 02·03 제목 — 42 / 51 */
-  headline: { fontFamily: fonts.serifKr, fontSize: 42, lineHeight: 51, letterSpacing: -0.75, color: colors.text },
+  headline: { fontFamily: fonts.heading, fontSize: 42, lineHeight: 51, letterSpacing: -0.75, color: colors.text },
   /** 03 제목 — 40 / 49 */
-  headlineSm: { fontFamily: fonts.serifKr, fontSize: 40, lineHeight: 49, letterSpacing: -0.7, color: colors.text },
+  headlineSm: { fontFamily: fonts.heading, fontSize: 40, lineHeight: 49, letterSpacing: -0.7, color: colors.text },
   /** 부제 — 21 / 30 */
   subtitle: { fontFamily: fonts.sans, fontSize: 21, lineHeight: 30, letterSpacing: -0.3, color: colors.textMuted },
   /** 워드마크 — Libre Baskerville Bold 21 */
@@ -101,6 +104,43 @@ export const v6Type = {
   /** 조용한 링크 — 13 */
   quiet: { fontFamily: fonts.sans, fontSize: 13, letterSpacing: -0.05, color: colors.textFaint },
 } as const;
+
+/**
+ * v6.1.2 — 제목이 좁은 폰(320·360dp)이나 큰 글씨 설정에서도 한 줄에 들어오게 계산한다.
+ *
+ *  · HEADLINE_MAX_SCALE — 제목에만 거는 시스템 글씨 확대 상한(1.25×).
+ *  · HEADLINE_EM — 가장 긴 줄의 실측 폭(Noto Sans KR Bold, 1em 기준) + 여유.
+ *     01 '한 번에 완성해요' 6.89em − 자간(−0.026em×9자) ≈ 6.66 → 6.9
+ *     02 '기본 정보만' · '알려 주세요' 4.83em → 5.0
+ *     03 '광고페이지가' 5.52em → 5.65
+ *     (01 부제 13.6 · 02 부제 8.0 · 로딩 문구 11.5 — 각 화면에서 fitHeadlineSize(…, em, …) 로 직접 넘긴다)
+ */
+export const HEADLINE_MAX_SCALE = 1.25;
+
+/** 좌우 여백 — SalesHomeScreen 01(stepOneBody)·SalesFlowStepTwo content·SalesFlowStepThree body 모두 28. */
+export const STEP_PADDING_X = 28;
+
+export const HEADLINE_EM = {
+  stepOne: 6.9,
+  stepTwo: 5.0,
+  stepThree: 5.65,
+} as const;
+
+export function fitHeadlineSize(
+  windowWidth: number,
+  fontScale: number,
+  em: number,
+  maxSize: number,
+  minSize = 24,
+  reserve = 0
+): number {
+  const contentWidth = Math.max(160, windowWidth - STEP_PADDING_X * 2 - reserve);
+  // 시스템 글씨 배율은 0.85–1.25 사이로만 반영한다(작게 설정해도 더 줄이지 않는다).
+  const scale = Math.min(Math.max(fontScale || 1, 0.85), HEADLINE_MAX_SCALE);
+  const fit = Math.floor(contentWidth / (scale * em));
+  return Math.max(minSize, Math.min(maxSize, fit));
+}
+
 
 /**
  * Monogram tones — v4.0 pastel harmony six.
