@@ -16,6 +16,8 @@ OUT = os.path.join(PAGES, "abi-pages.zip")
 STOCK = [
     "bakery.webp", "beauty.webp", "boutique.webp", "service.webp",
     "bakery.jpg", "beauty.jpg", "boutique.jpg", "service.jpg",
+] + [
+    f"{tone}-gallery-{n}.webp" for tone in ("bakery", "beauty", "boutique", "service") for n in (1, 2)
 ]
 
 

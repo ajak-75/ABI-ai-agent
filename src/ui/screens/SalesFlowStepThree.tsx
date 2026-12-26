@@ -91,8 +91,9 @@ export function SalesFlowStepThree({
             </Pressable>
           </View>
 
-          <Text style={styles.helper}>
-            누를 때 열리는 카톡에서 받을 분만 고르시면 돼요.
+          <Text style={styles.helper} testID="v6-step3-helper">
+            {/* v6.2.0 — 360px 에서도 '고르시 / 면 돼요.' 처럼 낱말 가운데가 끊기지 않게, 의미 단위에서 줄을 나눈다. */}
+            누를 때 열리는 카톡에서{'\n'}받을 분만 고르시면 돼요.
           </Text>
 
           {link.status === 'publishing' ? (
@@ -271,5 +272,6 @@ const styles = StyleSheet.create({
   quietBtn: { paddingVertical: 6, paddingHorizontal: 9 },
   quietText: v6Type.quiet,
   dot: { color: '#B5AB9C', fontSize: 12, lineHeight: 16 },
-  pressed: { opacity: 0.8 },
+  // v6.2.0 — Emil: 누르는 순간 0.97로 살짝 눌리는 촉감 피드백
+  pressed: { opacity: 0.8, transform: [{ scale: 0.97 }] },
 });

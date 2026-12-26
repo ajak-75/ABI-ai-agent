@@ -889,7 +889,8 @@ const styles = StyleSheet.create({
     color: colors.textFaint,
   },
   trialDot: { fontFamily: fonts.sans, fontSize: 12, color: '#B5AB9C' },
-  pressed: { opacity: 0.82 },
+  // v6.2.0 — Emil: 누르는 순간 0.97로 살짝 눌리는 촉감 피드백
+  pressed: { opacity: 0.82, transform: [{ scale: 0.97 }] },
 
   /* ── 시트 (만든 가게 · 무료 체험 안내) ────────────────────── */
   sheetBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(50,42,34,0.42)' },

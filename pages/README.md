@@ -24,6 +24,8 @@ ABI의 **아비 영업본부장**이 만든 1페이지 가게 홈페이지를 �
 | `GET /{id}` | — | 손님에게 보이는 가게 홈페이지 |
 | `GET /{id}/cover.jpg` | — | 카톡·문자 링크 미리보기 이미지 (**1200×630**, 1.91:1) |
 | `GET /stock/{bakery\|beauty\|boutique\|service}.webp` | — | v6.1 업종별 기본 사진 (정적 자산 `pages/stock/*.webp`, 4종 합계 160KB) |
+| `GET /stock/{tone}-gallery-{1,2}.webp` | — | v6.2 5단락 랜딩 갤러리 사진 8종 (4:5 · 560×700 · 18~53KB) |
+| `GET /stock/{tone}.jpg` | — | v6.1.1 og:image용 JPEG 1200×630 4종 |
 
 - v6.1부터 사장님이 사진을 안 올리면 생성 페이지가 `https://abi-biz.pages.dev/stock/{업종}.webp` 를
   자동으로 넣는다. `/stock/*` 는 `env.ASSETS.fetch` 로 같은 배포의 정적 파일을 먼저 읽고,
@@ -36,11 +38,13 @@ ABI의 **아비 영업본부장**이 만든 1페이지 가게 홈페이지를 �
 ## 배포 (Direct Upload)
 
 ```bash
-python3 scripts/build_pages_bundle.py     # pages/abi-pages.zip 생성 (_worker.js + index.html + stock/*.webp)
+python3 scripts/build_pages_bundle.py     # pages/abi-pages.zip 생성 (_worker.js + index.html + stock/*.webp + stock/*.jpg)
 ```
 
 또는 `npx wrangler pages deploy <배포폴더> --project-name=abi-biz --branch=main` (Cloudflare Pages: Edit 토큰).
-배포폴더에는 `_worker.js` · `index.html` · `stock/{bakery,beauty,boutique,service}.webp` 만 넣는다.
+배포폴더에는 `_worker.js` · `index.html` · `stock/` 16개 파일(webp 12 + jpg 4) 만 넣는다.
+
+> v6.2 주의 — `/stock/` 파일명은 숫자를 포함한다(`bakery-gallery-1.webp`). `serveStock` 정규식은 `[a-z0-9-]+`여야 한다(숫자 빠지면 404).
 
 1. Cloudflare 대시보드 → Workers & Pages → `abi-biz` → **Create deployment** → zip 업로드 → Save and deploy
 2. Settings → Bindings 에 **KV namespace** `SITES` → `abi-sites-SITES`(`b1207758270846da8ce7bb47b1e2fb79`) 연결

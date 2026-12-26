@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 /**
- * ABI v6.1.0 — 손님용 1페이지 광고페이지 오프라인 테스트.
+ * ABI v6.2.0 — 손님용 1페이지 광고페이지 오프라인 테스트.
  *
  * .scratch에 컴파일된 순수 모듈만으로 돈다(기기·네트워크·AI 없음).
  * 검사하는 것:
  *   - 링크·전화 도우미, 사장님 말 그대로의 기본 문구
- *   - 4종 아키텍처(bakery/beauty/boutique/service)와 업종 라우팅(toneFromKind)
- *   - 대표 사진 모드 custom / stock(기본 사진) / none(글자만) + 레거시 폴백
- *   - LocalBusiness JSON-LD(GEO) 유효성과 </script> 주입 차단
+ *   - 4종 5단락 랜딩 구조(히어로 → 스토리·약속 → 갤러리·BEST 메뉴판 → FAQ → 방문·마감)
+ *     와 업종 라우팅(toneFromKind)
+ *   - 대표 사진 모드 custom / stock(기본 사진) / none(글자만) + 갤러리 2장 + 레거시 폴백
+ *   - LocalBusiness + FAQPage JSON-LD(GEO) — 화면 FAQ 문답과 글자까지 일치, </script> 주입 차단
+ *   - 지도 버튼은 주소가 있을 때만(가짜 주소 링크 0)
  *   - 사장님 입력 XSS 이스케이프, description·og 메타
  *   - 사진 자동 리사이즈 규칙(photoResize)
  */
@@ -25,7 +27,10 @@ const {
   priceKrw,
   resolveSalesPhoto,
   stockPhotoFor,
+  galleryPhotosFor,
   STOCK_PHOTOS,
+  GALLERY_PHOTOS,
+  salesFaqFor,
   STOCK_PHOTO_BASE,
   MAX_INLINE_PHOTO,
   ABI_CREDIT_URL,
@@ -74,10 +79,25 @@ function render(input, photo, copyOverrides) {
   return renderSalesSite(input, copy, photo);
 }
 
-function jsonLdOf(html) {
+function jsonLdRoot(html) {
   const m = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
   assert.ok(m, 'JSON-LD script block present');
   return JSON.parse(m[1]);
+}
+
+/** v6.2 — @graph: [LocalBusiness, FAQPage] */
+function jsonLdOf(html) {
+  const root = jsonLdRoot(html);
+  assert.strictEqual(root['@context'], 'https://schema.org');
+  assert.ok(Array.isArray(root['@graph']), 'graph array');
+  return root['@graph'];
+}
+
+function faqLdOf(html) {
+  const graph = jsonLdOf(html);
+  const faq = graph.find((node) => node['@type'] === 'FAQPage');
+  assert.ok(faq, 'FAQPage node present');
+  return faq;
 }
 
 const tinyPhoto = `data:image/jpeg;base64,${'A'.repeat(2000)}`;
@@ -151,25 +171,47 @@ check('contact rows are real links', () => {
   assert.ok(html.includes('매일 09:00 – 19:00'));
 });
 
-check('four architectures are truly different layouts', () => {
+check('four architectures share the 5-section landing spine with distinct hero identities', () => {
   const store = render(baseInput);
   const pro = render({ ...baseInput, tone: 'pro', kind: '네일 · 헤어 살롱' });
   const teacher = render({ ...baseInput, tone: 'teacher', kind: '공방 · 플라워' });
   const b2b = render({ ...baseInput, tone: 'b2b', kind: '홈케어 · 청소' });
 
+  // 01 — 페이지 클래스(호스팅 decorate() 가 읽는 이름)
   assert.ok(store.includes('class="page bakery" data-tone="store"'));
-  assert.ok(store.includes('FRESH DAILY') && store.includes('오늘의 빵') && store.includes('m-dots'));
+  assert.ok(pro.includes('class="page beauty" data-tone="pro"'));
+  assert.ok(teacher.includes('class="page boutique" data-tone="teacher"'));
+  assert.ok(b2b.includes('class="page service" data-tone="b2b"'));
+
+  for (const [name, html] of [['store', store], ['pro', pro], ['teacher', teacher], ['b2b', b2b]]) {
+    // 5단락: 히어로·인용 스트립·약속 3·갤러리·BEST 메뉴판·FAQ 3문·사실 표·지도·마감 카드
+    assert.ok(html.includes('class="pull"') && html.includes('class="pull-text"'), `${name}: quote strip`);
+    assert.strictEqual((html.match(/class="p-no"/g) || []).length, 3, `${name}: three promises`);
+    assert.ok(html.includes('class="gallery"'), `${name}: 2-col gallery`);
+    assert.ok(html.includes('class="badge">BEST<'), `${name}: BEST mark on first item`);
+    assert.ok(
+      html.includes('class="m-dots"') || html.includes('<table class="svc"'),
+      `${name}: price leaders (dotted board or service table)`
+    );
+    assert.strictEqual((html.match(/<details/g) || []).length, 3, `${name}: three FAQ items`);
+    assert.ok(/<details open>/.test(html), `${name}: first FAQ open`);
+    assert.ok(html.includes('class="facts"'), `${name}: visit facts`);
+    assert.ok(html.includes('class="map-row"'), `${name}: map buttons`);
+    assert.ok(html.includes('class="invite"'), `${name}: closing invite card`);
+    assert.ok(html.includes('class="powered"'), `${name}: credit`);
+    assert.ok(html.includes('class="bar"'), `${name}: sticky phone bar`);
+  }
+
+  // 업종 고유 히어로 아이덴티티
+  assert.ok(store.includes('Fresh Daily') && store.includes('오늘의 빵') && store.includes('class="hero-photo"'));
   assert.ok(store.includes('>전화 주문</a>'), 'espresso sticky bar CTA');
 
-  assert.ok(pro.includes('class="page beauty" data-tone="pro"'));
-  assert.ok(pro.includes('class="rail"') && pro.includes('class="arch"'));
-  assert.ok(pro.includes('시술 메뉴') && pro.includes('t-no') && pro.includes('>예약 문의</a>'));
+  assert.ok(pro.includes('class="rail"') && pro.includes('class="arch"') && pro.includes('class="arch-mark"'));
+  assert.ok(pro.includes('시술 메뉴') && pro.includes('>예약 문의</a>'));
 
-  assert.ok(teacher.includes('class="page boutique" data-tone="teacher"'));
-  assert.ok(teacher.includes('Collection 01') && teacher.includes('대표 작품') && teacher.includes('text-cta'));
+  assert.ok(teacher.includes('Collection 01') && teacher.includes('대표 작품') && teacher.includes('class="mat"'));
   assert.ok(teacher.includes('방문 · 주문 문의'));
 
-  assert.ok(b2b.includes('class="page service" data-tone="b2b"'));
   assert.ok(b2b.includes('class="svc"') && b2b.includes('진행 순서') && b2b.includes('전화 상담하기'));
   assert.ok(b2b.includes('예상 비용'));
   assert.ok(b2b.includes('>방문 점검<') && b2b.includes('>완료 확인<'));
@@ -197,17 +239,19 @@ check('service table shows 상담 / 문의 when there is no number', () => {
   assert.ok(html.includes('<td class="pr alt">문의</td>'));
 });
 
-check('service promise badges appear only when strengths exist', () => {
-  const withBadges = render({ ...baseInput, tone: 'b2b' }, null, {
+check('promise chips use the owner’s strengths, or honest industry defaults when empty', () => {
+  const withChips = render({ ...baseInput, tone: 'b2b' }, null, {
     strengths: [
       { title: '당일 방문', body: '' },
       { title: '정찰제', body: '' },
       { title: 'AS 보증', body: '' },
     ],
   });
-  assert.ok(withBadges.includes('class="badges"') && withBadges.includes('>정찰제<'));
-  const noBadges = render({ ...baseInput, tone: 'b2b', strengths: [] });
-  assert.ok(!noBadges.includes('class="badges"'));
+  assert.ok(withChips.includes('class="chips"') && withChips.includes('>정찰제<'));
+  // 강점이 없으면 업종 기본 약속(수상·별점·후기 아님)으로 채운다.
+  const noChips = render({ ...baseInput, tone: 'b2b', strengths: [] });
+  assert.ok(noChips.includes('class="chips"') && noChips.includes('>투명한 견적<'));
+  assert.ok(!/별점|리뷰|후기 [0-9]|수상|1위/.test(noChips), 'no fabricated awards/ratings/reviews');
 });
 
 check('footer carries a quiet Powered by A·BI link to the studio page', () => {
@@ -219,15 +263,21 @@ check('footer carries a quiet Powered by A·BI link to the studio page', () => {
   assert.ok(html.includes('class="powered"'), 'powered line');
 });
 
-check('sticky bar only appears when there is a phone number', () => {
-  assert.ok(render(baseInput).includes('class="bar"'));
-  const without = render({ ...baseInput, phone: '' });
-  assert.ok(!without.includes('class="bar"'), 'no floating bar without a phone');
-  assert.ok(!without.includes('class="pill"'), 'no dead booking pill');
-  assert.ok(!without.includes('class="cta"'), 'no dead service CTA');
+check('sticky bar and phone CTA disappear cleanly when there is no phone number', () => {
+  for (const tone of ['store', 'pro', 'teacher', 'b2b']) {
+    assert.ok(render({ ...baseInput, tone }).includes('class="bar"'), `${tone} bar with phone`);
+    const without = render({ ...baseInput, tone, phone: '', booking: '' });
+    assert.ok(!without.includes('class="bar"'), `${tone}: no floating bar without a phone`);
+    assert.ok(!without.includes('tel:'), `${tone}: no dead tel link`);
+    assert.ok(!without.includes('class="inv-cta"'), `${tone}: no dead invite CTA`);
+    assert.ok(without.includes('hero-cta single'), `${tone}: single secondary CTA in hero`);
+    // 예약 링크가 있으면 전화 대신 예약으로 안내한다.
+    const viaBooking = render({ ...baseInput, tone, phone: '' });
+    assert.ok(viaBooking.includes('class="inv-cta" href="https://booking.naver.com/booking/12/bizes/000000"'), `${tone}: booking invite`);
+  }
 });
 
-check('empty page still renders without broken sections', () => {
+check('empty page still renders without broken sections and never links a dummy address', () => {
   const bare = {
     businessName: '이름만 있는 가게',
     tagline: '',
@@ -240,9 +290,15 @@ check('empty page still renders without broken sections', () => {
   };
   const html = render(bare);
   assert.ok(html.includes('이름만 있는 가게'));
-  assert.ok(!html.includes('<section class="info">'), 'no empty info section');
+  assert.ok(!html.includes('<dl class="facts">'), 'no empty facts table');
   assert.ok(!html.includes('<table class="svc">'), 'no empty service table');
+  assert.ok(!html.includes('class="map-row"'), 'no map buttons without an address');
+  assert.ok(!html.includes('map.naver.com'), 'no naver map link without an address');
+  assert.ok(!html.includes('map.kakao.com'), 'no kakao map link without an address');
   assert.ok(html.includes('class="nophoto"') === false, 'stock photo still used by default');
+  assert.ok(html.includes('class="invite"'), 'closing invite card still renders');
+  assert.ok(html.includes('class="chipDefaults"') === false);
+  assert.ok(html.includes('>1:1 상담<'), 'industry chip defaults fill empty strengths');
 });
 
 /* ── 대표 사진 모드 ──────────────────────────────────────────────────── */
@@ -276,7 +332,9 @@ check('photoMode none → html.nophoto, zero images, no og:image', () => {
   assert.ok(!/<img\s/i.test(html), 'no img tag at all');
   assert.ok(!html.includes('abi-biz.pages.dev/stock/'), 'no stock photo url');
   assert.ok(!html.includes('og:image'), 'no og:image');
-  assert.ok(html.includes('FRESH DAILY'), 'typographic fallback in place');
+  assert.ok(html.includes('<p class="eyebrow">Fresh Daily · 베이커리</p>'), 'typographic hero in place');
+  assert.ok(!html.includes('class="gallery"'), 'gallery omitted in text-only mode');
+  assert.ok(html.includes('class="board"') && html.includes('class="pull"') && html.includes('class="invite"'), 'story + menu + faq + visit remain');
 });
 
 check('photoMode stock ignores a custom photo and uses the industry photo', () => {
@@ -286,10 +344,12 @@ check('photoMode stock ignores a custom photo and uses the industry photo', () =
   assert.ok(!html.includes('class="nophoto"'));
 });
 
-check('photoMode custom embeds the owner’s photo (no stock, no nophoto)', () => {
+check('photoMode custom embeds the owner’s photo as hero and keeps the stock gallery cohesive', () => {
   const html = render({ ...baseInput, photoMode: 'custom' }, tinyPhoto);
   assert.ok(html.includes(`src="${tinyPhoto}"`), 'custom photo embedded');
-  assert.ok(!html.includes(`src="${STOCK_PHOTOS.store.url}"`), 'stock not used');
+  assert.ok(!html.includes(`src="${STOCK_PHOTOS.store.url}"`), 'stock hero not used');
+  assert.ok(html.includes(`src="${GALLERY_PHOTOS.store[0].url}"`), 'gallery 1 stays full');
+  assert.ok(html.includes(`src="${GALLERY_PHOTOS.store[1].url}"`), 'gallery 2 stays full');
   assert.ok(!html.includes('class="nophoto"'));
   assert.ok(!html.includes('og:image'), 'no data-URI og:image');
 });
@@ -326,9 +386,9 @@ check('resolveSalesPhoto returns the expected mode/src table', () => {
 
 /* ── GEO: LocalBusiness JSON-LD + 메타 ──────────────────────────────── */
 
-check('JSON-LD is valid LocalBusiness with industry-mapped type and fields', () => {
-  const bakery = jsonLdOf(render(baseInput));
-  assert.strictEqual(bakery['@context'], 'https://schema.org');
+check('JSON-LD @graph carries the industry-subtype business + FAQPage and the real fields', () => {
+  const graph = jsonLdOf(render(baseInput));
+  const bakery = graph[0];
   assert.strictEqual(bakery['@type'], 'Bakery');
   assert.strictEqual(bakery.name, '모모네 빵집');
   assert.strictEqual(bakery.description, '매일 아침 굽는 무첨가 빵');
@@ -337,32 +397,47 @@ check('JSON-LD is valid LocalBusiness with industry-mapped type and fields', () 
   assert.strictEqual(bakery.address['@type'], 'PostalAddress');
   assert.strictEqual(bakery.address.addressCountry, 'KR');
   assert.strictEqual(bakery.address.streetAddress, '천안시 동네 골목길 12');
-  assert.strictEqual(bakery.image, STOCK_PHOTOS.store.url);
+  assert.deepStrictEqual(bakery.image, [
+    STOCK_PHOTOS.store.url,
+    GALLERY_PHOTOS.store[0].url,
+    GALLERY_PHOTOS.store[1].url,
+  ]);
+  assert.ok(graph.some((node) => node['@type'] === 'FAQPage'), 'FAQPage node in graph');
 
-  assert.strictEqual(jsonLdOf(render({ ...baseInput, tone: 'pro' }))['@type'], 'BeautySalon');
-  assert.strictEqual(jsonLdOf(render({ ...baseInput, tone: 'teacher' }))['@type'], 'Store');
-  assert.strictEqual(jsonLdOf(render({ ...baseInput, tone: 'b2b' }))['@type'], 'LocalBusiness');
+  assert.strictEqual(jsonLdOf(render({ ...baseInput, tone: 'pro' }))[0]['@type'], 'BeautySalon');
+  assert.strictEqual(jsonLdOf(render({ ...baseInput, tone: 'teacher' }))[0]['@type'], 'Store');
+  assert.strictEqual(jsonLdOf(render({ ...baseInput, tone: 'b2b' }))[0]['@type'], 'ProfessionalService');
 });
 
-check('JSON-LD offer catalog carries numeric KRW prices only', () => {
-  const ld = jsonLdOf(render({ ...baseInput, menu: '소금빵 3,500원 · 시그니처 케어 55,000원 · 상담 문의' }));
-  assert.strictEqual(ld.hasOfferCatalog['@type'], 'OfferCatalog');
-  const offers = ld.hasOfferCatalog.itemListElement;
-  assert.strictEqual(offers.length, 2, 'only numeric prices become offers');
-  assert.strictEqual(offers[0]['@type'], 'Offer');
-  assert.strictEqual(offers[0].price, '3500');
-  assert.strictEqual(offers[0].priceCurrency, 'KRW');
-  assert.strictEqual(offers[0].itemOffered.name, '소금빵');
-  assert.strictEqual(offers[1].price, '55000');
-  assert.strictEqual(offers[1].itemOffered['@type'], 'MenuItem');
-  const svc = jsonLdOf(render({ ...baseInput, tone: 'b2b', menu: '에어컨 80,000원' }));
+check('JSON-LD menu data carries numeric KRW prices only (Bakery.hasMenu · others OfferCatalog)', () => {
+  const bakery = jsonLdOf(render(baseInput))[0];
+  const menu = bakery.hasMenu;
+  assert.strictEqual(menu['@type'], 'Menu');
+  assert.strictEqual(menu.hasMenuItem.length, 3);
+  assert.strictEqual(menu.hasMenuItem[0]['@type'], 'MenuItem');
+  assert.strictEqual(menu.hasMenuItem[0].name, '소금빵');
+  assert.strictEqual(menu.hasMenuItem[0].offers.price, '3500');
+  assert.strictEqual(menu.hasMenuItem[0].offers.priceCurrency, 'KRW');
+  assert.strictEqual(menu.hasMenuItem[1].offers.price, '4800');
+
+  const numericOnly = jsonLdOf(render({ ...baseInput, menu: '소금빵 3,500원 · 상담 문의' }))[0];
+  assert.strictEqual(numericOnly.hasMenu.hasMenuItem.length, 1, 'only numeric prices become offers');
+
+  const pro = jsonLdOf(render({ ...baseInput, tone: 'pro', menu: '시그니처 케어 55,000원' }))[0];
+  assert.strictEqual(pro.hasOfferCatalog['@type'], 'OfferCatalog');
+  assert.strictEqual(pro.hasOfferCatalog.itemListElement[0]['@type'], 'Offer');
+  assert.strictEqual(pro.hasOfferCatalog.itemListElement[0].price, '55000');
+  assert.strictEqual(pro.hasOfferCatalog.itemListElement[0].itemOffered['@type'], 'Service');
+  const teacher = jsonLdOf(render({ ...baseInput, tone: 'teacher', menu: '세라믹 컵 32,000원' }))[0];
+  assert.strictEqual(teacher.hasOfferCatalog.itemListElement[0].itemOffered['@type'], 'Product');
+  const svc = jsonLdOf(render({ ...baseInput, tone: 'b2b', menu: '에어컨 80,000원' }))[0];
   assert.strictEqual(svc.hasOfferCatalog.itemListElement[0].itemOffered['@type'], 'Service');
 });
 
-check('JSON-LD image only when the stock URL is used (no data URI)', () => {
-  const none = jsonLdOf(render({ ...baseInput, photoMode: 'none' }));
+check('JSON-LD image only when the stock URLs are used (no data URI)', () => {
+  const none = jsonLdOf(render({ ...baseInput, photoMode: 'none' }))[0];
   assert.strictEqual(none.image, undefined);
-  const custom = jsonLdOf(render({ ...baseInput, photoMode: 'custom' }, tinyPhoto));
+  const custom = jsonLdOf(render({ ...baseInput, photoMode: 'custom' }, tinyPhoto))[0];
   assert.strictEqual(custom.image, undefined);
 });
 
@@ -378,11 +453,65 @@ check('JSON-LD escapes </script> injection and stays parseable', () => {
   assert.ok(!m[1].includes('</script>'), 'no raw closing script inside json');
   assert.ok(m[1].includes('\\u003c'), 'escaped with \\u003c');
   const parsed = JSON.parse(m[1]);
-  assert.strictEqual(parsed.name, nasty.businessName);
-  assert.strictEqual(parsed.description, nasty.tagline);
+  const biz = parsed['@graph'][0];
+  assert.strictEqual(biz.name, nasty.businessName);
+  assert.strictEqual(biz.description, nasty.tagline);
+  assert.ok(parsed['@graph'].some((node) => node['@type'] === 'FAQPage'));
   assert.strictEqual(jsonForScript({ x: '</script>' }).includes('</script>'), false);
   // 페이지 전체에 주입된 script는 JSON-LD 하나와 nophoto 스크립트 뿐이어야 한다.
   assert.strictEqual((html.match(/<script/g) || []).length, 2, 'no injected extra script tag');
+});
+
+check('FAQPage JSON-LD matches the rendered FAQ text verbatim in all 4 industries', () => {
+  for (const tone of ['store', 'pro', 'teacher', 'b2b']) {
+    const html = render({ ...baseInput, tone });
+    const ld = faqLdOf(html);
+    const items = salesFaqFor(tone);
+    assert.strictEqual(items.length, 3);
+    assert.strictEqual(ld.mainEntity.length, 3);
+    items.forEach((item, i) => {
+      assert.strictEqual(ld.mainEntity[i]['@type'], 'Question');
+      assert.strictEqual(ld.mainEntity[i].name, item.q, `${tone} Q${i}`);
+      assert.strictEqual(ld.mainEntity[i].acceptedAnswer['@type'], 'Answer');
+      assert.strictEqual(ld.mainEntity[i].acceptedAnswer.text, item.a, `${tone} A${i}`);
+      assert.ok(html.includes(`<span class="qt">${item.q}</span>`), `${tone} Q${i} rendered`);
+      assert.ok(html.includes(`<span class="a">A.</span> ${item.a}</p>`), `${tone} A${i} rendered`);
+    });
+  }
+});
+
+check('map buttons render only with a real address, URL-encoded, opening in a new window', () => {
+  const enc = encodeURIComponent('천안시 동네 골목길 12');
+  for (const tone of ['store', 'pro', 'teacher', 'b2b']) {
+    const withAddr = render({ ...baseInput, tone });
+    assert.ok(
+      withAddr.includes(`href="https://map.naver.com/p/search/${enc}" target="_blank" rel="noopener"`),
+      `${tone} naver map`
+    );
+    assert.ok(
+      withAddr.includes(`href="https://map.kakao.com/link/search/${enc}" target="_blank" rel="noopener"`),
+      `${tone} kakao map`
+    );
+    assert.strictEqual((withAddr.match(/class="map-btn"/g) || []).length, 2, `${tone}: two map buttons`);
+    const blank = render({ ...baseInput, tone, address: '' });
+    assert.ok(!blank.includes('class="map-row"'), `${tone}: hidden without address`);
+    assert.ok(!blank.includes('map.naver.com') && !blank.includes('map.kakao.com'), `${tone}: no dummy map links`);
+  }
+});
+
+check('auto-filled default copy stays honest (no awards, ratings or reviews) in all 4 industries', () => {
+  for (const tone of ['store', 'pro', 'teacher', 'b2b']) {
+    const html = renderSalesSite(
+      { ...baseInput, tone, strengths: [], menu: '', address: '', hours: '', phone: '', kakao: '', naver: '', booking: '' },
+      { headline: '이름만 있는 가게', tagline: '', intro: '', strengths: [], closing: '' },
+      null
+    );
+    assert.ok(!/별점|리뷰|후기|수상|1위|베스트셀러/.test(html), `${tone}: no fabricated claims`);
+    assert.ok(html.includes('class="pull"'), `${tone}: pull quote auto-filled`);
+    assert.strictEqual((html.match(/class="p-no"/g) || []).length, 3, `${tone}: 3 promises auto-filled`);
+    assert.strictEqual((html.match(/<details/g) || []).length, 3, `${tone}: FAQ auto-filled`);
+    assert.strictEqual((html.match(/class="m-dots"/g) || []).length, 0, `${tone}: no invented prices`);
+  }
 });
 
 check('description and Open Graph meta are populated', () => {
@@ -545,7 +674,7 @@ check('AI copy: intro, closing and strength bodies render', () => {
   const html = renderSalesSite(baseInput, copy, null);
   assert.ok(html.includes('소금빵과 깜빠뉴를 매일 아침 굽습니다.'));
   assert.ok(html.includes('매일 아침 7시 반, 첫 빵이 나옵니다.'));
-  assert.strictEqual((html.match(/class="s-n"/g) || []).length, 3, 'exactly three strengths');
+  assert.strictEqual((html.match(/class="p-no"/g) || []).length, 3, 'exactly three promises');
 });
 
 check('plain text version carries the essentials', () => {
@@ -563,7 +692,7 @@ check('promo-card palette helpers stay compatible', () => {
     localSalesCopy(baseInput),
     resolveSalesPhoto({ tone: 'store' }, null)
   );
-  assert.strictEqual(ld['@type'], 'Bakery');
+  assert.strictEqual(ld['@graph'][0]['@type'], 'Bakery');
 });
 
 const failed = results.filter(([, ok]) => !ok);
@@ -571,4 +700,4 @@ if (failed.length > 0) {
   console.log(`\n${failed.length} check(s) failed`);
   process.exit(1);
 }
-console.log(`\nsales site v6.1: ${results.length} checks passed`);
+console.log(`\nsales site v6.2: ${results.length} checks passed`);

@@ -3,6 +3,19 @@
 가게 이야기 몇 줄로 **고급스러운 한 장짜리 모바일 광고페이지**를 만들고, 그 링크·손님 인사말·홍보 카드를
 문자·카카오톡으로 바로 보내는 1인 사업자용 앱입니다. 기본 이름은 **ABI**입니다.
 
+**v6.2.0 · 4종 5단락 에디토리얼 랜딩페이지 · 갤러리 사진 8장(abi-biz/stock) · FAQ 아코디언 · FAQPage JSON-LD · 03 도움말 줄바꿈** — 승인된 `work/abi-landing-v3/bakery.html`(모모네 빵집 5단락, 약 4화면)을 베이커리·뷰티·부티크·서비스 **4업종 모두**에 적용한 판입니다(사장님 추가 입력 0개):
+
+- **5단락 공통 뼈대** (`src/docs/salesTemplate.ts`·`salesStyles.ts`) — ① 히어로(사진·이름·한 줄 소개·약속 칩 3·듀얼 CTA·영업시간/주소) ② 인용 스트립+소개 문단+`01·02·03` 헤어라인 약속 ③ 2열 4:5 갤러리 + 점선 리더 가격판(첫 항목 `BEST`) ④ 네이티브 `<details>` FAQ 3문(첫 항목 열림, JS 없음) ⑤ 사실 표·지도 버튼·다크 마감 초대 카드 + 푸터 `Powered by A·BI` + 슬림 고정 하단 바.
+- **업종별 히어로 아이덴티티 유지** — store=풀블리드 아침 사진·세리프 타이틀 밴드(`Gowun Batang`, `#FAF6EE/#2A2118/#6E4427`), pro=비대칭 매거진 커버·세로 `MENU` 레일·아치 사진(`Cormorant Garamond`, `#FBF8F6/#2D2322/#8B6762`), teacher=화이트 갤러리 마스트헤드·매트 플레이트(`Libre Baskerville`+`Noto Serif KR`, `#FFFFFF/#F3F1ED/#1C1C1B`), b2b=다크 슬레이트 헤더·신뢰 배지·16:10 사진 밴드·`No./서비스/예상 비용` 표(첫 행 `BEST`)·3단계 진행 순서(`Noto Sans KR`, `#F8FAFC/#14212E/#1D608B`).
+- **갤러리 사진 8장** (`pages/stock/*-gallery-{1,2}.webp`, 560×700 4:5, 18~53KB, 합계 220KB) — 업종별 히어로와 같은 35mm 자연광 톤으로 새로 만든 6장 + 승인된 소금빵·바게트 2장. `abi-biz.pages.dev/stock/`에 배포(HTTP 200·`image/webp`·sha256 일치). `_worker.js` `/stock/` 정규식 `[a-z0-9-]+`로 수정(숫자 파일명 404 방지).
+- **사진 모드** — `stock`: 히어로+갤러리 2장 자동 / `custom`: 올린 사진을 히어로로, 갤러리는 업종 기본 갤러리 2장 / `none`(글자만): `<img>` 0개·`html.nophoto`(베이커리·서비스는 사진 숨김, 뷰티는 이니셜 아치, 부티크는 이니셜 매트), 스토리·약속·메뉴·FAQ·방문·마감 카드 유지(2,640~3,046px).
+- **JSON-LD** — `<script type="application/ld+json">` = `@graph`: 업종 하위 타입(`Bakery`·`BeautySalon`·`Store`·`ProfessionalService`) + `FAQPage`(화면 FAQ 문답과 글자까지 일치). `store`는 `hasMenu`(Menu·MenuItem), 나머지는 `hasOfferCatalog`. 기본 사진일 때만 `image`(히어로+갤러리 2장).
+- **빈 칸 자동 문구(사실형만)** — 강점이 비면 업종 기본 약속(당일 생산·천연발효·예약 포장 …), 마무리·소개가 비면 업종 인용·소개 문장. 수상·별점·후기·가격 지어내기 0. **지도 버튼은 주소가 있을 때만**(네이버지도/카카오맵, 주소 인코딩), 전화가 없으면 하단 바·tel 링크·초대 CTA 없이 단일 CTA.
+- **크래프트 패스** (Emil skills: emil-design-eng·mobile-native·break-ui + Impeccable craft-floor) — 버튼 `:active scale(.97)` 160ms `cubic-bezier(.23,1,.32,1)` · `-webkit-tap-highlight-color:transparent` · 호버는 `@media (hover:hover) and (pointer:fine)` 안에만 · `env(safe-area-inset-bottom, 0px)` 폴백 · `.page` `100svh` · `prefers-reduced-motion` · `::selection`·`:focus-visible` 팔레트 · 긴 강점 칩 줄바꿈 · 긴 메뉴 이름은 이름만 줄고 `BEST`·가격은 화면 안 · `overflow-wrap:anywhere`(긴 토큰) · 앱 01·02·03 눌림 `scale(0.97)`.
+- **03 도움말** — `누를 때 열리는 카톡에서` / `받을 분만 고르시면 돼요.` 의미 단위 2줄 고정(320·360·390 동일, 낱말 끊김 0).
+- 검증: `npx tsc --noEmit` 0 · `npm test` ALL TESTS PASSED(sales 37) · 8페이지 Playwright **ALL OK**(높이 3,282/3,315/3,284/3,217 · 대비 5.63~7.1:1 · `Powered by A·BI` 여유 45px · FAQ 토글 동작 · 오류·PII 0) · break-ui 최악 데이터 4업종×스톡/글자만 **ALL OK** · 체험판 라이브 52/52 · 95/95.
+- 버전 `6.2.0` / `versionCode 41`.
+
 **v6.1.2 · 제목 글꼴 Noto Sans KR Bold 전환 · 01·02·03 겹침 0 · 고아 줄바꿈 0** — 실기기에서 01 제목 `한 번에 완성해 / 요`가 `요`만 떨어지고 부제가 본부장 카드에 가려지던 문제를 고친 판입니다:
 
 - **제목 글꼴** — 앱 화면 제목을 **Noto Sans KR Bold**로 통일(`fonts.heading` · `v6Type` · `savedTitle`). **Libre Baskerville**은 `A·BI` 워드마크 전용. `GowunBatangBold` 번들 글꼴 제거(손님용 광고페이지 크림 톤의 Gowun Batang은 Google Fonts로 그대로).

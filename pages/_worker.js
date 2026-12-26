@@ -12,6 +12,7 @@
  *   GET  /{id}                                          → 손님에게 보이는 가게 홈페이지
  *   GET  /{id}/cover                                    → 카톡·문자 미리보기 이미지 (1200×630)
  *   GET  /stock/{bakery|beauty|boutique|service}.webp   → v6.1 업종별 기본 사진 (정적 자산)
+ *   GET  /stock/{tone}-gallery-{1,2}.webp               → v6.2 5단락 랜딩 갤러리 사진 (4:5, 560×700)
  *   GET  /stock/{bakery|beauty|boutique|service}.jpg    → v6.1.1 기본 사진 og:image용 JPEG (1200×630)
  *   GET  /                                              → 안내 페이지
  */
@@ -19,11 +20,12 @@ const MAX_HTML_BYTES = 900 * 1024;
 const MAX_COVER_BYTES = 1_500 * 1024;
 const DAILY_PUBLISH_LIMIT = 120;
 
-/** v6.1 — 승인된 업종별 기본 사진 4종 (pages/stock/*.webp) + v6.1.1 og:image용 JPEG 4종. */
+/** v6.1 — 승인된 업종별 기본 사진 4종 (pages/stock/*.webp) + v6.1.1 og:image용 JPEG 4종 + v6.2 갤러리 8종. */
 const STOCK_TONES = ['bakery', 'beauty', 'boutique', 'service'];
 const STOCK_FILES = new Set([
   ...STOCK_TONES.map((tone) => `${tone}.webp`),
   ...STOCK_TONES.map((tone) => `${tone}.jpg`),
+  ...STOCK_TONES.flatMap((tone) => [`${tone}-gallery-1.webp`, `${tone}-gallery-2.webp`]),
 ]);
 
 /**
@@ -31,7 +33,7 @@ const STOCK_FILES = new Set([
  * 없으면 KV `stock:<file>`(base64) 백업, 둘 다 없으면 null(→ 404).
  */
 async function serveStock(request, env, path) {
-  const match = path.match(/^\/stock\/([a-z-]+\.(?:webp|jpg))$/);
+  const match = path.match(/^\/stock\/([a-z0-9-]+\.(?:webp|jpg))$/);
   if (!match || !STOCK_FILES.has(match[1])) return null;
   const headers = {
     'content-type': match[1].endsWith('.jpg') ? 'image/jpeg' : 'image/webp',
