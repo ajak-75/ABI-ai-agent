@@ -497,3 +497,23 @@ OG·커버 이미지 → 인사말 복사 → 카드 생성 → 수정 PUT 같�
 - 커밋 **`6355f66`** (+ `f7068f0`, Ajak Studio <k.culture75@gmail.com>) · APK `ABI-v6.1.1-standalone.apk` · **32,313,797 bytes** · sha256 `7ad2114c6350c3a859f0433631994bc948bb8ae8b99baa20db8c126e59bb21aa` · GitHub Actions run **`51900794227`** success · `AndroidManifest` versionName **6.1.1** / versionCode **39** · v2 서명 인증서 sha256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c` — v6.1.0과 **동일** · Hermes 번들에 새 문구·`translate`·`notranslate`·`만들어놨어요`·`찾아주시면` 확인, 옛 문구(`다 하고 있어요`·`전담 영업본부장이`·`손님 화면 보기` 등) 0, 실제 개인정보 0.
 - Google Drive 비공개(소유자 1명): id `1-ZBMyulAOPoUmGW70QfMmVio2W7MKtYf`
   https://drive.google.com/file/d/1-ZBMyulAOPoUmGW70QfMmVio2W7MKtYf/view?usp=drivesdk
+
+## v6.1.2 — 제목 글꼴 Noto Sans KR Bold 전환 · 01·02·03 겹침 0 · 고아 줄바꿈 0 (2026-12-26)
+
+실기기 캡처(360dp·안드로이드 Chrome)에서 01 제목 `한 번에 완성해 / 요`(고아 줄바꿈), 부제 `나머지는 영업본부장이 챙길게요.`가 본부장 흰 카드에 가려지던 문제를 고치고, 사용자가 고른 제목 글꼴(1안 **Noto Sans KR Bold**)로 바꾼 판입니다.
+
+| 무엇을 | 어떻게 |
+| --- | --- |
+| **제목 글꼴** | `src/theme/index.ts` `fonts.heading = 'NotoSansKRBold'` · `v6Type.display/headline/headlineSm` · `SalesHomeScreen.savedTitle` → Noto Sans KR Bold. `LibreBaskervilleBold`는 `A·BI` 워드마크(`FlowHeader`) 전용 유지. `App.tsx` `useFonts()`에서 `GowunBatangBold` 제거 + `assets/fonts/GowunBatang-Bold.ttf` 번들에서 삭제(APK −367KB, 리소스에 Gowun 없음). 손님용 광고페이지(`src/docs/salesTemplate.ts`·`salesStyles.ts` 크림 톤)의 Gowun Batang은 그대로. |
+| **겹침 원인** | `SalesHomeScreen.tsx` `airy: { flex:1, minHeight:120, position:'relative' }` + `directorOne: { position:'absolute', right:28, bottom:22 }` — 캐릭터 108 + 아래 22 = 130 > minHeight 120 이라 캐릭터 윗부분이 airy 위로 10dp 튀어나와 부제 두 번째 줄을 덮었음(라이브 실측 360×740: sub.bottom 498 vs director.top 489, 가로 224–307 겹침). |
+| **겹침 해결** | `airy` = `minHeight:152`(22+108+22) · `alignItems/justifyContent:'flex-end'` · `paddingRight:28`, `directorOne: { marginTop:22, marginBottom:22 }` — 절대 위치 제거, 세로 흐름 안으로. 02 본부장은 subrow flex 흐름 그대로(부제 오른쪽 끝 270 ≤ 본부장 왼쪽 280). 03 `bandDirector`의 `position:'absolute'` → 가게 이름과 나란한 flex 행(`bandText flex:1` + `bandDirector flexShrink:0`). |
+| **고아 줄바꿈 0** | `fitHeadlineSize(windowWidth, fontScale, em, maxSize, minSize, reserve)` (theme) — `useWindowDimensions()`의 폭·fontScale로 제목 크기를 계산(글씨 배율 상한 `HEADLINE_MAX_SCALE = 1.25` + `maxFontSizeMultiplier`). 01 `한 번에 완성해요` 6.9em → 360dp 40px / 320dp 38px / 360dp·1.25× 43.75px(기본 35×1.25); 부제 13.6em → 21/19px. 02 제목 `기본 정보만 / 알려 주세요`(2줄 고정, 5.0em, 42px), 부제 8.0em·reserve 62(본부장 52+10). 03 `광고페이지가` 5.65em, 40px. 로딩 `잠시만요. / 영업본부장이 광고페이지를 / 꾸미고 있어요.` 11.5em, 20px. 01 `display.marginTop` 108→64(360×740에서 스크롤 없이 `시작하기`까지 화면 안). |
+
+검증
+- `npx tsc --noEmit` **0건** · `npm test` **12단계 ALL TESTS PASSED**.
+- `scratch/abi_v612_layout_check.py` — 로컬·라이브 Playwright 320×700 / 360×740 / 390×844 @2x + 큰 글씨 1.25× 시뮬레이션 **92/92 ALL OK**: 01 제목 3줄(고아 `요` 0)·부제 2줄·부제↔본부장 세로 간격 30.1(360)·22.1(320)·134.1(390) ≥ 18 · 02 제목 2줄·부제↔본부장 겹침 0 · 03 제목 3줄·가게 이름↔본부장 겹침 0 · 로딩 3줄 · 가로 넘침 0 · `html { font-size:120% }` 무영향 · 콘솔/실패 요청/4xx 0.
+- `scratch/abi_v612_preview_check.py` — 라이브 390×844 @2x 기능 흐름 **52/52 ALL OK**: `NotoSansKR`·`NotoSansKRBold`·`LibreBaskervilleBold` loaded, `GowunBatangBold` 없음 · 01 제목 computed `NotoSansKRBold` · `A·BI` 워드마크 `LibreBaskervilleBold` 유지 · 02·로딩·03·생성 페이지(bakery)·인사말·미리보기·PII 0·오류 0.
+- 체험판 라이브: https://ajak-75.github.io/abi-preview/ — 커밋 `ec08fa5`(ajak-75.github.io, Ajak Studio). 스크린샷: `downloads/abi-v612-preview-360.png`(360×740 @2x) · `downloads/abi-v612-preview-live.png`(01·02·로딩·03 4칸).
+- 앱 커밋 **`b6c3eff`** (Ajak Studio <k.culture75@gmail.com>) · APK `ABI-v6.1.2-standalone.apk` · **31,946,861 bytes** · sha256 `9a39b97df8223eb780e6092e55dc533e8f269ab1cf269bdae2f7a2c18f4d9016` · GitHub Actions run **`51912792775`** success · `AndroidManifest` versionName **6.1.2** / versionCode **40** · v2 서명 인증서 sha256 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c` (이전과 동일) · APK 리소스에 Gowun Batang 없음(NotoSansKR ×2 · LibreBaskerville · 아이콘 폰트), Hermes 번들에 `NotoSansKRBold`·`LibreBaskervilleBold` 있고 `GowunBatangBold` 없음.
+- Google Drive 비공개(소유자 1명, permissionCount 1): id `1r2E79hxXUciSuV5rDUrogn3sFoq2Yym5`
+  https://drive.google.com/file/d/1r2E79hxXUciSuV5rDUrogn3sFoq2Yym5/view?usp=drivesdk
