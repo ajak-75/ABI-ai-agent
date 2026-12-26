@@ -227,6 +227,11 @@ export type SalesTone = 'store' | 'teacher' | 'b2b' | 'pro';
 /** v6.1 — 대표 사진 모드: 내 사진 / 기본 사진 / 글자만. */
 export type SalesPhotoMode = 'custom' | 'stock' | 'none';
 
+/** v6.2.1 — 02 화면의 '예약 가능?' 원터치 칩. 비어 있으면(미선택) 예약 안내를 숨긴다. */
+export type SalesReserveChoice = 'yes' | 'no';
+/** v6.2.1 — 02 화면의 '주차 가능?' 원터치 칩. 비어 있으면(미선택) 주차 안내를 숨긴다. */
+export type SalesParkingChoice = 'yes' | 'no' | 'paid';
+
 export const SALES_TONE_LABELS: Record<SalesTone, string> = {
   store: '베이커리·음식',
   pro: '뷰티·살롱',
@@ -270,6 +275,10 @@ export interface DocumentMeta {
   naver?: string;
   booking?: string;
   tone?: SalesTone;
+  /** v6.2.1 — 예약 가능? · 주차 가능? · 사장님이 직접 적은 한 줄 자주 묻는 안내 */
+  reserve?: SalesReserveChoice;
+  parking?: SalesParkingChoice;
+  extraFaq?: string;
 
   /* 실제 발급 링크와 발송 키트 (v4.2) */
   /** 손님에게 보이는 진짜 https 주소 */

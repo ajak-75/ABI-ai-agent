@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * ABI v6.2.0 — 손님용 1페이지 광고페이지 오프라인 테스트.
+ * ABI v6.2.1 — 손님용 1페이지 광고페이지 오프라인 테스트.
  *
  * .scratch에 컴파일된 순수 모듈만으로 돈다(기기·네트워크·AI 없음).
  * 검사하는 것:
@@ -458,8 +458,8 @@ check('JSON-LD escapes </script> injection and stays parseable', () => {
   assert.strictEqual(biz.description, nasty.tagline);
   assert.ok(parsed['@graph'].some((node) => node['@type'] === 'FAQPage'));
   assert.strictEqual(jsonForScript({ x: '</script>' }).includes('</script>'), false);
-  // 페이지 전체에 주입된 script는 JSON-LD 하나와 nophoto 스크립트 뿐이어야 한다.
-  assert.strictEqual((html.match(/<script/g) || []).length, 2, 'no injected extra script tag');
+  // 페이지 전체에 주입된 script는 JSON-LD · nophoto 스크립트 · 미니 영업본부장 스크립트 셋뿐이어야 한다.
+  assert.strictEqual((html.match(/<script/g) || []).length, 3, 'no injected extra script tag');
 });
 
 check('FAQPage JSON-LD matches the rendered FAQ text verbatim in all 4 industries', () => {
@@ -695,9 +695,172 @@ check('promo-card palette helpers stay compatible', () => {
   assert.strictEqual(ld['@graph'][0]['@type'], 'Bakery');
 });
 
+/* ── v6.2.1: 고유 주소 복사 · tel target=_top · 미니 영업본부장 · 강점/예약/주차/FAQ ── */
+
+check('v6.2.1: every tel: link opens the dialer at top level (target="_top")', () => {
+  for (const tone of ['store', 'pro', 'teacher', 'b2b']) {
+    const html = render({ ...baseInput, tone, reserve: 'yes', parking: 'yes' });
+    const telLinks = html.match(/<a\b[^>]*href="tel:[^"]*"[^>]*>/g) || [];
+    assert.ok(telLinks.length >= 5, `${tone}: hero CTA · facts · invite · bar · director (got ${telLinks.length})`);
+    for (const link of telLinks) {
+      assert.ok(/target="_top"/.test(link), `${tone}: target=_top missing → ${link}`);
+    }
+    const noPhone = render({ ...baseInput, tone, phone: '' });
+    assert.ok(!/href="tel:/.test(noPhone), `${tone}: no tel links without phone`);
+    assert.ok(!/class="abi-q abi-call"/.test(noPhone), `${tone}: no call button without phone`);
+  }
+});
+
+check('v6.2.1: FAQ hides reservation/parking guidance when unselected (no promise without confirmation)', () => {
+  for (const tone of ['store', 'pro', 'teacher', 'b2b']) {
+    const html = render({ ...baseInput, tone });
+    const items = salesFaqFor(tone);
+    assert.strictEqual(items.length, 3);
+    for (const item of items) {
+      assert.ok(!/예약/.test(item.q), `${tone}: unselected reserve question leaked: ${item.q}`);
+      assert.ok(!/주차/.test(item.q), `${tone}: unselected parking question leaked: ${item.q}`);
+      assert.ok(!/예약|주차/.test(item.a), `${tone}: unselected promise leaked: ${item.a}`);
+    }
+    const ld = faqLdOf(html);
+    assert.strictEqual(ld.mainEntity.length, 3);
+    items.forEach((item, i) => {
+      assert.strictEqual(ld.mainEntity[i].name, item.q);
+      assert.strictEqual(ld.mainEntity[i].acceptedAnswer.text, item.a);
+    });
+  }
+});
+
+check('v6.2.1: reserve/parking chips drive the FAQ answers and FAQPage JSON-LD verbatim', () => {
+  const combos = [
+    { reserve: 'yes', parking: 'yes' },
+    { reserve: 'no', parking: 'no' },
+    { reserve: 'no', parking: 'paid', extraFaq: '남은 빵은 겉에 물을 살짝 묻혀 180도 오븐에 3~4분 데워 드세요.' },
+    { reserve: 'yes', parking: 'paid' },
+  ];
+  for (const tone of ['store', 'pro', 'teacher', 'b2b']) {
+    for (const combo of combos) {
+      const html = render({ ...baseInput, tone, ...combo });
+      const items = salesFaqFor(tone, combo);
+      assert.strictEqual(items.length, 3, `${tone} ${JSON.stringify(combo)}: three questions`);
+      const ld = faqLdOf(html);
+      items.forEach((item, i) => {
+        assert.strictEqual(ld.mainEntity[i].name, item.q);
+        assert.strictEqual(ld.mainEntity[i].acceptedAnswer.text, item.a);
+        assert.ok(html.includes(`<span class="qt">${item.q}</span>`));
+        assert.ok(html.includes(`<span class="a">A.</span> ${item.a}</p>`));
+      });
+    }
+  }
+  const no = render({ ...baseInput, tone: 'store', reserve: 'no', parking: 'no' });
+  assert.ok(no.includes('예약은 받지 않고'));
+  assert.ok(!no.includes('예약하시는 걸 권해'));
+  assert.ok(no.includes('주차 공간은 없어요'));
+  assert.ok(!no.includes('주차할 수 있는 자리'));
+  assert.ok(!no.includes('예약 포장'), 'default promise chip stops promising reservations when 불가');
+  const paid = render({ ...baseInput, tone: 'store', parking: 'paid' });
+  assert.ok(paid.includes('근처 유료 주차장을 이용해 주시면 돼요.'));
+  const yes = render({ ...baseInput, tone: 'store', reserve: 'yes' });
+  assert.ok(yes.includes('미리 전화로 예약할 수 있나요?'));
+  const custom = '첫 방문이시면 상담 포함 1시간 30분 정도 걸려요.';
+  const pro = render({ ...baseInput, tone: 'pro', extraFaq: custom });
+  assert.ok(pro.includes('<span class="qt">시술은 얼마나 걸리나요?</span>'));
+  assert.ok(pro.includes(`<span class="a">A.</span> ${custom}</p>`));
+});
+
+check('v6.2.1: auto-filled copy no longer hardcodes an opening time (7시 반)', () => {
+  for (const tone of ['store', 'pro', 'teacher', 'b2b']) {
+    const html = renderSalesSite(
+      { ...baseInput, tone, strengths: [], menu: '', address: '', hours: '', phone: '', kakao: '', naver: '', booking: '' },
+      { headline: '이름만 있는 가게', tagline: '', intro: '', strengths: [], closing: '' },
+      null
+    );
+    assert.ok(!html.includes('7시 반'), `${tone}: no hardcoded 7:30 claim`);
+    assert.strictEqual(html.includes('매일 아침, 갓 구운 빵으로 하루를 열어요.'), tone === 'store', `${tone}: warm timeless pull quote`);
+  }
+});
+
+check('v6.2.1: owner strengths fill their own slots, blank lines fall back to industry defaults', () => {
+  const input = { ...baseInput, tone: 'store', strengths: ['매일 아침 직접 굽습니다'] };
+  const html = renderSalesSite(input, localSalesCopy(input), null);
+  assert.strictEqual((html.match(/class="p-no"/g) || []).length, 3);
+  assert.ok(html.includes('<h3>매일 아침 직접 굽습니다</h3>'));
+  assert.ok(html.includes('<h3>무첨가 천연발효</h3>'), 'blank slot 2 falls back to default');
+  assert.ok(html.includes('<h3>편한 예약 포장</h3>'), 'blank slot 3 falls back to default');
+  assert.deepStrictEqual(localSalesCopy(input).strengths.map((s) => s.title), ['매일 아침 직접 굽습니다']);
+  const no = renderSalesSite({ ...input, strengths: [], reserve: 'no' }, localSalesCopy({ ...input, strengths: [] }), null);
+  assert.ok(!no.includes('예약 포장') && no.includes('꼼꼼한 포장'));
+});
+
+check('v6.2.1: mini 영업본부장 widget — real data only, zero network, answers match the page', () => {
+  for (const tone of ['store', 'pro', 'teacher', 'b2b']) {
+    const html = render({ ...baseInput, tone, reserve: 'yes', parking: 'no' });
+    assert.ok(html.includes('id="abiDock"'), `${tone}: dock`);
+    assert.ok(html.includes('모모네 빵집 영업본부장'), `${tone}: title`);
+    assert.ok(html.includes('가게에 등록된 정보로만 안내해요'), `${tone}: honest note`);
+    assert.ok(html.includes('data-answer="hours"') && html.includes('data-answer="menu"') && html.includes('data-answer="place"'));
+    assert.ok(/<a class="abi-q abi-call" href="tel:01000000000" target="_top">전화 바로 걸기<\/a>/.test(html));
+    const dataMatch = html.match(/var DATA = (\{.*?\});\n/);
+    assert.ok(dataMatch, `${tone}: DATA object`);
+    const data = JSON.parse(dataMatch[1]);
+    assert.ok(data.hours.html.includes('매일 09:00 – 19:00'));
+    assert.ok(data.menu.html.includes('소금빵') && data.menu.html.includes('3,500원'));
+    assert.ok(data.place.html.includes('천안시 동네 골목길 12'));
+    assert.ok(data.place.html.includes(salesFaqFor(tone, { reserve: 'yes' })[0].a.slice(0, 20)));
+    assert.ok(!/\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket/.test(html), `${tone}: no network in widget`);
+    assert.ok(!/(API_KEY|apiKey)/.test(html), `${tone}: no keys`);
+    assert.strictEqual((html.match(/<img /g) || []).length, 3, `${tone}: still 3 content images`);
+    assert.ok(html.includes('background-image:url("data:image/webp;base64,'));
+  }
+  const bare = render({ ...baseInput, hours: '', menu: '', address: '', phone: '' });
+  assert.ok(!bare.includes('id="abiDock"'), 'no data and no phone → no widget');
+  const noHours = render({ ...baseInput, hours: '' });
+  assert.ok(!noHours.includes('data-answer="hours"'));
+  assert.ok(noHours.includes('data-answer="menu"'));
+  const noPhone = render({ ...baseInput, phone: '' });
+  assert.ok(!noPhone.includes('class="abi-q abi-call"'));
+  assert.ok(noPhone.includes('abi-nobar'), 'floats at the bottom corner without a bottom bar');
+  const noReserve = render({ ...baseInput, reserve: 'no' });
+  const d2 = JSON.parse(noReserve.match(/var DATA = (\{.*?\});\n/)[1]);
+  assert.ok(d2.place.html.includes('예약은 받지 않고'));
+  const unset = render({ ...baseInput });
+  const d3 = JSON.parse(unset.match(/var DATA = (\{.*?\});\n/)[1]);
+  assert.ok(d3.place.html.includes('천안시 동네 골목길 12'));
+  assert.ok(!d3.place.html.includes('예약'), 'unselected → no reservation promise in the director answer');
+});
+
+check('v6.2.1: dialer tap fix — touch-callout:none removed, emil motion + reduced motion kept in all 4 CSS', () => {
+  const css = require(path.join(root, 'docs/salesStyles.js'));
+  for (const key of ['BAKERY_CSS', 'BEAUTY_CSS', 'BOUTIQUE_CSS', 'SERVICE_CSS']) {
+    assert.ok(!css[key].includes('-webkit-touch-callout'), `${key}: touch-callout removed`);
+    assert.ok(css[key].includes('.abi-dock'), `${key}: mini-director css`);
+    assert.ok(css[key].includes('prefers-reduced-motion'), `${key}: reduced motion`);
+    assert.ok(css[key].includes('cubic-bezier(.23,1,.32,1)'), `${key}: emil easing`);
+  }
+});
+
+check('v6.2.1: no real personal data in the template source', () => {
+  const fs = require('fs');
+  const files = [
+    'src/docs/salesTemplate.ts',
+    'src/docs/salesStyles.ts',
+    'src/docs/salesSite.ts',
+    'src/ui/screens/salesFlowShared.ts',
+    'src/ui/screens/SalesFlowStepTwo.tsx',
+    'src/ui/screens/SalesFlowStepThree.tsx',
+  ];
+  const banned = ['010-4024-5785', '4024-5785', 'songa5785', '송진아', 'k.culture75', 'songja75'];
+  for (const f of files) {
+    const text = fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+    for (const b of banned) assert.ok(!text.includes(b), `${f}: PII ${b}`);
+  }
+  const tpl = fs.readFileSync(path.join(__dirname, '..', 'src/docs/salesTemplate.ts'), 'utf8');
+  const phones = (tpl.match(/01[0-9][-. ]?\d{3,4}[-. ]?\d{4}/g) || []).filter((p) => p.replace(/\D/g, '') !== '01000000000');
+  assert.deepStrictEqual(phones, []);
+});
+
 const failed = results.filter(([, ok]) => !ok);
 if (failed.length > 0) {
   console.log(`\n${failed.length} check(s) failed`);
   process.exit(1);
 }
-console.log(`\nsales site v6.2: ${results.length} checks passed`);
+console.log(`\nsales site v6.2.1: ${results.length} checks passed`);

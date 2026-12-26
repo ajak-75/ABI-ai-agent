@@ -1,5 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
 import { colors, fitHeadlineSize, fonts, HEADLINE_EM, HEADLINE_MAX_SCALE, v6Type } from '../../theme';
 import { DirectorCharacter } from '../components/DirectorCharacter';
@@ -39,6 +50,30 @@ export function SalesFlowStepThree({
   // v6.1.2 — '광고페이지가' 한 줄이 좁은 폰·큰 글씨에서도 끊기지 않게 계산한다.
   const headlineSize = fitHeadlineSize(windowWidth, fontScale, HEADLINE_EM.stepThree, 40, 28);
   const headlineLine = Math.round(headlineSize * (49 / 40));
+  // v6.2.1 — 내 가게 고유 주소 카드: [복사] → 클립보드 → 1.8초 '복사됨 ✓'
+  const liveUrl = link.status === 'live' ? link.url : null;
+  const urlFontSize = windowWidth < 360 ? 12 : windowWidth < 390 ? 13 : 14.5;
+  const [copied, setCopied] = useState(false);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+    },
+    []
+  );
+  const onCopyUrl = useCallback(async () => {
+    if (!liveUrl) return;
+    try {
+      await Clipboard.setStringAsync(liveUrl);
+    } catch {
+      // 클립보드가 막혀도 주소는 화면에 그대로 보인다.
+      return;
+    }
+    setCopied(true);
+    AccessibilityInfo.announceForAccessibility('내 가게 고유 주소를 복사했어요');
+    if (copyTimer.current) clearTimeout(copyTimer.current);
+    copyTimer.current = setTimeout(() => setCopied(false), 1800);
+  }, [liveUrl]);
   return (
     <View style={styles.screen}>
       <FlowHeader stepLabel="03 / 03" />
@@ -68,6 +103,54 @@ export function SalesFlowStepThree({
             </View>
           </View>
 
+          {/* v6.2.1 — 내 가게 고유 주소 + 한 번에 복사 (발급 중에는 자리표시, 실패하면 기존 재시도 상자) */}
+          {link.status !== 'failed' ? (
+            <View style={styles.urlCard} testID="v6-url-card" accessibilityLabel="내 가게 고유 주소">
+              <View style={styles.urlHead}>
+                <View style={styles.urlLabelRow}>
+                  <View style={[styles.urlDot, link.status !== 'live' && styles.urlDotWait]} />
+                  <Text style={styles.urlLabel}>내 가게 고유 주소</Text>
+                </View>
+                {link.status === 'live' ? (
+                  <Pressable
+                    testID="v6-copy-url"
+                    accessibilityRole="button"
+                    accessibilityLabel={copied ? '주소를 복사했어요' : '내 가게 고유 주소 복사'}
+                    accessibilityLiveRegion="polite"
+                    onPress={() => void onCopyUrl()}
+                    style={({ pressed }) => [
+                      styles.copyBtn,
+                      copied && styles.copyBtnDone,
+                      pressed && styles.copyPressed,
+                    ]}
+                  >
+                    {!copied ? (
+                      <Ionicons name="copy-outline" size={14} color={colors.onAccent} />
+                    ) : null}
+                    <Text style={styles.copyLabel}>{copied ? '복사됨 ✓' : '복사'}</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+              {link.status === 'live' ? (
+                <Text
+                  style={[styles.urlLine, { fontSize: urlFontSize }]}
+                  numberOfLines={1}
+                  ellipsizeMode="middle"
+                  testID="v6-url-text"
+                >
+                  {link.url}
+                </Text>
+              ) : (
+                <Text style={styles.urlWait} testID="v6-url-wait">
+                  고유 주소를 만들고 있어요…
+                </Text>
+              )}
+              <Text style={styles.urlCaption}>
+                당근 · 인스타 · 네이버 플레이스에{'\n'}그대로 붙여 넣으세요.
+              </Text>
+            </View>
+          ) : null}
+
           <View style={styles.actions}>
             <Pressable
               testID="v6-view-customer"
@@ -96,11 +179,6 @@ export function SalesFlowStepThree({
             누를 때 열리는 카톡에서{'\n'}받을 분만 고르시면 돼요.
           </Text>
 
-          {link.status === 'publishing' ? (
-            <Text style={styles.status} testID="v6-link-status">
-              광고페이지 주소를 만들고 있어요…
-            </Text>
-          ) : null}
           {link.status === 'failed' ? (
             <View style={styles.failBox}>
               <Text style={styles.failText} testID="v6-link-status">
@@ -193,7 +271,84 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   bandDirector: { flexShrink: 0 },
-  actions: { marginTop: 42 },
+  // v6.2.1 — 고유 주소 카드 (시안 실측: 334×103 · 흰 바탕 · 1px #D8D1C7 · 라운드 12)
+  urlCard: {
+    marginTop: 12,
+    paddingTop: 10,
+    paddingBottom: 11,
+    paddingLeft: 16,
+    paddingRight: 14,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    shadowColor: colors.text,
+    shadowOpacity: 0.16,
+    shadowRadius: 13,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 3,
+  },
+  urlHead: {
+    minHeight: 36,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  urlLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  urlDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent },
+  urlDotWait: { backgroundColor: '#B5AB9C' },
+  urlLabel: {
+    fontFamily: fonts.sansBold,
+    fontSize: 13,
+    lineHeight: 18,
+    letterSpacing: 0.13,
+    color: colors.textMuted,
+  },
+  copyBtn: {
+    minWidth: 84,
+    height: 36,
+    paddingHorizontal: 13,
+    borderRadius: 8,
+    backgroundColor: colors.accent,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+  },
+  copyBtnDone: { backgroundColor: colors.success },
+  copyLabel: {
+    fontFamily: fonts.sansBold,
+    fontSize: 14.5,
+    color: colors.onAccent,
+    letterSpacing: -0.15,
+  },
+  urlLine: {
+    marginTop: 1,
+    fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }),
+    lineHeight: 22,
+    fontWeight: '600',
+    letterSpacing: -0.29,
+    color: colors.text,
+  },
+  urlWait: {
+    marginTop: 1,
+    fontFamily: fonts.sans,
+    fontSize: 14.5,
+    lineHeight: 22,
+    fontWeight: '500',
+    color: colors.textMuted,
+  },
+  urlCaption: {
+    marginTop: 3,
+    fontFamily: fonts.sans,
+    fontSize: 12.5,
+    lineHeight: 18,
+    letterSpacing: -0.12,
+    color: colors.textMuted,
+  },
+  copyPressed: { transform: [{ scale: 0.97 }], opacity: 0.85 },
+  actions: { marginTop: 14 },
   primaryBtn: {
     height: 63,
     borderRadius: 8,
@@ -226,13 +381,6 @@ const styles = StyleSheet.create({
     letterSpacing: -0.17,
     color: colors.textMuted,
   },
-  status: {
-    marginTop: 14,
-    fontFamily: fonts.sans,
-    fontSize: 14.5,
-    lineHeight: 21,
-    color: colors.textMuted,
-  },
   failBox: { marginTop: 12, gap: 8 },
   failText: {
     fontFamily: fonts.sans,
@@ -261,7 +409,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
     paddingBottom: 30,
-    paddingTop: 24,
+    paddingTop: 4,
   },
   quietRow: {
     flexDirection: 'row',
@@ -270,7 +418,8 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   quietBtn: { paddingVertical: 6, paddingHorizontal: 9 },
-  quietText: v6Type.quiet,
+  // v6.2.1 — 조용한 링크 대비 보정: #8C8173(3.63:1) → #756C60(≈4.6:1, WCAG AA)
+  quietText: { ...v6Type.quiet, color: '#756C60' },
   dot: { color: '#B5AB9C', fontSize: 12, lineHeight: 16 },
   // v6.2.0 — Emil: 누르는 순간 0.97로 살짝 눌리는 촉감 피드백
   pressed: { opacity: 0.8, transform: [{ scale: 0.97 }] },

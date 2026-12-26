@@ -120,6 +120,12 @@ export function normalizeSalesInput(input: SalesSiteInput): SalesSiteInput {
     booking: input.booking.trim().slice(0, 200),
     tone: input.tone,
     ...(input.photoMode ? { photoMode: input.photoMode } : {}),
+    reserve: input.reserve === 'yes' || input.reserve === 'no' ? input.reserve : undefined,
+    parking:
+      input.parking === 'yes' || input.parking === 'no' || input.parking === 'paid'
+        ? input.parking
+        : undefined,
+    extraFaq: (input.extraFaq ?? '').replace(/\s+/g, ' ').trim().slice(0, 160) || undefined,
   };
 }
 
@@ -142,6 +148,9 @@ export function salesMetaOf(
     booking: input.booking || undefined,
     tone: input.tone,
     photoMode: input.photoMode,
+    reserve: input.reserve,
+    parking: input.parking,
+    extraFaq: input.extraFaq,
     generatedBy,
   };
 }

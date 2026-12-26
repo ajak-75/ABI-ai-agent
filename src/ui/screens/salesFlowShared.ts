@@ -6,7 +6,7 @@
  * 기존 생성기·호스팅·SNS·고객 답장이 읽는 값과 같은 모양으로 맞추는 것이 원칙이다.
  */
 
-import type { SalesCopy, SalesSiteInput } from '../../docs/salesTemplate';
+import type { ParkingChoice, ReserveChoice, SalesCopy, SalesSiteInput } from '../../docs/salesTemplate';
 import type { DocumentMeta, SalesPhotoMode, SalesTone, VaultDocument } from '../../store/types';
 
 export interface StoreFormValues {
@@ -17,6 +17,14 @@ export interface StoreFormValues {
   addr: string;
   hours: string;
   menu: string;
+  /** v6.2.1 — 가게 강점 3줄(빈 줄은 업종 기본 문구로 채운다) */
+  strengths: string[];
+  /** v6.2.1 — 예약 가능? '' = 미선택(안내 숨김) */
+  reserve: ReserveChoice | '';
+  /** v6.2.1 — 주차 가능? '' = 미선택(안내 숨김) */
+  parking: ParkingChoice | '';
+  /** v6.2.1 — 사장님이 직접 적는 한 줄 자주 묻는 안내 */
+  extraFaq: string;
   photo: string | null;
   /** v6.1 — 대표 사진 모드: 내 사진 · 기본 사진(기본값) · 글자만 */
   photoMode: SalesPhotoMode;
@@ -30,6 +38,10 @@ export const EMPTY_FORM: StoreFormValues = {
   addr: '',
   hours: '',
   menu: '',
+  strengths: ['', '', ''],
+  reserve: '',
+  parking: '',
+  extraFaq: '',
   photo: null,
   photoMode: 'stock',
 };
@@ -70,7 +82,7 @@ export function salesInputFromForm(form: StoreFormValues): SalesSiteInput {
   return {
     businessName: form.name.trim(),
     tagline: form.intro.trim(),
-    strengths: [],
+    strengths: (form.strengths ?? []).map((line) => line.trim()).filter(Boolean).slice(0, 3),
     phone: form.phone.trim(),
     hours: form.hours.trim() || undefined,
     kind: form.kind.trim() || undefined,
@@ -81,6 +93,9 @@ export function salesInputFromForm(form: StoreFormValues): SalesSiteInput {
     booking: '',
     tone: toneFromKind(form.kind),
     photoMode: form.photoMode,
+    reserve: form.reserve || undefined,
+    parking: form.parking || undefined,
+    extraFaq: form.extraFaq.trim() || undefined,
   };
 }
 
@@ -95,6 +110,10 @@ export function formFromDoc(doc: VaultDocument): StoreFormValues {
     addr: meta.address ?? '',
     hours: meta.hours ?? '',
     menu: meta.menu ?? '',
+    strengths: [meta.strengths?.[0] ?? '', meta.strengths?.[1] ?? '', meta.strengths?.[2] ?? ''],
+    reserve: meta.reserve ?? '',
+    parking: meta.parking ?? '',
+    extraFaq: meta.extraFaq ?? '',
     photo: meta.photo ?? null,
     photoMode: meta.photoMode ?? (meta.photo ? 'custom' : 'stock'),
   };
@@ -120,6 +139,9 @@ export function inputFromDoc(meta: DocumentMeta, title: string): SalesSiteInput 
     booking: meta.booking ?? '',
     tone: meta.tone ?? 'store',
     photoMode: meta.photoMode ?? (meta.photo ? 'custom' : 'stock'),
+    reserve: meta.reserve,
+    parking: meta.parking,
+    extraFaq: meta.extraFaq,
   };
 }
 

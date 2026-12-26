@@ -24,7 +24,7 @@ import {
   MAX_INLINE_PHOTO,
   PHOTO_RETRY_TARGET,
 } from '../../docs/photoResize';
-import { stockPhotoFor } from '../../docs/salesTemplate';
+import { salesToneDefaults, stockPhotoFor } from '../../docs/salesTemplate';
 import { SALES_TONE_LABELS } from '../../store/types';
 import { colors, fitHeadlineSize, fonts, HEADLINE_EM, HEADLINE_MAX_SCALE, v6Type } from '../../theme';
 import { DirectorCharacter } from '../components/DirectorCharacter';
@@ -56,6 +56,19 @@ const PHOTO_MODES = [
 
 const STOCK_FALLBACK_NOTE = '사진 없이도 깔끔한 기본 사진으로 만들어집니다.';
 
+/** v6.2.1 — 접힌 칸의 예약·주차 원터치 칩 (미선택이면 안내를 숨긴다). */
+const RESERVE_CHOICES: Array<{ key: StoreFormValues['reserve']; label: string }> = [
+  { key: '', label: '미선택(안내 숨김)' },
+  { key: 'yes', label: '가능' },
+  { key: 'no', label: '불가(현장 방문)' },
+];
+const PARKING_CHOICES: Array<{ key: StoreFormValues['parking']; label: string }> = [
+  { key: '', label: '미선택(안내 숨김)' },
+  { key: 'yes', label: '가능' },
+  { key: 'no', label: '불가' },
+  { key: 'paid', label: '인근 유료 주차' },
+];
+
 /**
  * 02 / 03 — 기본 정보만 알려 주세요 (v6.1.1).
  *
@@ -76,6 +89,7 @@ export function SalesFlowStepTwo({
   editing = false,
 }: SalesFlowStepTwoProps) {
   const [focused, setFocused] = useState<FieldKey | null>(null);
+  const [focusedStrength, setFocusedStrength] = useState<number | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -91,6 +105,8 @@ export function SalesFlowStepTwo({
   const stock = stockPhotoFor(tone);
   const stockLabel = SALES_TONE_LABELS[tone];
   const photoMode = values.photoMode;
+  // v6.2.1 — 업종 기본값(강점 3줄 자리표시 · 질문 제목 · 한 줄 안내 예시)
+  const toneDefaults = salesToneDefaults(tone);
 
   /** 고른 사진을 단계별로 줄인다: 1200px·0.78 → (580KB 넘으면) 960px·0.68 → 800px·0.6. */
   const shrinkPhoto = async (asset: ImagePicker.ImagePickerAsset): Promise<string | null> => {
@@ -436,12 +452,12 @@ export function SalesFlowStepTwo({
             <Pressable
               testID="v6-more-toggle"
               accessibilityRole="button"
-              accessibilityLabel="영업시간, 메뉴, 주소 더 넣기"
+              accessibilityLabel="영업시간, 강점, 자주 묻는 질문 더 넣기"
               accessibilityState={{ expanded: moreOpen }}
               onPress={() => setMoreOpen((open) => !open)}
               style={({ pressed }) => [styles.moreToggle, pressed && styles.pressed]}
             >
-              <Text style={styles.moreLabel}>영업시간 · 메뉴 · 주소 더 넣기</Text>
+              <Text style={styles.moreLabel}>영업시간 · 강점 · 자주 묻는 질문 더 넣기</Text>
               <Ionicons
                 name="chevron-down"
                 size={20}
@@ -467,6 +483,136 @@ export function SalesFlowStepTwo({
                   maxLength: 60,
                   testID: 'v6-menu-input',
                 })}
+
+                {/* v6.2.1 — 가게 강점 3줄: 비워 둔 줄은 업종 기본 문구로 채워진다 */}
+                <View style={styles.field} testID="v6-strengths-block">
+                  <View style={styles.labelRow}>
+                    <Text style={styles.label}>가게 강점 3줄</Text>
+                    <Text style={styles.opt}>선택</Text>
+                  </View>
+                  {[0, 1, 2].map((index) => (
+                    <TextInput
+                      key={index}
+                      testID={`v6-strength-input-${index + 1}`}
+                      accessibilityLabel={`가게 강점 ${index + 1}`}
+                      style={[
+                        styles.input,
+                        styles.strengthInput,
+                        focusedStrength === index && styles.inputFocus,
+                      ]}
+                      value={values.strengths[index] ?? ''}
+                      onChangeText={(next) => {
+                        const list = [
+                          values.strengths[0] ?? '',
+                          values.strengths[1] ?? '',
+                          values.strengths[2] ?? '',
+                        ];
+                        list[index] = next;
+                        onChange({ strengths: list });
+                      }}
+                      onFocus={() => setFocusedStrength(index)}
+                      onBlur={() => setFocusedStrength((current) => (current === index ? null : current))}
+                      placeholder={toneDefaults.strengths[index]}
+                      placeholderTextColor={colors.placeholder}
+                      maxLength={40}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      returnKeyType="done"
+                    />
+                  ))}
+                  <Text style={styles.helperNeutral}>
+                    비워 두면 업종에 맞는 기본 문구가 들어가요. 틀린 것만 고쳐 주세요.
+                  </Text>
+                </View>
+
+                {/* v6.2.1 — 예약 가능? · 주차 가능? 원터치 칩 */}
+                <View style={styles.field} testID="v6-reserve-block">
+                  <View style={styles.labelRow}>
+                    <Text style={styles.label}>예약 가능?</Text>
+                    <Text style={styles.opt}>선택</Text>
+                  </View>
+                  <View style={styles.chipRow} accessibilityRole="radiogroup" accessibilityLabel="예약 가능?">
+                    {RESERVE_CHOICES.map((choice) => {
+                      const active = values.reserve === choice.key;
+                      return (
+                        <Pressable
+                          key={choice.key || 'none'}
+                          testID={`v6-reserve-${choice.key || 'none'}`}
+                          accessibilityRole="button"
+                          accessibilityLabel={`예약 ${choice.label}`}
+                          accessibilityState={{ selected: active }}
+                          aria-selected={active}
+                          onPress={() => onChange({ reserve: choice.key })}
+                          style={({ pressed }) => [
+                            styles.chip,
+                            active && styles.chipActive,
+                            pressed && styles.pressed,
+                          ]}
+                        >
+                          <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                            {choice.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <View style={styles.field} testID="v6-parking-block">
+                  <View style={styles.labelRow}>
+                    <Text style={styles.label}>주차 가능?</Text>
+                    <Text style={styles.opt}>선택</Text>
+                  </View>
+                  <View style={styles.chipRow} accessibilityRole="radiogroup" accessibilityLabel="주차 가능?">
+                    {PARKING_CHOICES.map((choice) => {
+                      const active = values.parking === choice.key;
+                      return (
+                        <Pressable
+                          key={choice.key || 'none'}
+                          testID={`v6-parking-${choice.key || 'none'}`}
+                          accessibilityRole="button"
+                          accessibilityLabel={`주차 ${choice.label}`}
+                          accessibilityState={{ selected: active }}
+                          aria-selected={active}
+                          onPress={() => onChange({ parking: choice.key })}
+                          style={({ pressed }) => [
+                            styles.chip,
+                            active && styles.chipActive,
+                            pressed && styles.pressed,
+                          ]}
+                        >
+                          <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                            {choice.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                {/* v6.2.1 — 한 줄 자주 묻는 안내: 업종별 질문의 답으로 들어간다 */}
+                <View style={styles.field} testID="v6-extra-faq-block">
+                  <View style={styles.labelRow}>
+                    <Text style={styles.label}>자주 묻는 질문 한 줄</Text>
+                    <Text style={styles.opt}>선택</Text>
+                  </View>
+                  <TextInput
+                    testID="v6-extra-faq-input"
+                    accessibilityLabel="자주 묻는 질문 한 줄"
+                    style={[styles.input, styles.extraFaqInput]}
+                    value={values.extraFaq}
+                    onChangeText={(next) => onChange({ extraFaq: next })}
+                    placeholder={toneDefaults.extraFaqPlaceholder}
+                    placeholderTextColor={colors.placeholder}
+                    maxLength={120}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    returnKeyType="done"
+                  />
+                  <Text style={styles.helperNeutral}>
+                    「{toneDefaults.faqQuestion}」 답변으로 들어가요.
+                  </Text>
+                </View>
               </View>
             ) : null}
           </View>
@@ -639,6 +785,30 @@ const styles = StyleSheet.create({
   chev: { transform: [{ rotate: '0deg' }] },
   chevOpen: { transform: [{ rotate: '180deg' }] },
   morePanel: { paddingTop: 2, paddingBottom: 22 },
+  strengthInput: { marginTop: 8 },
+  extraFaqInput: { marginTop: 8, fontSize: 16 },
+  helperNeutral: {
+    marginTop: 7,
+    marginLeft: 2,
+    fontFamily: fonts.sans,
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: colors.textMuted,
+  },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  chip: {
+    minHeight: 42,
+    paddingHorizontal: 13,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: '#C9C1B4',
+    backgroundColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  chipActive: { borderColor: colors.accent, backgroundColor: colors.accent },
+  chipText: { fontFamily: fonts.sansBold, fontSize: 14.5, letterSpacing: -0.2, color: '#3F372D' },
+  chipTextActive: { color: colors.onAccent },
   error: {
     marginTop: 14,
     fontFamily: fonts.sans,

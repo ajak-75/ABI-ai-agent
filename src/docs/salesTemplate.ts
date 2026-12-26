@@ -39,7 +39,12 @@
  * `LocalBusiness`(업종별 하위 타입) + `FAQPage` JSON-LD 구조화 데이터가 함께 들어간다.
  */
 
-import type { SalesPhotoMode as StoredPhotoMode, SalesTone } from '../store/types';
+import type {
+  SalesParkingChoice as StoredParkingChoice,
+  SalesPhotoMode as StoredPhotoMode,
+  SalesReserveChoice as StoredReserveChoice,
+  SalesTone,
+} from '../store/types';
 import { esc } from './templates';
 import { BAKERY_CSS, BEAUTY_CSS, BOUTIQUE_CSS, SERVICE_CSS } from './salesStyles';
 import { MAX_INLINE_PHOTO, isPhotoWithinLimit } from './photoResize';
@@ -54,6 +59,9 @@ export const STOCK_PHOTO_BASE = 'https://abi-biz.pages.dev/stock';
 
 export type SalesPhotoMode = StoredPhotoMode;
 export type { SalesPhotoMode as PhotoMode };
+/** v6.2.1 — 02 화면의 '예약 가능?' · '주차 가능?' 원터치 칩 값. */
+export type ReserveChoice = StoredReserveChoice;
+export type ParkingChoice = StoredParkingChoice;
 
 export interface StockPhoto {
   /** 파일 이름(확장자 없음) — stock/{key}.webp */
@@ -212,6 +220,12 @@ export interface SalesSiteInput {
   tone: SalesTone;
   /** v6.1 — 대표 사진 모드. 없으면 사진 유무로 자동 판정(사진 없으면 기본 사진). */
   photoMode?: SalesPhotoMode;
+  /** v6.2.1 — 예약 가능? 비어 있으면(미선택) 예약 안내를 숨긴다. */
+  reserve?: ReserveChoice;
+  /** v6.2.1 — 주차 가능? 비어 있으면(미선택) 주차 안내를 숨긴다. */
+  parking?: ParkingChoice;
+  /** v6.2.1 — 사장님이 직접 적은 한 줄 자주 묻는 안내(업종별 질문의 답이 된다). */
+  extraFaq?: string;
 }
 
 export interface SalesStrength {
@@ -546,10 +560,10 @@ const TONE_TEXT: Record<SalesTone, SalesToneText> = {
     defaultKind: '동네 베이커리',
     heroSubDefault: '매일 아침 굽는 무첨가 천연발효 빵',
     chipDefaults: ['당일 생산', '천연발효', '예약 포장'],
-    pullDefault: '매일 아침 7시 반, 첫 빵이 나옵니다.',
+    pullDefault: '매일 아침, 갓 구운 빵으로 하루를 열어요.',
     storyTitle: '이 집을 찾는 이유',
     storyDefault: (name) =>
-      `${name} — 동네 골목에서 매일 아침 문을 여는 작은 빵집입니다. 전날 저녁 반죽을 일으켜 다음 날 첫 오븐에 올리고, 가족이 매일 먹어도 부담 없는 빵만 굽습니다.`,
+      `${name} — 동네에서 매일 아침 문을 여는 작은 빵집입니다. 전날 저녁 반죽을 일으켜 다음 날 첫 오븐에 올리고, 가족이 매일 먹어도 부담 없는 빵만 굽습니다.`,
     promiseDefaults: [
       { title: '당일 생산, 당일 판매', body: '남은 빵 없이 그날 반죽해 그날 구워 냅니다.' },
       { title: '무첨가 천연발효', body: '유화제·보존제 없이 밀가루, 물, 소금, 발효종으로만 빚습니다.' },
@@ -609,7 +623,7 @@ const TONE_TEXT: Record<SalesTone, SalesToneText> = {
     pullDefault: '손이 가는 만큼, 오래 쓰는 물건이 됩니다.',
     storyTitle: '이 공방의 일',
     storyDefault: (name) =>
-      `${name} — 조용한 골목에서 하나씩 손으로 빚는 공방입니다. 화려하지 않아도 볼 때마다 기분이 좋아지는, 오래 곁에 두고 싶은 것들을 만듭니다.`,
+      `${name} — 조용한 동네에서 하나씩 손으로 빚는 공방입니다. 화려하지 않아도 볼 때마다 기분이 좋아지는, 오래 곁에 두고 싶은 것들을 만듭니다.`,
     promiseDefaults: [
       { title: '하나하나 직접 제작', body: '주문받은 뒤 손으로 빚고 다듬어 보내 드립니다.' },
       { title: '소량 한정 제작', body: '많이 만들지 않아요. 한 번에 소량만, 품질이 고를 때까지 만듭니다.' },
@@ -663,70 +677,215 @@ const TONE_TEXT: Record<SalesTone, SalesToneText> = {
   },
 };
 
-/** 업종별 자주 묻는 질문 3문 — 화면(<details>)과 FAQPage JSON-LD가 같은 문구를 쓴다. */
-export function salesFaqFor(tone: SalesTone): SalesFaq[] {
-  switch (tone) {
-    case 'pro':
-      return [
-        {
-          q: '예약 없이 방문해도 되나요?',
-          a: '네, 다만 시술 시간이 길어 예약 손님을 먼저 안내하고 있어요. 전화나 예약 링크로 미리 시간을 잡아 두시면 기다리지 않으셔도 됩니다. 당일 예약은 빈 시간이 있을 때만 가능해요.',
-        },
-        {
-          q: '시술은 얼마나 걸리나요?',
-          a: '메뉴마다 달라요. 메뉴에 적힌 소요 시간을 참고해 주시고, 첫 방문이시면 상담 시간이 조금 더 걸릴 수 있어요. 여유 있게 10~20분 정도 더 잡아 두시길 권해 드려요.',
-        },
-        {
-          q: '시술 전에 준비할 것이 있나요?',
-          a: '특별히 없어요. 모발이나 손톱 상태를 미리 말씀해 주시면 더 잘 맞춰 드릴 수 있어요. 피부가 민감하시거나 알레르기가 있으시면 예약하실 때 꼭 먼저 알려 주세요.',
-        },
-      ];
-    case 'teacher':
-      return [
-        {
-          q: '주문하면 얼마나 걸리나요?',
-          a: '작품마다 달라요. 바로 드릴 수 있는 작품은 당일에, 주문제작이나 수선은 보통 3~7일 정도 걸려요. 정확한 날짜는 주문하실 때 말씀드릴게요.',
-        },
-        {
-          q: '품절된 작품은 다시 받을 수 있나요?',
-          a: '네. 소량씩 직접 만드는 작품이라 품절이 잦아요. 원하시는 작품 이름을 남겨 주시면 다음 제작 일정을 알려 드릴게요.',
-        },
-        {
-          q: '배송도 되나요?',
-          a: '네, 전국 택배 발송이 가능해요. 깨지기 쉬운 도자기는 완충 포장해서 보내 드려요. 가까우시면 직접 방문하셔서 보고 고르셔도 좋아요.',
-        },
-      ];
-    case 'b2b':
-      return [
-        {
-          q: '어디까지 방문이 가능한가요?',
-          a: '기본은 가까운 동네와 인근 지역까지 방문해요. 조금 먼 곳도 일정에 따라 방문할 수 있으니 전화로 위치를 말씀해 주시면 가능한지 바로 알려 드려요.',
-        },
-        {
-          q: '견적은 어떻게 받나요?',
-          a: '전화로 현장 상황을 간단히 말씀해 주시면 예상 비용을 알려 드려요. 현장 확인이 필요하면 방문 후 정확히 안내해 드리고, 동의하신 뒤에만 작업을 시작해요.',
-        },
-        {
-          q: '작업 일정은 얼마나 걸리나요?',
-          a: '작업 종류에 따라 달라요. 간단한 작업은 당일에도 진행할 수 있고, 규모가 있는 작업은 방문 점검 후 날짜를 잡아 드려요. 일정은 전화로 문의해 주시면 바로 확인해 드려요.',
-        },
-      ];
-    default:
-      return [
-        {
-          q: '미리 전화로 예약할 수 있나요?',
-          a: '네, 가능합니다. 원하시는 시간과 빵 이름을 말씀해 주시면 그 시간에 맞춰 미리 포장해 드려요. 인기 빵은 오후에 일찍 품절될 수 있어 예약하시는 걸 권해 드립니다.',
-        },
-        {
-          q: '주차가 가능한가요?',
-          a: '가게 앞 골목에 잠시 주차할 수 있는 자리가 있어요. 다만 길이 좁으니 짧게 대고 픽업해 주시면 감사합니다.',
-        },
-        {
-          q: '남은 빵은 어떻게 보관하면 좋나요?',
-          a: '당일 드시는 게 가장 맛있어요. 남으면 빵 겉에 물을 살짝 묻혀 180도 오븐에 3~4분 데워 드시면 갓 구운 맛에 가깝습니다.',
-        },
-      ];
+/** v6.2.1 — 사장님이 '예약 불가(현장 방문)'를 고르면 예약을 약속하는 기본 문구를 쓰지 않는다. */
+const TONE_TEXT_NO_RESERVE: Partial<Record<SalesTone, Partial<SalesToneText>>> = {
+  store: {
+    chipDefaults: ['당일 생산', '천연발효', '꼼꼼한 포장'],
+    promiseDefaults: [
+      { title: '당일 생산, 당일 판매', body: '남은 빵 없이 그날 반죽해 그날 구워 냅니다.' },
+      { title: '무첨가 천연발효', body: '유화제·보존제 없이 밀가루, 물, 소금, 발효종으로만 빚습니다.' },
+      { title: '꼼꼼한 포장', body: '가져가시기 편하게 한 개씩 정성껏 포장해 드립니다.' },
+    ],
+    menuNote: '인기 빵은 조기 품절될 수 있어요.',
+    inviteCtaLabel: '전화 주문하기',
+  },
+  pro: {
+    chipDefaults: ['1:1 상담', '현장 방문', '프리미엄 제품'],
+    promiseDefaults: [
+      { title: '1:1 충분한 상담', body: '시술 전에 원하는 방향과 지금 상태를 충분히 듣고 시작합니다.' },
+      { title: '차분한 1:1 진행', body: '상담부터 마무리까지 한 분씩 차분하게 진행합니다.' },
+      { title: '프리미엄 제품만', body: '모발과 피부에 부담이 적은 제품만 골라 씁니다.' },
+    ],
+    primaryCta: '전화 문의',
+    inviteCtaLabel: '전화 문의하기',
+  },
+};
+
+/** 업종 기본 문구 — 예약 불가를 고른 업종은 예약을 약속하지 않는 문구로 바꿔 돌려준다. */
+function toneTextFor(tone: SalesTone, reserve: ReserveChoice | null): SalesToneText {
+  const base = TONE_TEXT[tone] ?? TONE_TEXT.store;
+  if (reserve !== 'no') return base;
+  const over = TONE_TEXT_NO_RESERVE[tone];
+  return over ? { ...base, ...over } : base;
+}
+
+/** v6.2.1 — FAQ가 사장님의 예약·주차 선택과 한 줄 안내를 반영하도록 넘기는 값. */
+export interface SalesFaqOptions {
+  reserve?: ReserveChoice | null;
+  parking?: ParkingChoice | null;
+  extraFaq?: string | null;
+}
+
+interface ToneFaqBase {
+  reserveYes: SalesFaq;
+  reserveNo: SalesFaq;
+  parking: Record<ParkingChoice, SalesFaq>;
+  /** 사장님이 적은 '한 줄 자주 묻는 안내'가 들어가는 질문과 기본 답 */
+  extraQ: string;
+  extraDefaultA: string;
+  /** 예약·주차를 고르지 않았을 때 빈자리를 채우는 안전한 기본 문답 (앞의 것부터) */
+  safe: SalesFaq[];
+}
+
+const PARKING_FAQ: Record<ParkingChoice, SalesFaq> = {
+  yes: {
+    q: '주차가 가능한가요?',
+    a: '네, 매장 앞에 잠시 주차할 수 있는 자리가 있어요. 자리가 좁을 수 있으니 짧게 대고 이용해 주시면 감사합니다.',
+  },
+  no: {
+    q: '주차가 가능한가요?',
+    a: '아니요, 매장 전용 주차 공간은 없어요. 방문 전에 주변 교통편을 미리 확인해 주세요.',
+  },
+  paid: {
+    q: '주차가 가능한가요?',
+    a: '매장 전용 주차 공간은 없어요. 근처 유료 주차장을 이용해 주시면 돼요.',
+  },
+};
+
+const FAQ_BASE: Record<SalesTone, ToneFaqBase> = {
+  store: {
+    reserveYes: {
+      q: '미리 전화로 예약할 수 있나요?',
+      a: '네, 가능합니다. 원하시는 시간과 빵 이름을 말씀해 주시면 그 시간에 맞춰 미리 포장해 드려요. 인기 빵은 오후에 일찍 품절될 수 있어 예약하시는 걸 권해 드립니다.',
+    },
+    reserveNo: {
+      q: '예약을 받나요?',
+      a: '아니요, 예약은 받지 않고 매장에 오신 순서대로 판매해요. 원하시는 빵이 있으면 방문 전에 전화로 있는지 확인해 보셔도 좋아요.',
+    },
+    parking: PARKING_FAQ,
+    extraQ: '남은 빵은 어떻게 보관하면 좋나요?',
+    extraDefaultA: '당일 드시는 게 가장 맛있어요. 남으면 빵 겉에 물을 살짝 묻혀 180도 오븐에 3~4분 데워 드시면 갓 구운 맛에 가깝습니다.',
+    safe: [
+      { q: '포장해 가도 되나요?', a: '네, 고르신 빵은 그 자리에서 포장해 드려요.' },
+      {
+        q: '빵에 어떤 재료가 들어 있나요?',
+        a: '재료가 궁금하시면 전화나 매장에서 편하게 물어봐 주세요. 알레르기가 있는 재료가 있으면 미리 말씀해 주시면 고를 때 안내해 드려요.',
+      },
+    ],
+  },
+  pro: {
+    reserveYes: {
+      q: '예약을 받나요?',
+      a: '네, 예약제로 운영하고 있어요. 전화로 미리 시간을 잡아 두시면 기다리지 않으셔도 됩니다. 당일 예약은 빈 시간이 있을 때만 가능해요.',
+    },
+    reserveNo: {
+      q: '예약 없이 방문해도 되나요?',
+      a: '네, 예약 없이 방문하셔도 돼요. 시술 시간이 길어 기다리실 수 있으니 전화로 빈 시간을 확인하고 오시면 좋아요.',
+    },
+    parking: PARKING_FAQ,
+    extraQ: '시술은 얼마나 걸리나요?',
+    extraDefaultA: '메뉴마다 달라요. 메뉴에 적힌 소요 시간을 참고해 주시고, 첫 방문이시면 상담 시간이 조금 더 걸릴 수 있어요. 여유 있게 10~20분 정도 더 잡아 두시길 권해 드려요.',
+    safe: [
+      {
+        q: '시술 전에 준비할 것이 있나요?',
+        a: '특별히 없어요. 모발이나 손톱 상태를 미리 말씀해 주시면 더 잘 맞춰 드릴 수 있어요. 피부가 민감하시거나 알레르기가 있으시면 미리 꼭 알려 주세요.',
+      },
+      {
+        q: '원하는 스타일을 상담할 수 있나요?',
+        a: '네, 상담부터 시작해요. 원하시는 사진이나 스타일이 있으면 보여 주시면 지금 상태에 맞춰 안내해 드려요.',
+      },
+    ],
+  },
+  teacher: {
+    reserveYes: {
+      q: '예약을 받나요?',
+      a: '네, 전화로 미리 예약하실 수 있어요. 원하시는 날짜와 시간을 말씀해 주시면 가능한 시간을 바로 알려 드려요.',
+    },
+    reserveNo: {
+      q: '예약 없이 방문해도 되나요?',
+      a: '네, 예약 없이 방문하셔도 돼요. 다만 자리를 비울 때가 있으니 방문 전에 전화로 한 번 확인해 주세요.',
+    },
+    parking: PARKING_FAQ,
+    extraQ: '배송도 되나요?',
+    extraDefaultA: '네, 전국 택배 발송이 가능해요. 깨지기 쉬운 도자기는 완충 포장해서 보내 드려요. 가까우시면 직접 방문하셔서 보고 고르셔도 좋아요.',
+    safe: [
+      {
+        q: '주문하면 얼마나 걸리나요?',
+        a: '작품마다 달라요. 바로 드릴 수 있는 작품은 당일에, 주문제작이나 수선은 보통 3~7일 정도 걸려요. 정확한 날짜는 주문하실 때 말씀드릴게요.',
+      },
+      {
+        q: '품절된 작품은 다시 받을 수 있나요?',
+        a: '네. 소량씩 직접 만드는 작품이라 품절이 잦아요. 원하시는 작품 이름을 남겨 주시면 다음 제작 일정을 알려 드릴게요.',
+      },
+    ],
+  },
+  b2b: {
+    reserveYes: {
+      q: '방문 예약을 받나요?',
+      a: '네, 전화로 방문 일정을 예약하실 수 있어요. 원하시는 날짜와 시간을 말씀해 주시면 가능한 시간을 바로 확인해 드려요.',
+    },
+    reserveNo: {
+      q: '방문 예약 없이 바로 연락해도 되나요?',
+      a: '전화로 바로 연락해 주시면 돼요. 일정은 그날 상황에 따라 잡히니 전화로 먼저 확인해 주세요.',
+    },
+    parking: PARKING_FAQ,
+    extraQ: '견적은 어떻게 받나요?',
+    extraDefaultA: '전화로 현장 상황을 간단히 말씀해 주시면 예상 비용을 알려 드려요. 현장 확인이 필요하면 방문 후 정확히 안내해 드리고, 동의하신 뒤에만 작업을 시작해요.',
+    safe: [
+      {
+        q: '어디까지 방문이 가능한가요?',
+        a: '기본은 가까운 동네와 인근 지역까지 방문해요. 조금 먼 곳도 일정에 따라 방문할 수 있으니 전화로 위치를 말씀해 주시면 가능한지 바로 알려 드려요.',
+      },
+      {
+        q: '작업 일정은 얼마나 걸리나요?',
+        a: '작업 종류에 따라 달라요. 간단한 작업은 당일에도 진행할 수 있고, 규모가 있는 작업은 방문 점검 후 날짜를 잡아 드려요. 일정은 전화로 문의해 주시면 바로 확인해 드려요.',
+      },
+    ],
+  },
+};
+
+/** 사장님이 02 화면에서 고른 예약·주차·한 줄 안내 → FAQ 옵션. */
+export function faqOptionsOf(input: Pick<SalesSiteInput, 'reserve' | 'parking' | 'extraFaq'>): SalesFaqOptions {
+  return {
+    reserve: input.reserve === 'yes' || input.reserve === 'no' ? input.reserve : null,
+    parking: input.parking === 'yes' || input.parking === 'no' || input.parking === 'paid' ? input.parking : null,
+    extraFaq: input.extraFaq ?? null,
+  };
+}
+
+/**
+ * v6.2.1 — 자주 묻는 질문 3개. 화면(<details>)과 FAQPage JSON-LD가 같은 결과를 쓴다.
+ *   · 예약·주차 칩을 고른 경우에만 그 문답이 들어간다 — '불가'나 '미선택'이면 약속하지 않는다.
+ *   · 사장님이 적은 '한 줄 자주 묻는 안내'는 업종별 질문(extraQ)의 답이 된다.
+ *   · 남는 자리는 업종의 안전한 기본 문답(safe)으로 채운다.
+ */
+export function salesFaqFor(tone: SalesTone, opts: SalesFaqOptions = {}): SalesFaq[] {
+  const base = FAQ_BASE[tone] ?? FAQ_BASE.store;
+  const items: SalesFaq[] = [];
+  if (opts.reserve === 'yes') items.push(base.reserveYes);
+  else if (opts.reserve === 'no') items.push(base.reserveNo);
+  if (opts.parking === 'yes' || opts.parking === 'no' || opts.parking === 'paid') {
+    items.push(base.parking[opts.parking]);
   }
+  const extra = (opts.extraFaq ?? '').replace(/\s+/g, ' ').trim();
+  items.push({ q: base.extraQ, a: extra || base.extraDefaultA });
+  for (const item of base.safe) {
+    if (items.length >= 3) break;
+    items.push(item);
+  }
+  return items.slice(0, 3);
+}
+
+const EXTRA_FAQ_PLACEHOLDER: Record<SalesTone, string> = {
+  store: '예: 남은 빵은 겉에 물을 살짝 묻혀 오븐에 3~4분 데워 드시면 좋아요',
+  pro: '예: 첫 방문이시면 상담 포함 1시간 30분 정도 걸려요',
+  teacher: '예: 주문 후 보통 3~7일 정도 걸려요',
+  b2b: '예: 현장 확인 후 정확한 견적을 알려 드려요',
+};
+
+/** 02 화면의 접힌 칸이 쓰는 업종 기본값 — 강점 3줄 자리표시 · 자주 묻는 질문 · 한 줄 안내 예시. */
+export function salesToneDefaults(tone: SalesTone): {
+  strengths: string[];
+  faqQuestion: string;
+  extraFaqPlaceholder: string;
+} {
+  const text = TONE_TEXT[tone] ?? TONE_TEXT.store;
+  const base = FAQ_BASE[tone] ?? FAQ_BASE.store;
+  return {
+    strengths: text.promiseDefaults.map((p) => p.title),
+    faqQuestion: base.extraQ,
+    extraFaqPlaceholder: EXTRA_FAQ_PLACEHOLDER[tone] ?? EXTRA_FAQ_PLACEHOLDER.store,
+  };
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -758,11 +917,11 @@ export function jsonForScript(value: unknown): string {
 }
 
 /** FAQ 3문 → schema.org FAQPage 객체. 화면에 그린 문답과 글자까지 같다. */
-export function faqPageJsonLd(tone: SalesTone): Record<string, unknown> {
+export function faqPageJsonLd(tone: SalesTone, opts: SalesFaqOptions = {}): Record<string, unknown> {
   return {
     '@type': 'FAQPage',
     '@id': '#faq',
-    mainEntity: salesFaqFor(tone).map((item) => ({
+    mainEntity: salesFaqFor(tone, opts).map((item) => ({
       '@type': 'Question',
       name: item.q,
       acceptedAnswer: { '@type': 'Answer', text: item.a },
@@ -836,7 +995,7 @@ export function localBusinessJsonLd(
   }
   return {
     '@context': 'https://schema.org',
-    '@graph': [ld, faqPageJsonLd(tone)],
+    '@graph': [ld, faqPageJsonLd(tone, faqOptionsOf(input))],
   };
 }
 
@@ -961,6 +1120,10 @@ interface RenderBits {
   photo: ResolvedSalesPhoto;
   gallery: [GalleryPhoto, GalleryPhoto];
   faq: SalesFaq[];
+  /** v6.2.1 — 예약·주차 선택(미선택 null)과 그때 실제로 화면 FAQ에 그려진 예약 답변 */
+  reserve: ReserveChoice | null;
+  parking: ParkingChoice | null;
+  reserveAnswer: string | null;
   initial: string;
   year: number;
   title: string;
@@ -971,7 +1134,10 @@ interface RenderBits {
 
 function bitsOf(input: SalesSiteInput, copy: SalesCopy, photo: ResolvedSalesPhoto): RenderBits {
   const tone: SalesTone = input.tone in TONE_TEXT ? input.tone : 'store';
-  const text = TONE_TEXT[tone];
+  const faqOpts = faqOptionsOf(input);
+  const reserve = faqOpts.reserve ?? null;
+  const parking = faqOpts.parking ?? null;
+  const text = toneTextFor(tone, reserve);
   const name = input.businessName.trim() || copy.headline.trim();
   const headline = copy.headline.trim() || name;
   const tagline = (copy.tagline.trim() || input.tagline.trim()).trim();
@@ -986,9 +1152,13 @@ function bitsOf(input: SalesSiteInput, copy: SalesCopy, photo: ResolvedSalesPhot
     .map((item) => ({ title: (item.title ?? '').trim(), body: (item.body ?? '').trim() }))
     .filter((item) => item.title)
     .slice(0, 3);
-  const chips = strengthItems.length > 0 ? strengthItems.map((s) => s.title) : [...text.chipDefaults];
-  const strengths: SalesStrength[] =
-    strengthItems.length > 0 ? strengthItems : text.promiseDefaults.map((p) => ({ ...p }));
+  // v6.2.1 — 사장님이 적은 강점 줄은 그 자리에, 비워 둔 줄은 업종의 안전한 기본 약속으로 채운다.
+  const strengths: SalesStrength[] = [0, 1, 2].map((i) =>
+    strengthItems[i] ? { ...strengthItems[i] } : { ...text.promiseDefaults[i] }
+  );
+  const chips: string[] = [0, 1, 2].map((i) => strengthItems[i]?.title ?? text.chipDefaults[i]);
+  const faq = salesFaqFor(tone, faqOpts);
+  const reserveAnswer = reserve ? faq[0]?.a ?? null : null;
 
   const kind = (input.kind ?? '').trim() || text.defaultKind;
   const initial = Array.from(name)[0] ?? '';
@@ -1017,7 +1187,10 @@ function bitsOf(input: SalesSiteInput, copy: SalesCopy, photo: ResolvedSalesPhot
     booking: input.booking.trim(),
     photo,
     gallery: galleryPhotosFor(tone),
-    faq: salesFaqFor(tone),
+    faq,
+    reserve,
+    parking,
+    reserveAnswer,
     initial,
     year,
     title,
@@ -1047,7 +1220,7 @@ function chipsOf(b: RenderBits): string {
 
 function heroCtaOf(b: RenderBits, text: SalesToneText): string {
   const solid = b.tel
-    ? `<a class="btn btn-solid" href="${esc(b.tel)}">${esc(text.primaryCta)}</a>`
+    ? `<a class="btn btn-solid" href="${esc(b.tel)}" target="_top">${esc(text.primaryCta)}</a>`
     : '';
   const line = `<a class="btn btn-line" href="#menu">${esc(text.secondaryCta)}</a>`;
   const cls = solid ? 'hero-cta' : 'hero-cta single';
@@ -1065,7 +1238,7 @@ function promisesOf(b: RenderBits): string {
 }
 
 function storySectionOf(b: RenderBits): string {
-  const text = TONE_TEXT[b.tone];
+  const text = toneTextFor(b.tone, b.reserve);
   return `  <!-- ============ 2 · STORY & 3 PROMISES ============ -->
   <section class="story" aria-labelledby="story-title">
     <blockquote class="pull">
@@ -1083,7 +1256,7 @@ ${promisesOf(b)}
 
 function galleryOf(b: RenderBits): string {
   if (b.photo.mode === 'none') return '';
-  const text = TONE_TEXT[b.tone];
+  const text = toneTextFor(b.tone, b.reserve);
   const figs = b.gallery
     .map(
       (g, i) =>
@@ -1098,7 +1271,7 @@ function boardOf(b: RenderBits): string {
   if (b.items.length === 0) {
     return b.menu ? `\n    <p class="menu-text">${esc(b.menu)}</p>` : '';
   }
-  const text = TONE_TEXT[b.tone];
+  const text = toneTextFor(b.tone, b.reserve);
   const lis = b.items
     .map((it, i) => {
       const badge = i === 0 ? '<span class="badge">BEST</span>' : '';
@@ -1134,7 +1307,7 @@ ${items}
 /** 정보 행 값 — 전화는 tel:, 나머지는 링크/글자. */
 function contactValue(b: RenderBits, key: 'phone' | 'kakao' | 'naver' | 'booking'): string {
   if (key === 'phone') {
-    return b.tel ? `<a href="${esc(b.tel)}">${esc(b.phone)}</a>` : esc(b.phone);
+    return b.tel ? `<a href="${esc(b.tel)}" target="_top">${esc(b.phone)}</a>` : esc(b.phone);
   }
   if (key === 'kakao') return linkValue(b.kakao, normalizeLink(b.kakao));
   if (key === 'naver') return linkValue(b.naver, naverHref(b.name, b.naver));
@@ -1161,11 +1334,11 @@ function mapRowOf(address: string): string {
 }
 
 function inviteCardOf(b: RenderBits): string {
-  const text = TONE_TEXT[b.tone];
+  const text = toneTextFor(b.tone, b.reserve);
   let cta = '';
   if (b.tel) {
     const label = b.phone ? `${text.inviteCtaLabel} ${b.phone}` : text.inviteCtaLabel;
-    cta = `      <a class="inv-cta" href="${esc(b.tel)}">${esc(label)}</a>\n`;
+    cta = `      <a class="inv-cta" href="${esc(b.tel)}" target="_top">${esc(label)}</a>\n`;
   } else {
     const book = normalizeLink(b.booking);
     if (book) {
@@ -1176,7 +1349,7 @@ function inviteCardOf(b: RenderBits): string {
 }
 
 function visitSectionOf(b: RenderBits): string {
-  const text = TONE_TEXT[b.tone];
+  const text = toneTextFor(b.tone, b.reserve);
   const rows = factsRows(b);
   const facts = rows.length
     ? `    <dl class="facts">\n${rows
@@ -1200,11 +1373,153 @@ function footerOf(b: RenderBits): string {
 
 function barOf(b: RenderBits): string {
   if (!b.tel) return '';
-  const text = TONE_TEXT[b.tone];
+  const text = toneTextFor(b.tone, b.reserve);
   return `  <div class="bar" role="navigation" aria-label="${esc(text.barAria)}">
     <span class="bar-name">${esc(b.name)}</span>
-    <a class="bar-cta" href="${esc(b.tel)}">${esc(text.barCta)}</a>
+    <a class="bar-cta" href="${esc(b.tel)}" target="_top">${esc(text.barCta)}</a>
   </div>`;
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+ * v6.2.1 — 버튼형 미니 영업본부장 (손님 페이지 고정 위젯)
+ *
+ *   · 닫힘: 48px 원형 아바타 + 작은 `문의` 칩 하나 — 본문을 가리지 않는다.
+ *   · 열림: 위로 뜨는 종이 팝오버 — 등록된 가게 정보만 즉답한다.
+ *       영업시간   ← b.hours            (비면 버튼 자체를 뺌)
+ *       대표 메뉴·가격 ← b.items 상위 5개 (비면 뺌)
+ *       위치·예약  ← b.address + 실제 화면 FAQ의 예약 답변 (둘 다 없으면 뺌)
+ *       전화 바로 걸기 ← b.tel, target="_top" (비면 뺌)
+ *   · AI 호출 0 · 네트워크 요청 0. 지어내는 값 0 — 페이지에 이미 그린 데이터만 쓴다.
+ *   · 아바타는 CSS 배경(data URI)이라 <img>를 늘리지 않는다(글자만 모드 이미지 0 유지).
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+interface MiniDirectorAnswer {
+  key: 'hours' | 'menu' | 'place';
+  label: string;
+  html: string;
+}
+
+function miniDirectorAnswersOf(b: RenderBits): MiniDirectorAnswer[] {
+  const out: MiniDirectorAnswer[] = [];
+  if (b.hours) {
+    out.push({
+      key: 'hours',
+      label: '영업시간',
+      html: `<div class="big">${esc(b.hours)}</div>`,
+    });
+  }
+  if (b.items.length > 0) {
+    const rows = b.items
+      .slice(0, 5)
+      .map((it) => {
+        const name = it.dur ? `${it.name} · ${it.dur}` : it.name;
+        return `<div class="row"><span>${esc(name)}</span><b>${esc(it.price ?? '문의')}</b></div>`;
+      })
+      .join('');
+    out.push({ key: 'menu', label: '대표 메뉴·가격', html: rows });
+  } else if (b.menu) {
+    out.push({ key: 'menu', label: '대표 메뉴·가격', html: `<div class="big">${esc(b.menu)}</div>` });
+  }
+  const place: string[] = [];
+  if (b.address) place.push(`<div class="row"><span>주소</span><b>${esc(b.address)}</b></div>`);
+  if (b.reserveAnswer) place.push(`<div class="gap">${esc(b.reserveAnswer)}</div>`);
+  if (place.length > 0) {
+    out.push({ key: 'place', label: '위치·예약', html: place.join('') });
+  }
+  return out;
+}
+
+function miniDirectorOf(b: RenderBits): string {
+  const answers = miniDirectorAnswersOf(b);
+  const hasCall = Boolean(b.tel);
+  if (answers.length === 0 && !hasCall) return '';
+  const buttons = answers
+    .map(
+      (a) =>
+        `        <button class="abi-q" type="button" data-answer="${a.key}" aria-pressed="false">${esc(a.label)}</button>`
+    )
+    .join('\n');
+  const call = hasCall
+    ? `\n        <a class="abi-q abi-call" href="${esc(b.tel as string)}" target="_top">전화 바로 걸기</a>`
+    : '';
+  return `
+  <!-- ============ v6.2.1 · 버튼형 미니 영업본부장 ============ -->
+  <div class="abi-dock${hasCall ? '' : ' abi-nobar'}" id="abiDock">
+    <section class="abi-panel" id="abiPanel" role="dialog" aria-modal="false" aria-labelledby="abiPanelTitle" inert>
+      <div class="abi-head">
+        <span class="abi-head-avatar abi-face" aria-hidden="true"></span>
+        <h2 class="abi-title" id="abiPanelTitle">${esc(b.name)} 영업본부장</h2>
+        <button class="abi-close" id="abiClose" type="button" aria-label="영업본부장 닫기">
+          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M4.5 4.5l9 9M13.5 4.5l-9 9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <p class="abi-greet">안녕하세요! 궁금한 내용을 눌러 주세요.</p>
+      <div class="abi-quick" role="group" aria-label="궁금한 내용">
+${buttons}${call}
+      </div>
+      <div class="abi-bubble" id="abiBubble" aria-live="polite" hidden>
+        <p class="abi-ans-label" id="abiAnsLabel"></p>
+        <div class="abi-ans-body" id="abiAnsBody"></div>
+      </div>
+      <p class="abi-foot">가게에 등록된 정보로만 안내해요</p>
+    </section>
+    <div class="abi-trigger-row" id="abiTriggerRow">
+      <span class="abi-chip" id="abiChip" aria-hidden="true">문의</span>
+      <button class="abi-trigger" id="abiTrigger" type="button" aria-expanded="false" aria-controls="abiPanel" aria-haspopup="dialog" aria-label="${esc(b.name)} 영업본부장에게 문의하기">
+        <span class="abi-face" aria-hidden="true"></span>
+      </button>
+    </div>
+  </div>`;
+}
+
+function miniDirectorScriptOf(b: RenderBits): string {
+  const answers = miniDirectorAnswersOf(b);
+  const hasCall = Boolean(b.tel);
+  if (answers.length === 0 && !hasCall) return '';
+  const data: Record<string, { label: string; html: string }> = {};
+  for (const a of answers) data[a.key] = { label: a.label, html: a.html };
+  return `
+<script>
+/* v6.2.1 · 버튼형 미니 영업본부장 — 바닐라 JS, 의존성 0, 네트워크 0. 답변은 이 페이지에 이미 적힌 사장님 데이터 그대로. */
+(function () {
+  var dock = document.getElementById('abiDock');
+  if (!dock) return;
+  var trigger = document.getElementById('abiTrigger');
+  var triggerRow = document.getElementById('abiTriggerRow');
+  var closeBtn = document.getElementById('abiClose');
+  var panel = document.getElementById('abiPanel');
+  var bubble = document.getElementById('abiBubble');
+  var ansLabel = document.getElementById('abiAnsLabel');
+  var ansBody = document.getElementById('abiAnsBody');
+  var DATA = ${jsonForScript(data)};
+  function isOpen() { return dock.classList.contains('open'); }
+  function setOpen(open) {
+    dock.classList.toggle('open', open);
+    trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) { panel.removeAttribute('inert'); } else { panel.setAttribute('inert', ''); }
+  }
+  triggerRow.addEventListener('click', function () { setOpen(!isOpen()); });
+  closeBtn.addEventListener('click', function () { setOpen(false); trigger.focus(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && isOpen()) { setOpen(false); trigger.focus(); }
+  });
+  document.addEventListener('pointerdown', function (e) {
+    if (isOpen() && !dock.contains(e.target)) setOpen(false);
+  });
+  panel.querySelectorAll('.abi-q[data-answer]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var d = DATA[btn.getAttribute('data-answer')];
+      if (!d) return;
+      panel.querySelectorAll('.abi-q[data-answer]').forEach(function (x) {
+        x.setAttribute('aria-pressed', x === btn ? 'true' : 'false');
+      });
+      ansLabel.textContent = d.label;
+      ansBody.innerHTML = d.html;
+      bubble.hidden = false;
+    });
+  });
+})();
+</script>`;
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -1212,7 +1527,7 @@ function barOf(b: RenderBits): string {
  * ──────────────────────────────────────────────────────────────────────────── */
 
 function renderBakery(b: RenderBits): string {
-  const text = TONE_TEXT.store;
+  const text = toneTextFor('store', b.reserve);
   const head = pageHead({
     tone: 'store',
     title: b.title,
@@ -1253,8 +1568,8 @@ ${visitSectionOf(b)}
 
 ${footerOf(b)}
 
-${barOf(b)}</main>
-${NO_PHOTO_SCRIPT}
+${barOf(b)}${miniDirectorOf(b)}</main>
+${NO_PHOTO_SCRIPT}${miniDirectorScriptOf(b)}
 </body></html>`;
 }
 
@@ -1263,7 +1578,7 @@ ${NO_PHOTO_SCRIPT}
  * ──────────────────────────────────────────────────────────────────────────── */
 
 function renderBeauty(b: RenderBits): string {
-  const text = TONE_TEXT.pro;
+  const text = toneTextFor('pro', b.reserve);
   const head = pageHead({
     tone: 'pro',
     title: b.title,
@@ -1312,8 +1627,8 @@ ${visitSectionOf(b)}
 
 ${footerOf(b)}
 
-${barOf(b)}</main>
-${NO_PHOTO_SCRIPT}
+${barOf(b)}${miniDirectorOf(b)}</main>
+${NO_PHOTO_SCRIPT}${miniDirectorScriptOf(b)}
 </body></html>`;
 }
 
@@ -1322,7 +1637,7 @@ ${NO_PHOTO_SCRIPT}
  * ──────────────────────────────────────────────────────────────────────────── */
 
 function renderBoutique(b: RenderBits): string {
-  const text = TONE_TEXT.teacher;
+  const text = toneTextFor('teacher', b.reserve);
   const head = pageHead({
     tone: 'teacher',
     title: b.title,
@@ -1370,8 +1685,8 @@ ${visitSectionOf(b)}
 
 ${footerOf(b)}
 
-${barOf(b)}</main>
-${NO_PHOTO_SCRIPT}
+${barOf(b)}${miniDirectorOf(b)}</main>
+${NO_PHOTO_SCRIPT}${miniDirectorScriptOf(b)}
 </body></html>`;
 }
 
@@ -1399,7 +1714,7 @@ function serviceTableOf(b: RenderBits): string {
 }
 
 function renderService(b: RenderBits): string {
-  const text = TONE_TEXT.b2b;
+  const text = toneTextFor('b2b', b.reserve);
   const head = pageHead({
     tone: 'b2b',
     title: b.title,
@@ -1450,8 +1765,8 @@ ${visitSectionOf(b)}
 
 ${footerOf(b)}
 
-${barOf(b)}</main>
-${NO_PHOTO_SCRIPT}
+${barOf(b)}${miniDirectorOf(b)}</main>
+${NO_PHOTO_SCRIPT}${miniDirectorScriptOf(b)}
 </body></html>`;
 }
 
