@@ -241,9 +241,21 @@ export function StudioScreen() {
               onPress={() => setTab(item.id)}
               style={[styles.tabChip, active && styles.tabChipActive]}
             >
-              <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>{item.label}</Text>
+              <Text
+                style={[styles.tabLabel, active && styles.tabLabelActive]}
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.15}
+              >
+                {item.label}
+              </Text>
               {count > 0 ? (
-                <Text style={[styles.tabCount, active && styles.tabLabelActive]}>{count}</Text>
+                <Text
+                  style={[styles.tabCount, active && styles.tabLabelActive]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.15}
+                >
+                  {count}
+                </Text>
               ) : null}
             </Pressable>
           );
@@ -454,9 +466,11 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
     alignItems: 'center',
   },
+  // v7.1 — 좁은 폰에서 '미니앱' 탭이 '미니\n앱'으로 두 줄로 깨지지 않게 한 줄 고정(flexShrink 0 + numberOfLines 1).
   tabChip: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 0,
     gap: 3,
     paddingHorizontal: spacing.sm + 2,
     paddingVertical: 7,
@@ -466,9 +480,9 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   tabChipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  tabLabel: { fontSize: 10.5, fontWeight: '600', letterSpacing: 0, color: colors.textMuted },
+  tabLabel: { fontSize: 12, fontWeight: '600', letterSpacing: 0, color: colors.textMuted },
   tabLabelActive: { color: colors.onAccent },
-  tabCount: { fontSize: 9.5, fontWeight: '700', color: colors.textFaint, marginLeft: 1 },
+  tabCount: { fontSize: 10.5, fontWeight: '700', color: colors.textFaint, marginLeft: 1 },
   content: {
     paddingHorizontal: spacing.xl,
     paddingBottom: spacing.xxl,

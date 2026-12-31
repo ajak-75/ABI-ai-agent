@@ -6,9 +6,30 @@
  * 기존 생성기·호스팅·SNS·고객 답장이 읽는 값과 같은 모양으로 맞추는 것이 원칙이다.
  */
 
+import { parseMenuItems } from '../../docs/salesTemplate';
 import type { ParkingChoice, ReserveChoice, SalesCopy, SalesSiteInput } from '../../docs/salesTemplate';
 import { normalizePhotoMode } from '../../store/types';
 import type { DocumentMeta, SalesPhotoMode, SalesTone, VaultDocument } from '../../store/types';
+
+/** v7.1 — 2/5 대표 상품/서비스 한 줄(이름 · 가격 · 한 줄 특징). */
+export interface StoreProduct {
+  name: string;
+  price: string;
+  note: string;
+}
+
+/** v7.1 — 5/5 자주 묻는 질문 한 칸. */
+export interface StoreFaqDraft {
+  q: string;
+  a: string;
+}
+
+/** v7.1 — 5문답에서 '건너뛰기'를 누른 항목 — 지어내지 않고 숨긴다. */
+export interface StoreSkip {
+  products: boolean;
+  strengths: boolean;
+  faq: boolean;
+}
 
 export interface StoreFormValues {
   name: string;
@@ -29,7 +50,27 @@ export interface StoreFormValues {
   photo: string | null;
   /** v7.0 — 대표 사진 모드: 'upload'(사장님 사진 올리기) · 'none'(글자형, 기본값) */
   photoMode: SalesPhotoMode;
+  /** v7.1 — 2/5 대표 상품/서비스 (최대 6줄, 빈 줄은 버린다) */
+  products: StoreProduct[];
+  /** v7.1 — 4/5 휴무 (예: '연중무휴' · '월요일 휴무') — 영업시간 뒤에 붙인다 */
+  closed: string;
+  /** v7.1 — 5/5 사장님이 직접 적은 FAQ (3칸) */
+  faqItems: StoreFaqDraft[];
+  /** v7.1 — 건너뛴 항목 */
+  skip: StoreSkip;
 }
+
+export const EMPTY_PRODUCTS: StoreProduct[] = [
+  { name: '', price: '', note: '' },
+  { name: '', price: '', note: '' },
+  { name: '', price: '', note: '' },
+];
+
+export const EMPTY_FAQS: StoreFaqDraft[] = [
+  { q: '', a: '' },
+  { q: '', a: '' },
+  { q: '', a: '' },
+];
 
 export const EMPTY_FORM: StoreFormValues = {
   name: '',
@@ -45,6 +86,10 @@ export const EMPTY_FORM: StoreFormValues = {
   extraFaq: '',
   photo: null,
   photoMode: 'none',
+  products: EMPTY_PRODUCTS,
+  closed: '',
+  faqItems: EMPTY_FAQS,
+  skip: { products: false, strengths: false, faq: false },
 };
 
 export type LinkState =
@@ -79,17 +124,51 @@ export function toneFromKind(kind: string): SalesTone {
   return 'store';
 }
 
-/** 02 화면 입력값 → 기존 사이트 빌더 입력. 강점은 v6 폼에 없으므로 빈 목록. */
+/** v7.1 — 5문답 대표 상품 줄 → 템플릿 menu 글자('이름 가격 (한 줄 특징) · …'). 빈 이름은 버린다. */
+export function menuFromProducts(products: StoreProduct[] | undefined): string {
+  return (products ?? [])
+    .map((item) => {
+      const name = (item.name ?? '').trim().slice(0, 24);
+      if (!name) return '';
+      const price = (item.price ?? '').trim().slice(0, 16);
+      const note = (item.note ?? '').replace(/[()（）]/g, '').trim().slice(0, 20);
+      return [name, price, note ? `(${note})` : ''].filter(Boolean).join(' ');
+    })
+    .filter(Boolean)
+    .slice(0, 6)
+    .join(' · ');
+}
+
+/** v7.1 — 5문답 자주 묻는 질문 → 질문·답이 다 있는 것만 최대 3개. */
+export function faqsFromForm(faqItems: StoreFaqDraft[] | undefined): Array<{ q: string; a: string }> {
+  return (faqItems ?? [])
+    .map((item) => ({ q: (item.q ?? '').trim().slice(0, 80), a: (item.a ?? '').trim().slice(0, 300) }))
+    .filter((item) => item.q && item.a)
+    .slice(0, 3);
+}
+
+/** 5문답 입력값 → 광고페이지 생성 입력. 건너뛴 항목은 지어내지 않도록 표시한다(v7.1). */
 export function salesInputFromForm(form: StoreFormValues): SalesSiteInput {
+  const skip = form.skip ?? { products: false, strengths: false, faq: false };
+  const productMenu = menuFromProducts(form.products);
+  const menu = form.skip?.products
+    ? ''
+    : productMenu || form.menu.trim();
+  const hoursParts = [form.hours.trim(), form.closed.trim()].filter(Boolean);
+  const strengths = skip.strengths
+    ? []
+    : (form.strengths ?? []).map((line) => line.trim()).filter(Boolean).slice(0, 3);
+  const faqs = skip.faq ? [] : faqsFromForm(form.faqItems);
+  const hasProducts = menu.length > 0;
   return {
     businessName: form.name.trim(),
     tagline: form.intro.trim(),
-    strengths: (form.strengths ?? []).map((line) => line.trim()).filter(Boolean).slice(0, 3),
+    strengths,
     phone: form.phone.trim(),
-    hours: form.hours.trim() || undefined,
+    hours: hoursParts.join(' · ') || undefined,
     kind: form.kind.trim() || undefined,
     address: form.addr.trim() || undefined,
-    menu: form.menu.trim() || undefined,
+    menu: hasProducts ? menu : undefined,
     kakao: '',
     naver: '',
     booking: '',
@@ -98,6 +177,10 @@ export function salesInputFromForm(form: StoreFormValues): SalesSiteInput {
     reserve: form.reserve || undefined,
     parking: form.parking || undefined,
     extraFaq: form.extraFaq.trim() || undefined,
+    faqItems: faqs.length > 0 ? faqs : undefined,
+    skipMenu: !hasProducts,
+    skipStrengths: skip.strengths,
+    skipFaq: skip.faq || faqs.length === 0,
   };
 }
 
@@ -118,7 +201,33 @@ export function formFromDoc(doc: VaultDocument): StoreFormValues {
     extraFaq: meta.extraFaq ?? '',
     photo: meta.photo ?? null,
     photoMode: meta.photo ? normalizePhotoMode(meta.photoMode) : 'none',
+    products: productsFromMenu(meta.menu),
+    closed: '',
+    faqItems: faqsFromMeta(meta.faqItems),
+    skip: {
+      products: meta.skipMenu === true,
+      strengths: meta.skipStrengths === true,
+      faq: meta.skipFaq === true,
+    },
   };
+}
+
+/** 저장된 가게의 menu 글자 → 5문답 대표 상품 줄 3칸(빈 칸은 채운다). */
+export function productsFromMenu(menu: string | undefined): StoreProduct[] {
+  const parsed = parseMenuItems(menu ?? '').map((item) => ({
+    name: item.name.slice(0, 24),
+    price: (item.price ?? '').slice(0, 16),
+    note: (item.dur ?? '').slice(0, 20),
+  }));
+  const rows = parsed.slice(0, 6);
+  while (rows.length < 3) rows.push({ name: '', price: '', note: '' });
+  return rows;
+}
+
+export function faqsFromMeta(items: Array<{ q: string; a: string }> | undefined): StoreFaqDraft[] {
+  const rows: StoreFaqDraft[] = (items ?? []).slice(0, 3).map((item) => ({ q: item.q ?? '', a: item.a ?? '' }));
+  while (rows.length < 3) rows.push({ q: '', a: '' });
+  return rows;
 }
 
 export function sleep(ms: number): Promise<void> {
@@ -144,6 +253,10 @@ export function inputFromDoc(meta: DocumentMeta, title: string): SalesSiteInput 
     reserve: meta.reserve,
     parking: meta.parking,
     extraFaq: meta.extraFaq,
+    faqItems: meta.faqItems,
+    skipMenu: meta.skipMenu,
+    skipStrengths: meta.skipStrengths,
+    skipFaq: meta.skipFaq,
   };
 }
 

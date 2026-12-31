@@ -24,19 +24,18 @@ import {
   MAX_INLINE_PHOTO,
   PHOTO_RETRY_TARGET,
 } from '../../docs/photoResize';
-import {
-  salesToneDefaults,
-  storeSubtypeOf,
-  type StoreSubtype,
-} from '../../docs/salesTemplate';
+import { salesToneDefaults, storeSubtypeOf, type StoreSubtype } from '../../docs/salesTemplate';
 import type { SalesTone } from '../../store/types';
-import { colors, fitHeadlineSize, fonts, HEADLINE_EM, HEADLINE_MAX_SCALE, v6Type } from '../../theme';
+import { colors, fitHeadlineSize, fonts, HEADLINE_MAX_SCALE, v6Type } from '../../theme';
 import { DirectorCharacter } from '../components/DirectorCharacter';
 import { FlowHeader } from '../components/FlowHeader';
 import { noFocusRing } from '../inputStyles';
-import { toneFromKind, type StoreFormValues } from './salesFlowShared';
-
-type FieldKey = 'name' | 'phone' | 'intro' | 'kind' | 'addr' | 'hours' | 'menu';
+import {
+  toneFromKind,
+  type StoreFaqDraft,
+  type StoreFormValues,
+  type StoreProduct,
+} from './salesFlowShared';
 
 interface SalesFlowStepTwoProps {
   values: StoreFormValues;
@@ -52,64 +51,99 @@ interface SalesFlowStepTwoProps {
   editing?: boolean;
 }
 
-const PHOTO_MODES = [
-  { key: 'upload', label: '내 사진 올리기' },
-  { key: 'none', label: '사진 없이 글자로만' },
-] as const;
+const TOTAL_Q = 5;
 
-/** v6.2.2 — 본인 사진 + 텍스트만. 업종 기본 사진(예전 '기본 사진')은 완전히 빠졌다. */
-const PHOTO_HELPER = '가게·대표 메뉴 사진이 있으면 넣어 주세요. 없으면 깔끔한 글자형으로 만들어요.';
-const PHOTO_FALLBACK_NOTE = '사진 없이 깔끔한 글자형으로 만들어집니다.';
-
-/** v6.2.1 — 접힌 칸의 예약·주차 원터치 칩 (미선택이면 안내를 숨긴다). */
-const RESERVE_CHOICES: Array<{ key: StoreFormValues['reserve']; label: string }> = [
-  { key: '', label: '미선택(안내 숨김)' },
-  { key: 'yes', label: '가능' },
-  { key: 'no', label: '불가(현장 방문)' },
+/** v7.1 — 1/5 세부 업종 칩 (직접 입력도 언제나 가능하다). */
+const KIND_CHIPS = [
+  '한식당',
+  '해장국·국밥',
+  '카페',
+  '베이커리',
+  '미용실',
+  '네일·피부',
+  '공방·클래스',
+  '청소·수리·출장',
+  '세탁·수선',
 ];
-const PARKING_CHOICES: Array<{ key: StoreFormValues['parking']; label: string }> = [
-  { key: '', label: '미선택(안내 숨김)' },
-  { key: 'yes', label: '가능' },
-  { key: 'no', label: '불가' },
+
+/** v7.1 — 본부장 한 줄 멘트 (질문마다 짧게 하나). */
+const DIRECTOR_LINES = [
+  '어떤 가게인지 알려 주세요. 이름부터 시작할게요.',
+  '손님이 가장 많이 찾는 메뉴 3~6가지를 알려 주세요.',
+  '우리 가게만의 진짜 강점을 2~3가지 적어 주세요.',
+  '손님이 궁금해할 이용 안내를 골라 주세요.',
+  '자주 묻는 질문 3개와 사진 방식을 골라 주세요.',
+];
+
+const QUESTION_TITLES = [
+  '어떤 가게인가요?',
+  '대표 메뉴는\n무엇인가요?',
+  '우리 가게만의\n진짜 강점은요?',
+  '손님께 알려 줄\n이용 안내예요',
+  '자주 묻는 질문과\n사진 방식이에요',
+];
+
+/** 2/5 자리표시 — 업종 톤에 맞는 예시(해장국집에 빵 예시가 뜨지 않게). */
+function productPlaceholder(tone: SalesTone): StoreProduct {
+  if (tone === 'pro') return { name: '예: 피부 측정 상담', price: '0원', note: '예: 1:1 상담 포함' };
+  if (tone === 'teacher') return { name: '예: 도자기 원데이 클래스', price: '45,000원', note: '예: 2시간, 재료 포함' };
+  if (tone === 'b2b') return { name: '예: 벽걸이 에어컨 청소', price: '90,000원', note: '예: 완전분해 세척' };
+  return { name: '예: 뼈 해장국', price: '10,000원', note: '예: 매일 아침 우려낸 국물' };
+}
+
+/** 3/5 강점 칩 — 업종에 맞는 말만. 누르면 다음 빈 칸에 들어간다. */
+const STRENGTH_CHIPS: Record<SalesTone, string[]> = {
+  store: ['매일 아침 직접 만듦', '국내산 재료', '당일 생산', '포장 가능', '단체석 있음', '주차 가능'],
+  pro: ['1:1 충분한 상담', '예약제 운영', '성분 좋은 제품만', '꼼꼼한 마무리', '주차 가능'],
+  teacher: ['직접 만든 작품', '소량 제작', '원데이 클래스', '맞춤 주문 가능', '포장·배송'],
+  b2b: ['현장 방문 상담', '작업 전 견적 안내', '완료 후 확인', 'A/S 보장', '당일 처리'],
+};
+
+/** 4/5 원터치 칩. */
+const HOURS_CHIPS = ['매일 09:00 – 21:00', '평일 09:00 – 19:00', '24시간'];
+const CLOSED_CHIPS = ['연중무휴', '일요일 휴무', '월요일 휴무'];
+const RESERVE_CHIPS: Array<{ key: StoreFormValues['reserve']; label: string }> = [
+  { key: 'yes', label: '예약 가능' },
+  { key: 'no', label: '예약 없이 방문' },
+];
+const PARKING_CHIPS: Array<{ key: StoreFormValues['parking']; label: string }> = [
+  { key: 'yes', label: '주차 가능' },
+  { key: 'no', label: '주차 불가' },
   { key: 'paid', label: '인근 유료 주차' },
 ];
 
-/** v6.2.2 — 입력 칸 예시도 업종·세부 업종을 따라간다 (해장국집에 "소금빵" 예시가 뜨지 않도록). */
-const TONE_INTRO_PLACEHOLDERS: Record<SalesTone, string> = {
-  store: '예: 매일 아침 빵을 구워요',
-  pro: '예: 1:1 예약제 살롱이에요',
-  teacher: '예: 손으로 만든 그릇과 꽃을 팝니다',
-  b2b: '예: 에어컨 청소·수리를 합니다',
-};
-const TONE_MENU_PLACEHOLDERS: Record<SalesTone, string> = {
-  store: '예: 소금빵 3,500원',
-  pro: '예: 시술명 50,000원',
-  teacher: '예: 작품명 30,000원',
-  b2b: '예: 서비스명 50,000원',
-};
-const STORE_INTRO_PLACEHOLDERS: Record<StoreSubtype, string> = {
-  'korean-soup': '예: 매일 뼈를 우려낸 해장국',
-  korean: '예: 매일 정갈한 한식을 차려요',
-  cafe: '예: 매일 원두를 내려요',
-  bakery: '예: 매일 아침 빵을 구워요',
-  general: '예: 동네에서 필요한 것을 안내해요',
-};
-const STORE_MENU_PLACEHOLDERS: Record<StoreSubtype, string> = {
-  'korean-soup': '예: 뼈 해장국 10,000원',
-  korean: '예: 삼겹살 15,000원',
-  cafe: '예: 아메리카노 4,000원',
-  bakery: '예: 소금빵 3,500원',
-  general: '예: 대표 상품 10,000원',
-};
+const PHOTO_MODES = [
+  { key: 'none', label: '① 글자형 (기본)' },
+  { key: 'upload', label: '② 내 사진 올리기형' },
+] as const;
+
+const PHOTO_HELPER = '가게·대표 메뉴 사진이 있으면 넣어 주세요. 없으면 깔끔한 글자형으로 만들어요.';
+const PHOTO_FALLBACK_NOTE = '사진 없이 깔끔한 글자형으로 만들어집니다.';
+
+function padProducts(list: StoreProduct[] | undefined): StoreProduct[] {
+  const rows = (list ?? []).map((item) => ({ name: item.name ?? '', price: item.price ?? '', note: item.note ?? '' }));
+  while (rows.length < 3) rows.push({ name: '', price: '', note: '' });
+  return rows.slice(0, 6);
+}
+
+function padFaqs(list: StoreFaqDraft[] | undefined): StoreFaqDraft[] {
+  const rows = (list ?? []).map((item) => ({ q: item.q ?? '', a: item.a ?? '' }));
+  while (rows.length < 3) rows.push({ q: '', a: '' });
+  return rows.slice(0, 3);
+}
 
 /**
- * 02 / 03 — 기본 정보만 알려 주세요 (v6.1.1).
+ * 01 / 03 — 1페이지 · 5문답 가게 인터뷰 (v7.1).
  *
- * 이름 하나만 있으면 나머지는 영업본부장이 채운다. 전화번호·한 줄 소개는 선택,
- * 업종·주소·영업시간·대표 메뉴는 `더 적기 ⌄` 안에 접어 둔다.
- * 대표 사진은 이 화면에서 바로 보이게 올렸다(v6.1) — v6.2.2: 내 사진 올리기 / 사진 없이 글자로만.
- * 올린 사진은 자동으로 긴 변 1200px 이하·JPEG로 줄이고, 그래도 580KB를 넘으면
- * 한 번 더 줄여서 base64 인라인 한도(620KB) 안에 반드시 들어오게 한다.
+ * 설문지처럼 길게 나열하지 않는다. 한 화면에 질문 하나만 —
+ *   `#1D608B` 진행 막대(1/5 ~ 5/5) + 진한 하늘색 양복 본부장의 짧은 한 줄 + 칩·입력 + [이전] [다음].
+ *   1/5 기본 정보 (상호 · 세부 업종 · 주소/지역 · 전화)
+ *   2/5 대표 상품/서비스 Top 3~6 (이름 · 가격 · 한 줄 특징)
+ *   3/5 진짜 강점 & 약속 2~3 (칩 + 직접 입력, 가짜 후기·별점 0)
+ *   4/5 손님 이용 안내 (영업시간 · 휴무 · 예약 · 주차)
+ *   5/5 자주 묻는 질문 3개 + ① 글자형(기본) / ② 내 사진 올리기형 (업종 기본 사진 0)
+ * 건너뛴 항목은 `skip`에 남겨 광고페이지가 지어내지 않도록 한다.
+ * 사진은 올린 그대로 긴 변 1200px 이하 JPEG로 줄여(EXIF 제거) 인라인 한도 안에 넣는다.
  */
 export function SalesFlowStepTwo({
   values,
@@ -121,21 +155,17 @@ export function SalesFlowStepTwo({
   onNameErrorClear,
   editing = false,
 }: SalesFlowStepTwoProps) {
-  const [focused, setFocused] = useState<FieldKey | null>(null);
-  const [focusedStrength, setFocusedStrength] = useState<number | null>(null);
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [q, setQ] = useState(0);
+  const [localNameErr, setLocalNameErr] = useState(false);
+  const [focused, setFocused] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const { width: windowWidth, fontScale } = useWindowDimensions();
-  // v6.1.2 — '기본 정보만 / 알려 주세요' 두 줄이 좁은 폰·큰 글씨에서도 한 줄씩 들어오게 계산한다.
-  const headlineSize = fitHeadlineSize(windowWidth, fontScale, HEADLINE_EM.stepTwo, 42, 28);
-  const headlineLine = Math.round(headlineSize * (51 / 42));
-  // 본부장 52 + 간격 10을 빼고 남는 폭에 부제가 두 줄로 깔끔하게 들어오게 맞춘다.
-  const subSize = fitHeadlineSize(windowWidth, fontScale, 8.0, 21, 14, 62);
-  const subLineHeight = Math.round(subSize * (30 / 21));
+
+  const titleSize = fitHeadlineSize(windowWidth, fontScale, 7.6, 32, 24);
+  const titleLine = Math.round(titleSize * 1.26);
 
   const tone = toneFromKind(values.kind);
-  // v6.2.2 — 매장(store)은 이름·메뉴·소개 글에서 세부 업종을 바로 읽는다(해장국·한식·카페·베이커리·일반).
   const subtype: StoreSubtype | null =
     tone === 'store'
       ? storeSubtypeOf({
@@ -146,14 +176,16 @@ export function SalesFlowStepTwo({
           strengths: values.strengths,
         })
       : null;
-  // v7.0 — 사진 모드는 딱 두 가지: 'upload'(내 사진 올리기) · 'none'(글자형, 기본값).
   const photoMode: 'upload' | 'none' = values.photoMode === 'upload' ? 'upload' : 'none';
-  // v6.2.1 · v6.2.2 — 업종·세부 업종 기본값(강점 3줄 자리표시 · 질문 제목 · 한 줄 안내 예시)
   const toneDefaults = salesToneDefaults(tone, subtype);
-  const introPlaceholder =
-    tone === 'store' && subtype ? STORE_INTRO_PLACEHOLDERS[subtype] : TONE_INTRO_PLACEHOLDERS[tone];
-  const menuPlaceholder =
-    tone === 'store' && subtype ? STORE_MENU_PLACEHOLDERS[subtype] : TONE_MENU_PLACEHOLDERS[tone];
+  const products = padProducts(values.products);
+  const faqItems = padFaqs(values.faqItems);
+  const skip = values.skip ?? { products: false, strengths: false, faq: false };
+  const pPlace = productPlaceholder(tone);
+  const strengthChips = STRENGTH_CHIPS[tone];
+  const strengthPlaceholders = tone && toneDefaults.strengths.length >= 3
+    ? toneDefaults.strengths
+    : ['예: 매일 아침 직접 만듦', '예: 국내산 재료만', '예: 포장 가능'];
 
   /** 고른 사진을 단계별로 줄인다: 1200px·0.78 → (580KB 넘으면) 960px·0.68 → 800px·0.6. */
   const shrinkPhoto = async (asset: ImagePicker.ImagePickerAsset): Promise<string | null> => {
@@ -270,384 +302,598 @@ export function SalesFlowStepTwo({
 
   const clearPhoto = () => {
     setPhotoError(null);
-    // 지운 뒤에는 빈 화면이 아니라 글자형(사진 없이)으로 돌아간다.
     onChange({ photo: null, photoMode: 'none' });
   };
 
-  const field = (
-    key: FieldKey,
-    label: string,
+  /* ── 값 바꾸기 도우미 ─────────────────────────────────────────── */
+
+  const setProduct = (index: number, patch: Partial<StoreProduct>) => {
+    const list = padProducts(values.products).slice();
+    list[index] = { ...list[index], ...patch };
+    onChange({ products: list, skip: { ...skip, products: false } });
+  };
+
+  const addProductRow = () => {
+    const list = padProducts(values.products).slice();
+    if (list.length >= 6) return;
+    list.push({ name: '', price: '', note: '' });
+    onChange({ products: list });
+  };
+
+  const removeProductRow = (index: number) => {
+    const list = padProducts(values.products).filter((_, i) => i !== index);
+    onChange({ products: padProducts(list) });
+  };
+
+  const setStrength = (index: number, text: string) => {
+    const list = [values.strengths[0] ?? '', values.strengths[1] ?? '', values.strengths[2] ?? ''];
+    list[index] = text;
+    onChange({ strengths: list, skip: { ...skip, strengths: false } });
+  };
+
+  const toggleStrengthChip = (label: string) => {
+    const list = [values.strengths[0] ?? '', values.strengths[1] ?? '', values.strengths[2] ?? ''];
+    const at = list.findIndex((item) => item.trim() === label);
+    if (at >= 0) {
+      list[at] = '';
+    } else {
+      const empty = list.findIndex((item) => !item.trim());
+      if (empty < 0) list[2] = label;
+      else list[empty] = label;
+    }
+    onChange({ strengths: list, skip: { ...skip, strengths: false } });
+  };
+
+  const setFaq = (index: number, patch: Partial<StoreFaqDraft>) => {
+    const list = padFaqs(values.faqItems).slice();
+    list[index] = { ...list[index], ...patch };
+    onChange({ faqItems: list, skip: { ...skip, faq: false } });
+  };
+
+  const toggleReserve = (key: StoreFormValues['reserve']) => {
+    onChange({ reserve: values.reserve === key ? '' : key });
+  };
+  const toggleParking = (key: StoreFormValues['parking']) => {
+    onChange({ parking: values.parking === key ? '' : key });
+  };
+
+  /* ── 이동 ─────────────────────────────────────────────────────── */
+
+  const goPrev = () => {
+    if (q === 0) {
+      onBack();
+      return;
+    }
+    setFocused(null);
+    setQ((n) => Math.max(0, n - 1));
+  };
+
+  const goNext = () => {
+    if (q === 0 && !values.name.trim()) {
+      setLocalNameErr(true);
+      return;
+    }
+    setLocalNameErr(false);
+    setFocused(null);
+    if (q < TOTAL_Q - 1) setQ((n) => n + 1);
+  };
+
+  /** 건너뛰기 — 이 질문의 답을 비우고 '건너뜀'으로 표시한 뒤 다음으로. */
+  const skipQuestion = () => {
+    setFocused(null);
+    if (q === 1) {
+      onChange({ products: padProducts([]), menu: '', skip: { ...skip, products: true } });
+    } else if (q === 2) {
+      onChange({ strengths: ['', '', ''], skip: { ...skip, strengths: true } });
+    } else if (q === 3) {
+      onChange({ hours: '', closed: '', reserve: '', parking: '' });
+    } else if (q === 4) {
+      onChange({ faqItems: padFaqs([]), skip: { ...skip, faq: true } });
+    }
+    if (q < TOTAL_Q - 1) setQ((n) => n + 1);
+  };
+
+  const canSkip = q === 1 || q === 2 || q === 3 || q === 4;
+  const hasSkipMark =
+    (q === 1 && skip.products) ||
+    (q === 2 && skip.strengths) ||
+    (q === 4 && skip.faq);
+  const isLast = q === TOTAL_Q - 1;
+  const showNameErr = (nameError || localNameErr) && !values.name.trim();
+
+  /* ── 조각 ─────────────────────────────────────────────────────── */
+
+  const input = (
+    key: string,
+    value: string,
     placeholder: string,
-    options: {
+    onText: (next: string) => void,
+    opts: {
+      label?: string;
       required?: boolean;
-      hint?: string;
       maxLength?: number;
       keyboardType?: 'default' | 'phone-pad';
-      testID: string;
+      testID?: string;
       accessibilityLabel?: string;
-      hasError?: boolean;
-      errorText?: string;
-    }
+      multiline?: boolean;
+    } = {}
   ) => (
     <View style={styles.field}>
-      <View style={styles.labelRow}>
-        <Text style={styles.label}>{label}</Text>
-        <Text style={styles.opt}>{options.required ? '필수' : '선택'}</Text>
-      </View>
+      {opts.label ? (
+        <View style={styles.labelRow}>
+          <Text style={styles.fieldLabel}>{opts.label}</Text>
+          {opts.required ? <Text style={styles.req}>필수</Text> : null}
+        </View>
+      ) : null}
       <TextInput
-        testID={options.testID}
-        accessibilityLabel={options.accessibilityLabel ?? label}
-        style={[
-          styles.input,
-          focused === key && styles.inputFocus,
-          options.hasError && styles.inputError,
-        ]}
-        value={values[key] as string}
-        onChangeText={(next) => {
-          onChange({ [key]: next } as Partial<StoreFormValues>);
-          if (key === 'name' && nameError) onNameErrorClear();
-        }}
+        testID={opts.testID}
+        accessibilityLabel={opts.accessibilityLabel ?? opts.label ?? placeholder}
+        style={[styles.input, focused === key && styles.inputFocus, opts.multiline && styles.inputMulti]}
+        value={value}
+        onChangeText={onText}
         onFocus={() => setFocused(key)}
-        onBlur={() => setFocused((current) => (current === key ? null : current))}
+        onBlur={() => setFocused((cur) => (cur === key ? null : cur))}
         placeholder={placeholder}
         placeholderTextColor={colors.placeholder}
-        keyboardType={options.keyboardType ?? 'default'}
-        maxLength={options.maxLength ?? 60}
+        keyboardType={opts.keyboardType ?? 'default'}
+        maxLength={opts.maxLength ?? 60}
         autoCapitalize="none"
         autoCorrect={false}
+        multiline={opts.multiline}
+        textAlignVertical={opts.multiline ? 'top' : 'center'}
         returnKeyType="done"
       />
-      {options.hasError && options.errorText ? <Text style={styles.hintText}>{options.errorText}</Text> : null}
     </View>
+  );
+
+  const chip = (
+    key: string,
+    label: string,
+    active: boolean,
+    onPress: () => void,
+    testID?: string
+  ) => (
+    <Pressable
+      key={key}
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.chip, active && styles.chipActive, pressed && styles.pressed]}
+    >
+      <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
+    </Pressable>
   );
 
   return (
     <View style={styles.screen}>
-      <FlowHeader stepLabel="02 / 03" onBack={onBack} />
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <FlowHeader stepLabel="01 / 03" onBack={q === 0 ? onBack : goPrev} />
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          testID="v71-interview"
         >
-          <Text
-            style={[styles.headline, { fontSize: headlineSize, lineHeight: headlineLine }]}
-            maxFontSizeMultiplier={HEADLINE_MAX_SCALE}
-            testID="v6-step2-headline"
-          >
-            기본 정보만{'\n'}알려 주세요
-          </Text>
-          <View style={styles.subrow}>
-            <Text
-              style={[styles.subtitle, { fontSize: subSize, lineHeight: subLineHeight }]}
-              maxFontSizeMultiplier={HEADLINE_MAX_SCALE}
-              testID="v6-step2-subtitle"
-            >
-              비워 둔 칸은 알아서{'\n'}깔끔하게 채울게요.
-            </Text>
-            <DirectorCharacter size={52} accessibilityLabel="전담 영업 본부장 캐릭터" testID="v6-step2-director" />
-          </View>
-
-          <View style={styles.form}>
-            {field('name', '가게 이름', '예: 모모네 빵집', {
-              required: true,
-              maxLength: 30,
-              testID: 'v6-name-input',
-              hasError: nameError,
-              errorText: '가게 이름을 적어 주세요.',
-            })}
-            {field('phone', '전화번호', '예: 010-0000-0000', {
-              keyboardType: 'phone-pad',
-              maxLength: 20,
-              testID: 'v6-phone-input',
-            })}
-            {field('intro', '한 줄 소개', introPlaceholder, {
-              maxLength: 60,
-              testID: 'v6-intro-input',
-            })}
-          </View>
-
-          {/* ── 대표 사진 (v6.1) — 접힘 없이 02 화면에 바로 보인다 ───────── */}
-          <View style={styles.photoBlock} testID="v6-photo-block">
-            <View style={styles.labelRow}>
-              <Text style={styles.label}>대표 사진</Text>
-              <Text style={styles.opt}>선택</Text>
+          {/* 진행 막대 — 1/5 ~ 5/5 (진한 하늘색 #1D608B) */}
+          <View style={styles.progressRow} testID="v71-progress">
+            <View style={styles.progressTrack} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: TOTAL_Q, now: q + 1 }}>
+              {Array.from({ length: TOTAL_Q }).map((_, i) => (
+                <View key={i} style={[styles.progressSeg, i <= q && styles.progressSegOn]} />
+              ))}
             </View>
-            <Text style={styles.previewHint} testID="v6-photo-helper">
-              {PHOTO_HELPER}
+            <Text style={styles.progressLabel} testID="v71-progress-label">
+              {q + 1} / {TOTAL_Q}
             </Text>
+          </View>
 
-            <View style={styles.modeRow} accessibilityRole="tablist">
-              {PHOTO_MODES.map((mode) => {
-                const active = photoMode === mode.key;
-                return (
-                  <Pressable
-                    key={mode.key}
-                    testID={`v6-photo-mode-${mode.key}`}
-                    accessibilityRole="button"
-                    accessibilityLabel={`대표 사진 ${mode.label}`}
-                    accessibilityState={{ selected: active }}
-                    onPress={() => chooseMode(mode.key)}
-                    style={({ pressed }) => [
-                      styles.modePill,
-                      active && styles.modePillActive,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text style={[styles.modePillText, active && styles.modePillTextActive]}>
-                      {mode.label}
-                    </Text>
-                  </Pressable>
-                );
+          <Text
+            style={[styles.title, { fontSize: titleSize, lineHeight: titleLine }]}
+            maxFontSizeMultiplier={HEADLINE_MAX_SCALE}
+            testID="v71-question-title"
+          >
+            {QUESTION_TITLES[q]}
+          </Text>
+
+          {/* 진한 하늘색 양복 본부장 + 짧은 한 줄 */}
+          <View style={styles.directorRow}>
+            <DirectorCharacter size={62} accessibilityLabel="전담 영업 본부장 캐릭터" testID="v71-director" />
+            <View style={styles.speech}>
+              <Text style={styles.speechText} testID="v71-director-line">
+                {DIRECTOR_LINES[q]}
+              </Text>
+            </View>
+          </View>
+
+          {/* ── 1/5 기본 정보 ─────────────────────────────────────── */}
+          {q === 0 ? (
+            <View style={styles.block} testID="v71-q1">
+              <View style={styles.field}>
+                <View style={styles.labelRow}>
+                  <Text style={styles.fieldLabel}>가게 이름</Text>
+                  <Text style={styles.req}>필수</Text>
+                </View>
+                <TextInput
+                  testID="v6-name-input"
+                  accessibilityLabel="가게 이름"
+                  style={[styles.input, focused === 'name' && styles.inputFocus, showNameErr && styles.inputError]}
+                  value={values.name}
+                  onChangeText={(next) => {
+                    onChange({ name: next });
+                    if (localNameErr) setLocalNameErr(false);
+                    if (nameError) onNameErrorClear();
+                  }}
+                  onFocus={() => setFocused('name')}
+                  onBlur={() => setFocused((cur) => (cur === 'name' ? null : cur))}
+                  placeholder="예: 지니네 뼈해장국"
+                  placeholderTextColor={colors.placeholder}
+                  maxLength={30}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  returnKeyType="done"
+                />
+                {showNameErr ? (
+                  <Text style={styles.errorHint} testID="v6-name-error">
+                    가게 이름을 적어 주세요.
+                  </Text>
+                ) : null}
+              </View>
+
+              <View style={styles.field}>
+                <View style={styles.labelRow}>
+                  <Text style={styles.fieldLabel}>어떤 가게인가요?</Text>
+                  <Text style={styles.opt}>칩을 누르거나 직접 적어 주세요</Text>
+                </View>
+                <View style={styles.chipRow}>
+                  {KIND_CHIPS.map((label) =>
+                    chip(`kind-${label}`, label, values.kind.trim() === label, () => onChange({ kind: values.kind.trim() === label ? '' : label }), `v71-kind-${label}`)
+                  )}
+                </View>
+                {input('kind', values.kind, '예: 한식당 · 미용실 · 세탁소', (next) => onChange({ kind: next }), {
+                  testID: 'v6-kind-input',
+                  accessibilityLabel: '업종 직접 입력',
+                  maxLength: 30,
+                })}
+              </View>
+
+              {input('addr', values.addr, '예: 천안시 서북구 동네길 12', (next) => onChange({ addr: next }), {
+                label: '주소 / 지역',
+                testID: 'v6-addr-input',
+                maxLength: 60,
+              })}
+              {input('phone', values.phone, '예: 010-0000-0000', (next) => onChange({ phone: next }), {
+                label: '전화번호',
+                testID: 'v6-phone-input',
+                keyboardType: 'phone-pad',
+                maxLength: 20,
               })}
             </View>
+          ) : null}
 
-            {photoMode === 'upload' ? (
-              values.photo ? (
-                <View style={styles.previewRow} testID="v6-photo-custom-preview">
-                  <Image source={{ uri: values.photo }} style={styles.photoThumb} resizeMode="cover" />
-                  <View style={styles.previewCol}>
-                    <Text style={styles.previewTitle}>내 사진이 들어갑니다</Text>
-                    <Text style={styles.previewHint}>광고페이지 맨 위에 크게 보여요.</Text>
-                    <View style={styles.actionRow}>
-                      <Pressable
-                        testID="v6-photo-gallery"
-                        accessibilityRole="button"
-                        accessibilityLabel="사진 바꾸기 — 갤러리에서 고르기"
-                        onPress={() => void pickFromGallery()}
-                        style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]}
-                      >
-                        <Text style={styles.actionBtnText}>바꾸기</Text>
-                      </Pressable>
-                      <Pressable
-                        testID="v6-photo-clear"
-                        accessibilityRole="button"
-                        accessibilityLabel="사진 지우기"
-                        onPress={clearPhoto}
-                        style={({ pressed }) => [styles.clearBtn, pressed && styles.pressed]}
-                      >
-                        <Text style={styles.clearBtnText}>지우기</Text>
-                      </Pressable>
-                    </View>
-                  </View>
-                </View>
-              ) : (
-                <View style={styles.customEmpty}>
-                  <View style={styles.actionRow}>
-                    <Pressable
-                      testID="v6-photo-gallery"
-                      accessibilityRole="button"
-                      accessibilityLabel="갤러리에서 고르기"
-                      onPress={() => void pickFromGallery()}
-                      style={({ pressed }) => [styles.actionBtn, styles.actionBtnGrow, pressed && styles.pressed]}
-                    >
-                      <Ionicons name="images-outline" size={18} color={colors.text} />
-                      <Text style={styles.actionBtnText}>갤러리에서 고르기</Text>
-                    </Pressable>
-                    <Pressable
-                      testID="v6-photo-camera"
-                      accessibilityRole="button"
-                      accessibilityLabel="카메라로 찍기"
-                      onPress={() => void takeWithCamera()}
-                      style={({ pressed }) => [styles.actionBtn, styles.actionBtnGrow, pressed && styles.pressed]}
-                    >
-                      <Ionicons name="camera-outline" size={18} color={colors.text} />
-                      <Text style={styles.actionBtnText}>카메라로 찍기</Text>
-                    </Pressable>
-                  </View>
-                  <Text style={styles.previewHint}>
-                    사진은 자동으로 가볍게 줄여서(긴 변 1200px 이하) 넣어요. 고르지 않으면 글자형으로
-                    깔끔하게 만듭니다.
-                  </Text>
-                </View>
-              )
-            ) : null}
-
-            {photoMode === 'none' ? (
-              <Text style={styles.previewHint} testID="v6-photo-none-hint">
-                사진 없이 글자만으로 깔끔한 광고페이지를 만듭니다.
+          {/* ── 2/5 대표 상품/서비스 ───────────────────────────────── */}
+          {q === 1 ? (
+            <View style={styles.block} testID="v71-q2">
+              <Text style={styles.help}>
+                이름만 적어도 돼요. 가격·특징은 아는 만큼만 적어 주세요.
               </Text>
-            ) : null}
-
-            {photoBusy ? <Text style={styles.previewHint}>사진을 줄이는 중…</Text> : null}
-            {photoError ? (
-              <Text style={styles.hintText} testID="v6-photo-error">
-                {photoError}
-              </Text>
-            ) : null}
-          </View>
-
-          <View style={styles.moreWrap}>
-            <Pressable
-              testID="v6-more-toggle"
-              accessibilityRole="button"
-              accessibilityLabel="영업시간, 강점, 자주 묻는 질문 더 넣기"
-              accessibilityState={{ expanded: moreOpen }}
-              onPress={() => setMoreOpen((open) => !open)}
-              style={({ pressed }) => [styles.moreToggle, pressed && styles.pressed]}
-            >
-              <Text style={styles.moreLabel}>영업시간 · 강점 · 자주 묻는 질문 더 넣기</Text>
-              <Ionicons
-                name="chevron-down"
-                size={20}
-                color={moreOpen ? colors.accent : colors.text}
-                style={[styles.chev, moreOpen && styles.chevOpen]}
-              />
-            </Pressable>
-            {moreOpen ? (
-              <View style={styles.morePanel} testID="v6-more-panel">
-                {field('kind', '업종', '예: 베이커리 · 한식당 · 카페', {
-                  maxLength: 30,
-                  testID: 'v6-kind-input',
-                })}
-                {field('addr', '주소', '예: 동네 골목길 12', {
-                  maxLength: 60,
-                  testID: 'v6-addr-input',
-                })}
-                {field('hours', '영업시간', '예: 매일 09:00 – 19:00', {
-                  maxLength: 40,
-                  testID: 'v6-hours-input',
-                })}
-                {field('menu', '대표 메뉴', menuPlaceholder, {
-                  maxLength: 60,
-                  testID: 'v6-menu-input',
-                })}
-
-                {/* v6.2.1 — 가게 강점 3줄: 비워 둔 줄은 업종 기본 문구로 채워진다 */}
-                <View style={styles.field} testID="v6-strengths-block">
-                  <View style={styles.labelRow}>
-                    <Text style={styles.label}>가게 강점 3줄</Text>
-                    <Text style={styles.opt}>선택</Text>
+              {products.map((item, index) => (
+                <View key={index} style={styles.productCard} testID={`v71-product-${index + 1}`}>
+                  <View style={styles.productHead}>
+                    <Text style={styles.productNo}>{`0${index + 1}`}</Text>
+                    {products.length > 3 ? (
+                      <Pressable
+                        testID={`v71-product-remove-${index + 1}`}
+                        accessibilityRole="button"
+                        accessibilityLabel={`상품 ${index + 1} 지우기`}
+                        onPress={() => removeProductRow(index)}
+                        hitSlop={8}
+                        style={({ pressed }) => [styles.rowRemove, pressed && styles.pressed]}
+                      >
+                        <Ionicons name="close" size={16} color={colors.textMuted} />
+                      </Pressable>
+                    ) : null}
                   </View>
-                  {[0, 1, 2].map((index) => (
+                  <TextInput
+                    testID={`v71-product-name-${index + 1}`}
+                    accessibilityLabel={`대표 상품 ${index + 1} 이름`}
+                    style={[styles.input, styles.productInput, focused === `pn-${index}` && styles.inputFocus]}
+                    value={item.name}
+                    onChangeText={(next) => setProduct(index, { name: next })}
+                    onFocus={() => setFocused(`pn-${index}`)}
+                    onBlur={() => setFocused((cur) => (cur === `pn-${index}` ? null : cur))}
+                    placeholder={pPlace.name}
+                    placeholderTextColor={colors.placeholder}
+                    maxLength={24}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    returnKeyType="next"
+                  />
+                  <View style={styles.productRow}>
                     <TextInput
-                      key={index}
-                      testID={`v6-strength-input-${index + 1}`}
-                      accessibilityLabel={`가게 강점 ${index + 1}`}
-                      style={[
-                        styles.input,
-                        styles.strengthInput,
-                        focusedStrength === index && styles.inputFocus,
-                      ]}
-                      value={values.strengths[index] ?? ''}
-                      onChangeText={(next) => {
-                        const list = [
-                          values.strengths[0] ?? '',
-                          values.strengths[1] ?? '',
-                          values.strengths[2] ?? '',
-                        ];
-                        list[index] = next;
-                        onChange({ strengths: list });
-                      }}
-                      onFocus={() => setFocusedStrength(index)}
-                      onBlur={() => setFocusedStrength((current) => (current === index ? null : current))}
-                      placeholder={toneDefaults.strengths[index]}
+                      testID={`v71-product-price-${index + 1}`}
+                      accessibilityLabel={`대표 상품 ${index + 1} 가격`}
+                      style={[styles.input, styles.productPrice, focused === `pp-${index}` && styles.inputFocus]}
+                      value={item.price}
+                      onChangeText={(next) => setProduct(index, { price: next })}
+                      onFocus={() => setFocused(`pp-${index}`)}
+                      onBlur={() => setFocused((cur) => (cur === `pp-${index}` ? null : cur))}
+                      placeholder={pPlace.price}
                       placeholderTextColor={colors.placeholder}
-                      maxLength={40}
+                      maxLength={16}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      returnKeyType="next"
+                    />
+                    <TextInput
+                      testID={`v71-product-note-${index + 1}`}
+                      accessibilityLabel={`대표 상품 ${index + 1} 한 줄 특징`}
+                      style={[styles.input, styles.productNote, focused === `pt-${index}` && styles.inputFocus]}
+                      value={item.note}
+                      onChangeText={(next) => setProduct(index, { note: next })}
+                      onFocus={() => setFocused(`pt-${index}`)}
+                      onBlur={() => setFocused((cur) => (cur === `pt-${index}` ? null : cur))}
+                      placeholder={pPlace.note}
+                      placeholderTextColor={colors.placeholder}
+                      maxLength={20}
                       autoCapitalize="none"
                       autoCorrect={false}
                       returnKeyType="done"
                     />
-                  ))}
-                  <Text style={styles.helperNeutral}>
-                    비워 두면 업종에 맞는 기본 문구가 들어가요. 틀린 것만 고쳐 주세요.
-                  </Text>
-                </View>
-
-                {/* v6.2.1 — 예약 가능? · 주차 가능? 원터치 칩 */}
-                <View style={styles.field} testID="v6-reserve-block">
-                  <View style={styles.labelRow}>
-                    <Text style={styles.label}>예약 가능?</Text>
-                    <Text style={styles.opt}>선택</Text>
-                  </View>
-                  <View style={styles.chipRow} accessibilityRole="radiogroup" accessibilityLabel="예약 가능?">
-                    {RESERVE_CHOICES.map((choice) => {
-                      const active = values.reserve === choice.key;
-                      return (
-                        <Pressable
-                          key={choice.key || 'none'}
-                          testID={`v6-reserve-${choice.key || 'none'}`}
-                          accessibilityRole="button"
-                          accessibilityLabel={`예약 ${choice.label}`}
-                          accessibilityState={{ selected: active }}
-                          aria-selected={active}
-                          onPress={() => onChange({ reserve: choice.key })}
-                          style={({ pressed }) => [
-                            styles.chip,
-                            active && styles.chipActive,
-                            pressed && styles.pressed,
-                          ]}
-                        >
-                          <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                            {choice.label}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
                   </View>
                 </View>
+              ))}
+              {products.length < 6 ? (
+                <Pressable
+                  testID="v71-product-add"
+                  accessibilityRole="button"
+                  accessibilityLabel="대표 상품 한 줄 더 추가"
+                  onPress={addProductRow}
+                  style={({ pressed }) => [styles.addBtn, pressed && styles.pressed]}
+                >
+                  <Ionicons name="add" size={18} color={colors.accent} />
+                  <Text style={styles.addBtnText}>한 줄 더 추가</Text>
+                </Pressable>
+              ) : null}
+              <Text style={styles.note}>
+                여기 적은 상품과 가격만 광고페이지에 들어가요. 안 적은 건 지어내지 않아요.
+              </Text>
+            </View>
+          ) : null}
 
-                <View style={styles.field} testID="v6-parking-block">
-                  <View style={styles.labelRow}>
-                    <Text style={styles.label}>주차 가능?</Text>
-                    <Text style={styles.opt}>선택</Text>
-                  </View>
-                  <View style={styles.chipRow} accessibilityRole="radiogroup" accessibilityLabel="주차 가능?">
-                    {PARKING_CHOICES.map((choice) => {
-                      const active = values.parking === choice.key;
-                      return (
-                        <Pressable
-                          key={choice.key || 'none'}
-                          testID={`v6-parking-${choice.key || 'none'}`}
-                          accessibilityRole="button"
-                          accessibilityLabel={`주차 ${choice.label}`}
-                          accessibilityState={{ selected: active }}
-                          aria-selected={active}
-                          onPress={() => onChange({ parking: choice.key })}
-                          style={({ pressed }) => [
-                            styles.chip,
-                            active && styles.chipActive,
-                            pressed && styles.pressed,
-                          ]}
-                        >
-                          <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                            {choice.label}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </View>
+          {/* ── 3/5 진짜 강점 & 약속 ───────────────────────────────── */}
+          {q === 2 ? (
+            <View style={styles.block} testID="v71-q3">
+              <Text style={styles.help}>칩을 누르면 아래 칸에 들어가요. 직접 적어도 돼요.</Text>
+              <View style={styles.chipRow}>
+                {strengthChips.map((label) =>
+                  chip(
+                    `st-${label}`,
+                    label,
+                    values.strengths.some((s) => s.trim() === label),
+                    () => toggleStrengthChip(label),
+                    `v71-strength-chip-${label}`
+                  )
+                )}
+              </View>
+              {[0, 1, 2].map((index) => (
+                <TextInput
+                  key={index}
+                  testID={`v71-strength-${index + 1}`}
+                  accessibilityLabel={`진짜 강점 ${index + 1}`}
+                  style={[styles.input, styles.strengthInput, focused === `st-${index}` && styles.inputFocus]}
+                  value={values.strengths[index] ?? ''}
+                  onChangeText={(next) => setStrength(index, next)}
+                  onFocus={() => setFocused(`st-${index}`)}
+                  onBlur={() => setFocused((cur) => (cur === `st-${index}` ? null : cur))}
+                  placeholder={index < 2 ? `예: ${strengthPlaceholders[index]}` : '예: 세 번째 강점 (선택)'}
+                  placeholderTextColor={colors.placeholder}
+                  maxLength={40}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  returnKeyType="done"
+                />
+              ))}
+              <Text style={styles.note}>
+                가짜 후기·별점은 넣지 않아요. 사장님이 아는 진짜 강점만 적어 주세요.
+              </Text>
+            </View>
+          ) : null}
 
-                {/* v6.2.1 — 한 줄 자주 묻는 안내: 업종별 질문의 답으로 들어간다 */}
-                <View style={styles.field} testID="v6-extra-faq-block">
-                  <View style={styles.labelRow}>
-                    <Text style={styles.label}>자주 묻는 질문 한 줄</Text>
-                    <Text style={styles.opt}>선택</Text>
-                  </View>
+          {/* ── 4/5 손님 이용 안내 ─────────────────────────────────── */}
+          {q === 3 ? (
+            <View style={styles.block} testID="v71-q4">
+              <Text style={styles.fieldLabel}>영업시간</Text>
+              <View style={styles.chipRow}>
+                {HOURS_CHIPS.map((label) =>
+                  chip(`hours-${label}`, label, values.hours.trim() === label, () => onChange({ hours: values.hours.trim() === label ? '' : label }), `v71-hours-${label}`)
+                )}
+              </View>
+              {input('hours', values.hours, '예: 매일 09:00 – 21:00', (next) => onChange({ hours: next }), {
+                testID: 'v6-hours-input',
+                accessibilityLabel: '영업시간 직접 입력',
+                maxLength: 40,
+              })}
+
+              <Text style={[styles.fieldLabel, styles.fieldLabelGap]}>휴무</Text>
+              <View style={styles.chipRow}>
+                {CLOSED_CHIPS.map((label) =>
+                  chip(`closed-${label}`, label, values.closed.trim() === label, () => onChange({ closed: values.closed.trim() === label ? '' : label }), `v71-closed-${label}`)
+                )}
+              </View>
+              {input('closed', values.closed, '예: 월요일 휴무', (next) => onChange({ closed: next }), {
+                testID: 'v71-closed-input',
+                accessibilityLabel: '휴무 직접 입력',
+                maxLength: 24,
+              })}
+
+              <Text style={[styles.fieldLabel, styles.fieldLabelGap]}>예약</Text>
+              <View style={styles.chipRow} accessibilityRole="radiogroup" accessibilityLabel="예약 가능?">
+                {RESERVE_CHIPS.map((choice) =>
+                  chip(`reserve-${choice.key}`, choice.label, values.reserve === choice.key, () => toggleReserve(choice.key), `v6-reserve-${choice.key}`)
+                )}
+              </View>
+
+              <Text style={[styles.fieldLabel, styles.fieldLabelGap]}>주차</Text>
+              <View style={styles.chipRow} accessibilityRole="radiogroup" accessibilityLabel="주차 가능?">
+                {PARKING_CHIPS.map((choice) =>
+                  chip(`parking-${choice.key}`, choice.label, values.parking === choice.key, () => toggleParking(choice.key), `v6-parking-${choice.key}`)
+                )}
+              </View>
+              <Text style={styles.note}>
+                고른 것만 광고페이지에 보여요. 안 고르면 그 안내는 숨겨요.
+              </Text>
+            </View>
+          ) : null}
+
+          {/* ── 5/5 FAQ 3개 + 사진 방식 ─────────────────────────────── */}
+          {q === 4 ? (
+            <View style={styles.block} testID="v71-q5">
+              <Text style={styles.help}>손님이 자주 묻는 질문 3개에 사장님의 답을 적어 주세요.</Text>
+              {faqItems.map((item, index) => (
+                <View key={index} style={styles.faqCard} testID={`v71-faq-${index + 1}`}>
+                  <Text style={styles.faqLabel}>{`질문 ${index + 1}`}</Text>
                   <TextInput
-                    testID="v6-extra-faq-input"
-                    accessibilityLabel="자주 묻는 질문 한 줄"
-                    style={[styles.input, styles.extraFaqInput]}
-                    value={values.extraFaq}
-                    onChangeText={(next) => onChange({ extraFaq: next })}
-                    placeholder={toneDefaults.extraFaqPlaceholder}
+                    testID={`v71-faq-q-${index + 1}`}
+                    accessibilityLabel={`자주 묻는 질문 ${index + 1}`}
+                    style={[styles.input, focused === `fq-${index}` && styles.inputFocus]}
+                    value={item.q}
+                    onChangeText={(next) => setFaq(index, { q: next })}
+                    onFocus={() => setFocused(`fq-${index}`)}
+                    onBlur={() => setFocused((cur) => (cur === `fq-${index}` ? null : cur))}
+                    placeholder={
+                      index === 0
+                        ? '예: 미리 예약할 수 있나요?'
+                        : index === 1
+                          ? '예: 주차가 가능한가요?'
+                          : '예: 포장도 되나요?'
+                    }
                     placeholderTextColor={colors.placeholder}
-                    maxLength={120}
+                    maxLength={80}
                     autoCapitalize="none"
                     autoCorrect={false}
-                    returnKeyType="done"
+                    returnKeyType="next"
                   />
-                  <Text style={styles.helperNeutral}>
-                    「{toneDefaults.faqQuestion}」 답변으로 들어가요.
-                  </Text>
+                  <TextInput
+                    testID={`v71-faq-a-${index + 1}`}
+                    accessibilityLabel={`자주 묻는 질문 ${index + 1} 답`}
+                    style={[styles.input, styles.inputMulti, focused === `fa-${index}` && styles.inputFocus]}
+                    value={item.a}
+                    onChangeText={(next) => setFaq(index, { a: next })}
+                    onFocus={() => setFocused(`fa-${index}`)}
+                    onBlur={() => setFocused((cur) => (cur === `fa-${index}` ? null : cur))}
+                    placeholder="예: 네, 전화로 미리 말씀해 주시면 준비해 드려요."
+                    placeholderTextColor={colors.placeholder}
+                    maxLength={300}
+                    multiline
+                    textAlignVertical="top"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                  />
                 </View>
+              ))}
+              <Text style={styles.note}>
+                질문과 답을 둘 다 적은 것만 들어가요. 비워 둔 질문은 지어내지 않아요.
+              </Text>
+
+              {/* 사진 방식 — ① 글자형(기본) / ② 내 사진 올리기형 (업종 기본 사진 0) */}
+              <View style={styles.photoBlock} testID="v6-photo-block">
+                <Text style={styles.fieldLabel}>사진 방식</Text>
+                <Text style={styles.photoHint} testID="v6-photo-helper">
+                  {PHOTO_HELPER}
+                </Text>
+                <View style={styles.modeRow} accessibilityRole="tablist">
+                  {PHOTO_MODES.map((mode) => {
+                    const active = photoMode === mode.key;
+                    return (
+                      <Pressable
+                        key={mode.key}
+                        testID={`v6-photo-mode-${mode.key}`}
+                        accessibilityRole="button"
+                        accessibilityLabel={`대표 사진 ${mode.label}`}
+                        accessibilityState={{ selected: active }}
+                        onPress={() => chooseMode(mode.key)}
+                        style={({ pressed }) => [styles.modePill, active && styles.modePillActive, pressed && styles.pressed]}
+                      >
+                        <Text style={[styles.modePillText, active && styles.modePillTextActive]}>{mode.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                {photoMode === 'upload' ? (
+                  values.photo ? (
+                    <View style={styles.previewRow} testID="v6-photo-custom-preview">
+                      <Image source={{ uri: values.photo }} style={styles.photoThumb} resizeMode="cover" />
+                      <View style={styles.previewCol}>
+                        <Text style={styles.previewTitle}>내 사진이 들어갑니다</Text>
+                        <Text style={styles.photoHint}>광고페이지 맨 위에 크게 보여요.</Text>
+                        <View style={styles.actionRow}>
+                          <Pressable
+                            testID="v6-photo-gallery"
+                            accessibilityRole="button"
+                            accessibilityLabel="사진 바꾸기 — 갤러리에서 고르기"
+                            onPress={() => void pickFromGallery()}
+                            style={({ pressed }) => [styles.actionBtn, pressed && styles.pressed]}
+                          >
+                            <Text style={styles.actionBtnText}>바꾸기</Text>
+                          </Pressable>
+                          <Pressable
+                            testID="v6-photo-clear"
+                            accessibilityRole="button"
+                            accessibilityLabel="사진 지우기"
+                            onPress={clearPhoto}
+                            style={({ pressed }) => [styles.clearBtn, pressed && styles.pressed]}
+                          >
+                            <Text style={styles.clearBtnText}>지우기</Text>
+                          </Pressable>
+                        </View>
+                      </View>
+                    </View>
+                  ) : (
+                    <View style={styles.customEmpty}>
+                      <View style={styles.actionRow}>
+                        <Pressable
+                          testID="v6-photo-gallery"
+                          accessibilityRole="button"
+                          accessibilityLabel="갤러리에서 고르기"
+                          onPress={() => void pickFromGallery()}
+                          style={({ pressed }) => [styles.actionBtn, styles.actionBtnGrow, pressed && styles.pressed]}
+                        >
+                          <Ionicons name="images-outline" size={18} color={colors.text} />
+                          <Text style={styles.actionBtnText}>갤러리에서 고르기</Text>
+                        </Pressable>
+                        <Pressable
+                          testID="v6-photo-camera"
+                          accessibilityRole="button"
+                          accessibilityLabel="카메라로 찍기"
+                          onPress={() => void takeWithCamera()}
+                          style={({ pressed }) => [styles.actionBtn, styles.actionBtnGrow, pressed && styles.pressed]}
+                        >
+                          <Ionicons name="camera-outline" size={18} color={colors.text} />
+                          <Text style={styles.actionBtnText}>카메라로 찍기</Text>
+                        </Pressable>
+                      </View>
+                      <Text style={styles.photoHint}>
+                        사진은 자동으로 가볍게 줄여서(긴 변 1200px 이하) 넣어요. 고르지 않으면 글자형으로
+                        깔끔하게 만듭니다.
+                      </Text>
+                    </View>
+                  )
+                ) : (
+                  <Text style={styles.photoHint} testID="v6-photo-none-hint">
+                    사진 없이 글자만으로 깔끔한 광고페이지를 만듭니다.
+                  </Text>
+                )}
+                {photoBusy ? <Text style={styles.photoHint}>사진을 줄이는 중…</Text> : null}
+                {photoError ? (
+                  <Text style={styles.errorHint} testID="v6-photo-error">
+                    {photoError}
+                  </Text>
+                ) : null}
               </View>
-            ) : null}
-          </View>
+            </View>
+          ) : null}
 
           {error ? (
             <Text style={styles.error} testID="v6-form-error">
@@ -655,16 +901,62 @@ export function SalesFlowStepTwo({
             </Text>
           ) : null}
 
-          <Pressable
-            testID="v6-submit"
-            accessibilityRole="button"
-            accessibilityLabel={editing ? '광고페이지 다시 만들기' : '광고페이지 만들기'}
-            onPress={onSubmit}
-            style={({ pressed }) => [styles.primaryBtn, styles.submit, pressed && styles.pressed]}
-          >
-            <Text style={styles.primaryLabel}>{editing ? '광고페이지 다시 만들기' : '광고페이지 만들기'}</Text>
-            <Ionicons name="arrow-forward" size={19} color={colors.onAccent} />
-          </Pressable>
+          {/* ── 이전 / 다음(마지막은 광고페이지 만들기) ─────────────── */}
+          {hasSkipMark ? (
+            <Text style={styles.skipMark} testID="v71-skip-mark">
+              이 질문은 건너뛰었어요. 광고페이지에서 지어내지 않고 빼 둡니다.
+            </Text>
+          ) : null}
+          <View style={styles.navRow}>
+            <Pressable
+              testID="v71-prev"
+              accessibilityRole="button"
+              accessibilityLabel={q === 0 ? '첫 화면으로' : '이전 질문'}
+              onPress={goPrev}
+              style={({ pressed }) => [styles.prevBtn, pressed && styles.pressed]}
+            >
+              <Ionicons name="chevron-back" size={18} color={colors.text} />
+              <Text style={styles.prevLabel}>{q === 0 ? '그만두기' : '이전'}</Text>
+            </Pressable>
+            {isLast ? (
+              <Pressable
+                testID="v6-submit"
+                accessibilityRole="button"
+                accessibilityLabel={editing ? '광고페이지 다시 만들기' : '광고페이지 만들기'}
+                onPress={onSubmit}
+                style={({ pressed }) => [styles.nextBtn, pressed && styles.pressed]}
+              >
+                <Text style={styles.nextLabel}>{editing ? '광고페이지 다시 만들기' : '광고페이지 만들기'}</Text>
+                <Ionicons name="arrow-forward" size={18} color={colors.onAccent} />
+              </Pressable>
+            ) : (
+              <Pressable
+                testID="v71-next"
+                accessibilityRole="button"
+                accessibilityLabel="다음 질문"
+                onPress={goNext}
+                style={({ pressed }) => [styles.nextBtn, pressed && styles.pressed]}
+              >
+                <Text style={styles.nextLabel}>다음</Text>
+                <Ionicons name="arrow-forward" size={18} color={colors.onAccent} />
+              </Pressable>
+            )}
+          </View>
+          {canSkip && !isLast ? (
+            <Pressable
+              testID="v71-skip"
+              accessibilityRole="button"
+              accessibilityLabel="이 질문 건너뛰기"
+              onPress={skipQuestion}
+              hitSlop={8}
+              style={({ pressed }) => [styles.skipBtn, pressed && styles.pressed]}
+            >
+              <Text style={styles.skipText}>이 질문 건너뛰기</Text>
+            </Pressable>
+          ) : null}
+          {q === 0 ? (
+            <Text style={styles.stepHelp}>다음에서 대표 메뉴·강점·이용 안내·FAQ를 이어서 물어봐요. 다섯 질문이면 끝나요.</Text>
+          ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -674,30 +966,41 @@ export function SalesFlowStepTwo({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-  content: { paddingHorizontal: 28, paddingBottom: 40 },
-  headline: { ...v6Type.headline, marginTop: 32 },
-  subrow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    marginTop: 12,
+  content: { paddingHorizontal: 28, paddingBottom: 44 },
+  progressRow: { marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  progressTrack: { flex: 1, flexDirection: 'row', gap: 4 },
+  progressSeg: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.border },
+  progressSegOn: { backgroundColor: colors.accent },
+  progressLabel: {
+    fontFamily: fonts.sansBold,
+    fontSize: 13,
+    letterSpacing: 0.2,
+    color: colors.accent,
+    minWidth: 30,
+    textAlign: 'right',
   },
-  subtitle: { ...v6Type.subtitle, flex: 1 },
-  form: { marginTop: 14 },
-  field: { marginTop: 15 },
-  labelRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  label: v6Type.label,
-  opt: {
-    fontFamily: fonts.sans,
-    fontSize: 14,
-    fontWeight: '500',
-    color: colors.textMuted,
+  title: { ...v6Type.headline, marginTop: 16, letterSpacing: -0.6 },
+  directorRow: { marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  speech: {
+    flex: 1,
+    minWidth: 0,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: colors.band,
   },
+  speechText: { fontFamily: fonts.sansBold, fontSize: 15, lineHeight: 22, letterSpacing: -0.2, color: colors.text },
+  block: { marginTop: 16 },
+  field: { marginTop: 14 },
+  labelRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' },
+  fieldLabel: { fontFamily: fonts.sansBold, fontSize: 18, lineHeight: 26, letterSpacing: -0.2, color: colors.text },
+  fieldLabelGap: { marginTop: 18 },
+  req: { fontFamily: fonts.sansBold, fontSize: 12.5, color: colors.accent, letterSpacing: 0.2 },
+  opt: { fontFamily: fonts.sans, fontSize: 13, color: colors.textMuted },
   input: {
-    height: 54,
+    height: 52,
     marginTop: 8,
-    paddingHorizontal: 16,
+    paddingHorizontal: 15,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.borderStrong,
@@ -707,57 +1010,85 @@ const styles = StyleSheet.create({
     color: colors.text,
     ...noFocusRing,
   },
-  inputFocus: {
-    borderColor: colors.accent,
-    backgroundColor: colors.surface,
-  },
+  inputMulti: { height: 88, paddingTop: 12, paddingBottom: 12 },
+  inputFocus: { borderColor: colors.accent, backgroundColor: colors.surface },
   inputError: { borderColor: colors.danger },
-  hintText: {
-    marginTop: 8,
-    marginLeft: 2,
-    fontFamily: fonts.sans,
-    fontSize: 13.5,
-    lineHeight: 20,
-    color: colors.danger,
-  },
-  photoBlock: { marginTop: 26 },
-  modeRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  modePill: {
-    height: 42,
-    paddingHorizontal: 16,
+  errorHint: { marginTop: 8, fontFamily: fonts.sans, fontSize: 13.5, lineHeight: 20, color: colors.danger },
+  help: { fontFamily: fonts.sans, fontSize: 14.5, lineHeight: 21, color: colors.textMuted, marginBottom: 2 },
+  note: { marginTop: 12, fontFamily: fonts.sans, fontSize: 13, lineHeight: 19, color: colors.textMuted },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  chip: {
+    minHeight: 40,
+    paddingHorizontal: 13,
+    paddingVertical: 6,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: colors.borderStrong,
-    backgroundColor: 'transparent',
+    backgroundColor: colors.field,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modePillActive: {
+  chipActive: { borderColor: colors.accent, backgroundColor: colors.accent },
+  chipText: { fontFamily: fonts.sansBold, fontSize: 14, letterSpacing: -0.2, color: colors.text },
+  chipTextActive: { color: colors.onAccent },
+  productCard: {
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.field,
+  },
+  productHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 18 },
+  productNo: { fontFamily: fonts.sansBold, fontSize: 12.5, letterSpacing: 0.4, color: colors.textMuted },
+  rowRemove: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+  productInput: { marginTop: 4 },
+  productRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  productPrice: { marginTop: 0, flex: 0.8, minWidth: 0 },
+  productNote: { marginTop: 0, flex: 1.4, minWidth: 0 },
+  addBtn: {
+    marginTop: 12,
+    height: 46,
+    borderRadius: 8,
+    borderWidth: 1,
     borderColor: colors.accent,
-    backgroundColor: colors.accent,
+    borderStyle: 'dashed',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
   },
-  modePillText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 15,
-    letterSpacing: -0.2,
-    color: colors.text,
+  addBtnText: { fontFamily: fonts.sansBold, fontSize: 14.5, color: colors.accent },
+  strengthInput: { marginTop: 10 },
+  faqCard: {
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.field,
   },
+  faqLabel: { fontFamily: fonts.sansBold, fontSize: 13, letterSpacing: 0.2, color: colors.textMuted },
+  photoBlock: { marginTop: 24 },
+  photoHint: { marginTop: 6, fontFamily: fonts.sans, fontSize: 13.5, lineHeight: 20, color: colors.textMuted },
+  modeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  modePill: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.field,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modePillActive: { borderColor: colors.accent, backgroundColor: colors.accent },
+  modePillText: { fontFamily: fonts.sansBold, fontSize: 14.5, letterSpacing: -0.2, color: colors.text },
   modePillTextActive: { color: colors.onAccent },
   previewRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 14 },
   previewCol: { flex: 1, minWidth: 0 },
-  previewTitle: {
-    fontFamily: fonts.sansBold,
-    fontSize: 15.5,
-    letterSpacing: -0.2,
-    color: colors.text,
-  },
-  previewHint: {
-    marginTop: 4,
-    fontFamily: fonts.sans,
-    fontSize: 13.5,
-    lineHeight: 20,
-    color: colors.textMuted,
-  },
+  previewTitle: { fontFamily: fonts.sansBold, fontSize: 15.5, letterSpacing: -0.2, color: colors.text },
   photoThumb: {
     width: 76,
     height: 76,
@@ -781,85 +1112,39 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   actionBtnGrow: { flexGrow: 1, flexBasis: 140 },
-  actionBtnText: {
-    fontFamily: fonts.sansBold,
-    fontSize: 15,
-    letterSpacing: -0.2,
-    color: colors.text,
-  },
-  clearBtn: {
-    minHeight: 44,
-    paddingHorizontal: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  actionBtnText: { fontFamily: fonts.sansBold, fontSize: 15, letterSpacing: -0.2, color: colors.text },
+  clearBtn: { minHeight: 44, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
   clearBtnText: { fontFamily: fonts.sans, fontSize: 14.5, color: colors.textMuted },
-  moreWrap: {
-    marginTop: 22,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: colors.divider,
-  },
-  moreToggle: {
-    height: 51,
-    paddingHorizontal: 2,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  moreLabel: {
-    fontFamily: fonts.sans,
-    fontSize: 17,
-    fontWeight: '500',
-    letterSpacing: -0.17,
-    color: colors.text,
-  },
-  chev: { transform: [{ rotate: '0deg' }] },
-  chevOpen: { transform: [{ rotate: '180deg' }] },
-  morePanel: { paddingTop: 2, paddingBottom: 22 },
-  strengthInput: { marginTop: 8 },
-  extraFaqInput: { marginTop: 8, fontSize: 16 },
-  helperNeutral: {
-    marginTop: 7,
-    marginLeft: 2,
-    fontFamily: fonts.sans,
-    fontSize: 13.5,
-    lineHeight: 20,
-    color: colors.textMuted,
-  },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
-  chip: {
-    minHeight: 42,
-    paddingHorizontal: 13,
-    borderRadius: 999,
+  skipMark: { marginTop: 14, fontFamily: fonts.sans, fontSize: 13.5, lineHeight: 20, color: colors.textMuted },
+  navRow: { marginTop: 22, flexDirection: 'row', gap: 10, alignItems: 'stretch' },
+  prevBtn: {
+    height: 58,
+    paddingHorizontal: 16,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: colors.borderStrong,
-    backgroundColor: 'transparent',
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 2,
   },
-  chipActive: { borderColor: colors.accent, backgroundColor: colors.accent },
-  chipText: { fontFamily: fonts.sansBold, fontSize: 14.5, letterSpacing: -0.2, color: colors.text },
-  chipTextActive: { color: colors.onAccent },
-  error: {
-    marginTop: 14,
-    fontFamily: fonts.sans,
-    fontSize: 15,
-    lineHeight: 22,
-    color: colors.danger,
-  },
-  primaryBtn: {
-    height: 63,
+  prevLabel: { fontFamily: fonts.sansBold, fontSize: 16, color: colors.text },
+  nextBtn: {
+    flex: 1,
+    minHeight: 58,
     borderRadius: 8,
-    paddingLeft: 21,
-    paddingRight: 24,
+    paddingLeft: 20,
+    paddingRight: 18,
     backgroundColor: colors.accent,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
-  submit: { marginTop: 23 },
-  primaryLabel: { ...v6Type.button, color: colors.onAccent },
-  // v6.2.0 — Emil: 누르는 순간 0.97로 살짝 눌리는 촉감 피드백
+  nextLabel: { fontFamily: fonts.sansBold, fontSize: 18, letterSpacing: -0.3, color: colors.onAccent, flexShrink: 1 },
+  skipBtn: { marginTop: 8, alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 12 },
+  skipText: { fontFamily: fonts.sans, fontSize: 14.5, color: colors.textMuted, textDecorationLine: 'underline' },
+  stepHelp: { marginTop: 14, fontFamily: fonts.sans, fontSize: 13.5, lineHeight: 20, color: colors.textMuted, textAlign: 'center' },
+  error: { marginTop: 14, fontFamily: fonts.sans, fontSize: 15, lineHeight: 22, color: colors.danger },
   pressed: { opacity: 0.82, transform: [{ scale: 0.97 }] },
 });

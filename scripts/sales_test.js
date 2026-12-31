@@ -35,6 +35,8 @@ const {
   ABI_CREDIT_URL,
   jsonForScript,
   localBusinessJsonLd,
+  extractBgWordmark,
+  cleanFaqItems,
 } = require(path.join(root, 'docs/salesTemplate.js'));
 const {
   PHOTO_RESIZE_STEPS,
@@ -44,7 +46,14 @@ const {
   isPhotoWithinLimit,
   shouldRetryPhoto,
 } = require(path.join(root, 'docs/photoResize.js'));
-const { toneFromKind } = require(path.join(root, 'ui/screens/salesFlowShared.js'));
+const {
+  toneFromKind,
+  salesInputFromForm,
+  menuFromProducts,
+  productsFromMenu,
+  faqsFromForm,
+  EMPTY_FORM,
+} = require(path.join(root, 'ui/screens/salesFlowShared.js'));
 
 const results = [];
 function check(name, run) {
@@ -229,7 +238,9 @@ check('four designs share the 5-section landing spine with distinct hero identit
   assert.ok(pro.includes('class="wordmark"') && pro.includes('class="wm-ko"') && pro.includes('class="price-list'));
   assert.ok(pro.includes('시술 메뉴') && pro.includes('>예약 문의</a>'));
 
-  assert.ok(teacher.includes('class="seal"') && teacher.includes('class="board') && teacher.includes('대표 작품'));
+  // v7.1 — 빨간 네모 낙관([지]) 제거 → 히어로 상단 은은한 인주빛 배경 타이포(.hero-bgword)
+  assert.ok(teacher.includes('class="hero-bgword"') && !teacher.includes('class="seal"'));
+  assert.ok(teacher.includes('class="board') && teacher.includes('대표 작품'));
   assert.ok(teacher.includes('>방문 · 주문 문의</a>'));
 
   assert.ok(b2b.includes('<table class="svc reveal"') && b2b.includes('진행 순서') && b2b.includes('전화 상담하기'));
@@ -1193,6 +1204,137 @@ check('v6.2.2: zero abi-biz.pages.dev/stock/ URLs in every rendered page without
     assert.strictEqual((custom.match(/<img /g) || []).length, 1, 'exactly one owner photo');
     assert.ok(!custom.includes('abi-biz.pages.dev/stock/'), 'still zero stock');
   }
+});
+
+/* ── v7.1: 은은한 인주빛 배경 타이포 · 5문답 생략/비환각 ───────────────── */
+
+check('v7.1: extractBgWordmark — 상호에서 배경 타이포 핵심어를 뽑는다', () => {
+  assert.strictEqual(extractBgWordmark('지니네 뼈해장국'), '지니');
+  assert.strictEqual(extractBgWordmark('종로 뼈해장국'), '종로');
+  assert.strictEqual(extractBgWordmark('엄가네'), '엄가네');
+  assert.strictEqual(extractBgWordmark('김밥천국'), '김밥');
+  assert.strictEqual(extractBgWordmark('지니'), '지니');
+  assert.strictEqual(extractBgWordmark('모모네 천연발효 수제 베이커리 본점'), '모모');
+  assert.strictEqual(extractBgWordmark('아틀리에 온'), '아틀');
+  assert.strictEqual(extractBgWordmark('결 스킨랩'), '결');
+  assert.strictEqual(extractBgWordmark('   '), '');
+  assert.strictEqual(Array.from(extractBgWordmark('지니네 뼈해장국')).length, 2);
+});
+
+check('v7.1: 01 한식·일반형 — 빨간 네모 낙관 제거, 히어로 상단 인주빛 배경 타이포(글자형만)', () => {
+  const input = { ...baseInput, businessName: '지니네 뼈해장국', kind: '한식당', menu: '뼈 해장국 10,000원' };
+  const html = render(input);
+  assert.ok(html.includes('class="hero-bgword" aria-hidden="true"') && html.includes('>지니<'));
+  assert.ok(!html.includes('class="seal"'), 'red square seal removed');
+  assert.ok(/\.hero-bgword\{[^}]*color:rgba\(158,43,32,0\.11\)/.test(html), 'faint ink-red 0.11');
+  assert.ok(/\.hero-bgword\{[^}]*pointer-events:none/.test(html), 'never steals taps');
+  // 사진 올리기형: 사진과 겹치지 않게 배경 타이포를 그리지 않는다
+  const uploaded = render({ ...input, photoMode: 'upload' }, tinyPhoto);
+  assert.ok(!uploaded.includes('class="hero-bgword"'), 'no bg wordmark over owner photo');
+  // 02·03·04 는 그대로 (배경 타이포 없음)
+  assert.ok(!render({ ...baseInput, tone: 'pro', kind: '네일' }).includes('hero-bgword'));
+  assert.ok(!render({ ...baseInput, tone: 'b2b', kind: '홈케어 · 청소' }).includes('hero-bgword'));
+});
+
+check('v7.1: 5문답 답이 그대로 페이지에 — 상품·한 줄 특징·FAQ·영업시간·휴무', () => {
+  const form = {
+    ...EMPTY_FORM,
+    name: '지니네 뼈해장국',
+    kind: '해장국·국밥',
+    addr: '천안시 서북구 동네길 12',
+    phone: '010-0000-0000',
+    products: [
+      { name: '뼈 해장국', price: '10,000원', note: '매일 아침 우려낸 국물' },
+      { name: '우거지 해장국', price: '10,000원', note: '' },
+      { name: '', price: '', note: '' },
+    ],
+    strengths: ['매일 아침 직접 우려낸 국물', '국내산 뼈다귀만', ''],
+    hours: '매일 09:00 – 21:00',
+    closed: '연중무휴',
+    reserve: 'yes',
+    parking: 'yes',
+    faqItems: [
+      { q: '예약 되나요?', a: '네, 전화로 미리 말씀해 주시면 준비해 드려요.' },
+      { q: '', a: '' },
+      { q: '주차는요?', a: '가게 앞에 잠시 댈 수 있어요.' },
+    ],
+  };
+  const input = salesInputFromForm(form);
+  assert.strictEqual(input.menu, '뼈 해장국 10,000원 (매일 아침 우려낸 국물) · 우거지 해장국 10,000원');
+  assert.deepStrictEqual(input.strengths, ['매일 아침 직접 우려낸 국물', '국내산 뼈다귀만']);
+  assert.strictEqual(input.hours, '매일 09:00 – 21:00 · 연중무휴');
+  assert.strictEqual(input.skipMenu, false);
+  assert.strictEqual(input.skipStrengths, false);
+  assert.strictEqual(input.skipFaq, false);
+  assert.strictEqual(input.faqItems.length, 2, '빈 FAQ 칸은 버린다');
+
+  const html = render(input);
+  assert.ok(html.includes('뼈 해장국') && html.includes('10,000원'));
+  assert.ok(html.includes('class="b-desc">매일 아침 우려낸 국물<'), '한 줄 특징이 설명 줄로 들어간다');
+  assert.ok(html.includes('국내산 뼈다귀만') && html.includes('매일 아침 직접 우려낸 국물'));
+  assert.ok(html.includes('연중무휴'), '휴무가 영업시간에 붙는다');
+  // 사장님이 적은 FAQ만 그대로 — 모자란 자리를 기본 문답으로 채우지 않는다
+  assert.strictEqual((html.match(/<details/g) || []).length, 2, 'only the answered FAQs');
+  assert.ok(html.includes('예약 되나요?') && html.includes('주차는요?'));
+  assert.ok(html.includes('네, 전화로 미리 말씀해 주시면 준비해 드려요.'));
+  // FAQPage JSON-LD == 화면 문답 (글자까지)
+  const ld = JSON.parse((html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/) || [])[1]);
+  const faqLd = ld['@graph'].find((n) => n['@type'] === 'FAQPage');
+  assert.strictEqual(faqLd.mainEntity.length, 2);
+  assert.strictEqual(faqLd.mainEntity[0].name, '예약 되나요?');
+  assert.strictEqual(faqLd.mainEntity[0].acceptedAnswer.text, '네, 전화로 미리 말씀해 주시면 준비해 드려요.');
+});
+
+check('v7.1: 건너뛴 항목은 지어내지 않는다 (가격표→문의 · 약속 숨김 · FAQ 숨김)', () => {
+  const form = {
+    ...EMPTY_FORM,
+    name: '지니네 뼈해장국',
+    kind: '해장국·국밥',
+    phone: '010-0000-0000',
+    skip: { products: true, strengths: true, faq: true },
+  };
+  const input = salesInputFromForm(form);
+  assert.strictEqual(input.menu, undefined);
+  assert.strictEqual(input.skipMenu, true);
+  assert.strictEqual(input.skipStrengths, true);
+  assert.strictEqual(input.skipFaq, true);
+  assert.deepStrictEqual(input.strengths, []);
+  assert.strictEqual(input.faqItems, undefined);
+
+  const html = render(input);
+  assert.ok(html.includes('class="menu-ask reveal"') && html.includes('대표 상품과 가격은 전화나 매장에서 문의해 주세요.'));
+  assert.ok(!html.includes('class="board'), 'no fabricated menu board');
+  assert.ok(!html.includes('class="promises reveal"'), 'promises hidden when skipped');
+  assert.ok(!html.includes('class="chips"'), 'chips hidden when skipped');
+  assert.ok(!html.includes('id="faq"'), 'FAQ section hidden when skipped');
+  assert.ok(!html.includes('"FAQPage"'), 'no FAQPage JSON-LD when skipped');
+  // 지어낸 가격·메뉴·후기 0
+  assert.ok(!/원<\/small>/.test(html) && !/별점|후기 [0-9]|수상|1위/.test(html));
+  // 미니 본부장도 메뉴 자리에는 '문의'만
+  assert.ok(html.includes('대표 상품과 가격은 전화로 문의해 주세요.'));
+});
+
+check('v7.1: 건너뛴 뒤 다시 적으면 그 답이 살아난다 · 저장된 가게 다시 열기 호환', () => {
+  const form = {
+    ...EMPTY_FORM,
+    name: '종로 뼈해장국',
+    kind: '해장국·국밥',
+    products: [{ name: '뼈 해장국', price: '10,000원', note: '진한 국물' }, { name: '', price: '', note: '' }, { name: '', price: '', note: '' }],
+    skip: { products: false, strengths: true, faq: true },
+  };
+  const input = salesInputFromForm(form);
+  assert.strictEqual(input.skipMenu, false);
+  assert.strictEqual(input.menu, '뼈 해장국 10,000원 (진한 국물)');
+  assert.strictEqual(menuFromProducts([{ name: '', price: '9,000원', note: '' }]), '', '이름 없는 줄은 버린다');
+  assert.deepStrictEqual(faqsFromForm([{ q: ' q ', a: ' a ' }, { q: 'q2', a: '' }]), [{ q: 'q', a: 'a' }]);
+  assert.deepStrictEqual(cleanFaqItems([{ q: 'a', a: 'b' }, { q: '', a: 'x' }]), [{ q: 'a', a: 'b' }]);
+
+  // 저장된 문서(meta)에서 5문답 칸 되살리기 — 기존 저장 가게 호환
+  const parsed = productsFromMenu('뼈 해장국 10,000원 (진한 국물) · 우거지 해장국 10,000원 (매일 우려낸 국물)');
+  assert.strictEqual(parsed.length, 3);
+  assert.deepStrictEqual(parsed[0], { name: '뼈 해장국', price: '10,000원', note: '진한 국물' });
+  assert.strictEqual(parsed[1].name, '우거지 해장국');
+  assert.strictEqual(parsed[2].name, '');
 });
 
 const failed = results.filter(([, ok]) => !ok);

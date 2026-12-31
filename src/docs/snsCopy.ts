@@ -65,6 +65,10 @@ export interface ShopFacts {
   hours?: string;
   /** 업종 톤 (v5.9.8) — 말투를 조금 더 맞춘다. */
   tone?: SalesTone;
+  /** v7.1 — 1페이지 5문답에서 사장님이 적은 대표 상품(이름·가격). 없으면 그 줄을 안 쓴다. */
+  products?: string[];
+  /** v7.1 — 1페이지 5문답의 휴무·영업 안내(이미 hours 에 합쳐져 있으면 따로 안 쓴다). */
+  closed?: string;
 }
 
 export interface SnsInput {
@@ -165,6 +169,12 @@ export function localSnsPost(input: SnsInput): string {
   const strengthLine = stitch(strengths, input.channel === 'thread' ? 'banmal' : 'haeyo');
   // 강점과 같은 말이면 한 줄 소개를 접는다 — 같은 말을 두 번 하지 않는다.
   const showTagline = keepsTagline(tagline, strengths);
+  // v7.1 — 1페이지 5문답에서 사장님이 적은 대표 상품만 그대로 옮긴다(지어낸 메뉴 0).
+  const products = (shop?.products ?? [])
+    .map((item) => tidyFragment(item))
+    .filter(Boolean)
+    .slice(0, 3);
+  const menuLine = products.length > 0 ? products.join(', ') : '';
 
   if (input.channel === 'thread') {
     const lines: string[] = [];
@@ -185,6 +195,7 @@ export function localSnsPost(input: SnsInput): string {
       topic ? hook(topic, 'haeyo') : null,
       showTagline && tagline !== topic ? hook(tagline, 'haeyo') : null,
       strengthLine,
+      menuLine ? `대표 메뉴는 ${menuLine}예요.` : null,
       phone ? `가까우시면 편하게 들러 주세요. ${phoneLine(phone)}` : '가까우시면 편하게 들러 주세요.',
       url,
     ]);
@@ -198,6 +209,7 @@ export function localSnsPost(input: SnsInput): string {
       name ? `안녕하세요, ${name}입니다.` : '안녕하세요.',
       showTagline && tagline !== topic ? hook(tagline, 'haeyo') : null,
       strengthLine,
+      menuLine ? `대표 메뉴는 ${menuLine}입니다.` : null,
       phone ? `방문·문의 ${phone}` : null,
       url ? `자세한 안내는 ${url}` : null,
     ]);
@@ -210,6 +222,7 @@ export function localSnsPost(input: SnsInput): string {
     hook(topic || tagline || (name ? `${name}의 오늘` : '가게의 오늘'), 'haeyo'),
     showTagline && tagline !== topic && !topic ? hook(tagline, 'haeyo') : null,
     strengthLine,
+    menuLine ? `대표 메뉴는 ${menuLine}예요.` : null,
     tags ? `\n${tags}` : null,
   ]);
 }

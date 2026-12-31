@@ -289,6 +289,11 @@ export interface DocumentMeta {
   reserve?: SalesReserveChoice;
   parking?: SalesParkingChoice;
   extraFaq?: string;
+  /** v7.1 — 5문답에서 사장님이 직접 적은 FAQ(최대 3) · 건너뛴 항목 표시(지어내지 않는다) */
+  faqItems?: Array<{ q: string; a: string }>;
+  skipMenu?: boolean;
+  skipStrengths?: boolean;
+  skipFaq?: boolean;
 
   /* 실제 발급 링크와 발송 키트 (v4.2) */
   /** 손님에게 보이는 진짜 https 주소 */

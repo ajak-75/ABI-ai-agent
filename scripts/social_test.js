@@ -12,6 +12,7 @@ const root = path.join(__dirname, '..', '.scratch');
 const sns = require(path.join(root, 'docs/snsCopy.js'));
 const reply = require(path.join(root, 'docs/replyCopy.js'));
 const korean = require(path.join(root, 'docs/korean.js'));
+const snsDrafts = require(path.join(root, 'docs/snsDrafts.js'));
 
 const results = [];
 function check(name, run) {
@@ -185,6 +186,62 @@ check('situation chips carry real customer examples', () => {
     assert.ok(reply.REPLY_SITUATION_LABELS[situation], situation);
     assert.ok(reply.REPLY_SITUATION_EXAMPLES[situation].length > 8, situation);
   });
+});
+
+/* ── v7.1: 3페이지 SNS 초안 3종 — 1페이지 5문답 답만 그대로 ─────────── */
+
+check('v7.1 SNS 초안 3종: 당근 · 인스타그램 · 네이버 플레이스/블로그', () => {
+  const facts = {
+    businessName: '지니네 뼈해장국',
+    tagline: '',
+    strengths: ['매일 아침 직접 우려낸 국물', '국내산 뼈다귀만'],
+    phone: '010-0000-0000',
+    url: 'https://abi-biz.pages.dev/abc123',
+    hours: '매일 09:00 – 21:00 · 연중무휴',
+    tone: 'store',
+    products: ['뼈 해장국 10,000원', '우거지 해장국 10,000원'],
+  };
+  const drafts = snsDrafts.buildSnsDrafts(facts, '');
+  assert.deepStrictEqual(drafts.map((d) => d.channel), ['danggeun', 'instagram', 'naver']);
+  assert.deepStrictEqual(drafts.map((d) => d.label), ['당근 동네소식', '인스타그램', '네이버 플레이스·블로그']);
+  const [danggeun, insta, naver] = drafts;
+
+  // 사장님 답(상호·강점·대표 상품·링크)이 그대로 들어간다
+  for (const d of drafts) {
+    assert.ok(d.text.includes('지니네 뼈해장국'), `${d.channel}: 상호`);
+    assert.ok(d.text.includes('매일 아침 직접 우려낸 국물'), `${d.channel}: 강점`);
+    assert.ok(d.text.includes('뼈 해장국 10,000원'), `${d.channel}: 대표 상품`);
+  }
+  assert.ok(danggeun.text.includes('https://abi-biz.pages.dev/abc123'), '당근: 링크 포함');
+  assert.ok(danggeun.text.includes('010-0000-0000'), '당근: 전화 포함');
+  assert.ok(naver.text.startsWith('[지니네 뼈해장국]'), '네이버: [상호] 제목');
+  assert.ok(naver.text.includes('https://abi-biz.pages.dev/abc123'));
+  // 인스타그램은 본문에 전화·링크 없이 해시태그 2~3개
+  assert.ok(!insta.text.includes('010-0000-0000') && !insta.text.includes('https://'), '인스타: 연락처 없음');
+  assert.ok((insta.text.match(/#/g) || []).length >= 2, '인스타: 해시태그 2개 이상');
+});
+
+check('v7.1 SNS 초안: 건너뛴 항목·없는 답은 지어내지 않는다', () => {
+  const sparse = {
+    businessName: '종로 세탁소',
+    tagline: '',
+    strengths: [],
+    phone: '010-0000-0000',
+    url: null,
+    hours: '',
+    tone: 'store',
+  };
+  const drafts = snsDrafts.buildSnsDrafts(sparse, '');
+  const all = drafts.map((d) => d.text).join('\n');
+  assert.ok(!all.includes('대표 메뉴는'), '대표 상품 없으면 메뉴 줄 없음');
+  assert.ok(!/\d{1,3},\d{3}원/.test(all), '가격 지어내기 0');
+  assert.ok(!/영업시간|연중무휴|휴무/.test(all), '영업시간 지어내기 0');
+  assert.ok(drafts.every((d) => d.text.includes('종로 세탁소')), '상호만으로 초안이 나온다');
+  // '오늘 알릴 내용'은 첫 문장으로 살아난다
+  const withTopic = snsDrafts.buildSnsDrafts(sparse, '이번 주 토요일 새벽 배송 쉽니다');
+  assert.ok(withTopic[0].text.includes('이번 주 토요일 새벽 배송') || withTopic[0].text.includes('새벽 배송'), '오늘 알릴 내용 반영');
+  // 광고페이지가 아직 없으면 빈 배열
+  assert.deepStrictEqual(snsDrafts.buildSnsDrafts(null, ''), []);
 });
 
 const passed = results.filter(([, ok]) => ok).length;

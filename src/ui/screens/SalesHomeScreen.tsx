@@ -3,6 +3,7 @@ import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BackHandler,
+  Image,
   Linking,
   Modal,
   Pressable,
@@ -20,7 +21,7 @@ import { prettyUrl, publishSalesSite } from '../../docs/hosting';
 import { splitLegacySalesPages } from '../../docs/legacySites';
 import type { PromoCardData } from '../../docs/promoCard';
 import { generateSalesSite } from '../../docs/salesSite';
-import { resolveSalesPhoto, salesToneStyle } from '../../docs/salesTemplate';
+import { resolveSalesPhoto, salesKickerFor, salesToneStyle, storeSubtypeOf } from '../../docs/salesTemplate';
 import type { SalesCopy, SalesSiteInput } from '../../docs/salesTemplate';
 import { findSameShopName } from '../../docs/shopIndex';
 import { trialBadgeLabel, TRIAL_COPY } from '../../docs/trial';
@@ -36,6 +37,7 @@ import { useAppNav } from '../navigation';
 import { SalesFlowLoading } from './SalesFlowLoading';
 import { SalesFlowStepThree } from './SalesFlowStepThree';
 import { SalesFlowStepTwo } from './SalesFlowStepTwo';
+import { SnsWriterScreen } from './SnsWriterScreen';
 import {
   EMPTY_FORM,
   copyFromDoc,
@@ -46,7 +48,15 @@ import {
 } from './salesFlowShared';
 import type { LinkState, StoreFormValues } from './salesFlowShared';
 
-type FlowStep = 1 | 2 | 'loading' | 3;
+type FlowStep = 1 | 2 | 'loading' | 3 | 4;
+
+/** v7.1 — 확정 1→2→3 흐름 일러스트(assets/flow-123-skyblue.webp) */
+const FLOW_IMAGE = require('../../../assets/flow-123-skyblue.webp');
+const FLOW_LABELS = [
+  { no: '1', label: '광고페이지', testID: 'v71-flow-1' },
+  { no: '2', label: '카톡·문자', testID: 'v71-flow-2' },
+  { no: '3', label: 'SNS 글', testID: 'v71-flow-3' },
+] as const;
 
 type HostBits = Pick<DocumentMeta, 'siteUrl' | 'hostId' | 'hostKey'>;
 
@@ -71,11 +81,12 @@ export function SalesHomeScreen() {
   const { version, bumpVersion, trialDaysLeft } = useApp();
   const { width: windowWidth, fontScale } = useWindowDimensions();
   // v6.1.2 — 360·320dp 좁은 폰이나 큰 글씨 설정에서도 '한 번에 완성해요'가 한 줄에 머물게 폭으로 크기를 맞춘다.
-  const displaySize = fitHeadlineSize(windowWidth, fontScale, HEADLINE_EM.stepOne, 40);
+  // v7.1 — 첫 줄 '우리 가게 광고페이지,'(약 9em)가 320dp에서도 낱말 가운데로 끊기지 않게 그 폭으로 맞춘다.
+  const displaySize = fitHeadlineSize(windowWidth, fontScale, 9.0, 30, 22);
   const displayLineHeight = Math.round(displaySize * 1.28);
-  // 부제도 '나머지는 영업본부장이 챙길게요.'가 320dp에서 '요.'만 떨어지지 않게 폭에 맞춰 줄인다.
-  const subSize = fitHeadlineSize(windowWidth, fontScale, 13.6, 21, 14);
-  const subLineHeight = Math.round(subSize * (30 / 21));
+  // 부제도 320dp에서 '요.'만 떨어지지 않게 폭에 맞춰 줄인다.
+  const subSize = fitHeadlineSize(windowWidth, fontScale, 12.6, 17, 13);
+  const subLineHeight = Math.round(subSize * (26 / 17));
 
   const [step, setStep] = useState<FlowStep>(1);
   const [sites, setSites] = useState<VaultDocument[]>([]);
@@ -131,6 +142,11 @@ export function SalesHomeScreen() {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (step === 2 || step === 3) {
         setStep(1);
+        setNotice(null);
+        return true;
+      }
+      if (step === 4) {
+        setStep(3);
         setNotice(null);
         return true;
       }
@@ -290,7 +306,7 @@ export function SalesHomeScreen() {
       const data: PromoCardData = {
         businessName: copy.headline || input.businessName,
         tagline: copy.tagline || input.tagline,
-        kicker: tone.kicker,
+        kicker: salesKickerFor(input.tone, input.tone === 'store' ? storeSubtypeOf(input) : null),
         strengths: copy.strengths
           .map((item) => item.title)
           .filter(Boolean)
@@ -536,9 +552,45 @@ export function SalesHomeScreen() {
     }
   }, [bumpVersion, link, publishDoc, site]);
 
+  /** 3페이지(03 / 03) — 지금 만든(또는 저장된) 가게의 5문답 답으로 SNS 글 초안을 만든다. */
   const goSns = useCallback(() => {
-    nav.push({ name: 'sns', siteId: site?.id });
-  }, [nav, site]);
+    setNotice(null);
+    if (site) {
+      setStep(4);
+      return;
+    }
+    const latest = sites[0];
+    if (latest) {
+      setSite(latest);
+      setStep(4);
+      return;
+    }
+    setNotice('1페이지에서 광고페이지를 먼저 만들면 그 답으로 SNS 글을 써 드려요.');
+  }, [site, sites]);
+
+  /** 1→2→3 흐름 라벨 — 각 단계를 직접 눌러 이동한다. */
+  const tapFlow = useCallback(
+    (no: 1 | 2 | 3) => {
+      setNotice(null);
+      if (no === 1) {
+        openNew();
+        return;
+      }
+      if (!site && sites.length === 0) {
+        setNotice('1페이지에서 광고페이지를 먼저 만들면 이어서 할 수 있어요.');
+        return;
+      }
+      const target = site ?? sites[0];
+      if (!target) return;
+      if (no === 2) {
+        openSaved(target);
+        return;
+      }
+      setSite(target);
+      setStep(4);
+    },
+    [openNew, openSaved, site, sites]
+  );
 
   const goReply = useCallback(() => {
     nav.push({ name: 'reply', siteId: site?.id });
@@ -564,8 +616,42 @@ export function SalesHomeScreen() {
                   maxFontSizeMultiplier={HEADLINE_MAX_SCALE}
                   testID="v6-step1-headline"
                 >
-                  우리 가게{'\n'}광고페이지,{'\n'}한 번에 완성해요
+                  우리 가게 광고페이지,{'\n'}한 번에 완성해요
                 </Text>
+
+                {/* v7.1 — 확정 1→2→3 흐름 일러스트(진한 하늘색 #1D608B 양복 본부장) + 단계 라벨 */}
+                <Image
+                  source={FLOW_IMAGE}
+                  style={[styles.flowImage, { height: Math.round((windowWidth - 56) * 630 / 1120) }]}
+                  resizeMode="contain"
+                  accessibilityLabel="1 광고페이지, 2 카톡·문자, 3 SNS 글 — 영업본부장이 하나씩 도와드려요"
+                  testID="v71-flow-image"
+                />
+                <View style={styles.flowLabels}>
+                  {FLOW_LABELS.map((item) => (
+                    <Pressable
+                      key={item.no}
+                      testID={item.testID}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${item.no} ${item.label}`}
+                      onPress={() => tapFlow(Number(item.no) as 1 | 2 | 3)}
+                      style={({ pressed }) => [styles.flowLabel, pressed && styles.pressed]}
+                    >
+                      <View style={styles.flowNo}>
+                        <Text style={styles.flowNoText}>{item.no}</Text>
+                      </View>
+                      <Text
+                        style={styles.flowLabelText}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.82}
+                      >
+                        {item.label}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+
                 <Text
                   style={[styles.stepOneSubtitle, { fontSize: subSize, lineHeight: subLineHeight }]}
                   maxFontSizeMultiplier={HEADLINE_MAX_SCALE}
@@ -573,16 +659,11 @@ export function SalesHomeScreen() {
                 >
                   가게 이름만 알려 주세요.{'\n'}나머지는 영업본부장이 챙길게요.
                 </Text>
-              </View>
-
-              <View style={styles.airy}>
-                <View style={styles.directorOne}>
-                  <DirectorCharacter
-                    size={108}
-                    testID="v6-director"
-                    accessibilityLabel="전담 영업 본부장 캐릭터"
-                  />
-                </View>
+                {notice ? (
+                  <Text style={styles.stepOneNotice} testID="v71-home-notice">
+                    {notice}
+                  </Text>
+                ) : null}
               </View>
 
               <View style={[styles.band, { paddingBottom: Math.max(insets.bottom, 14) }]}>
@@ -680,9 +761,14 @@ export function SalesHomeScreen() {
 
       {step === 3 && site ? (
         <SalesFlowStepThree
+          site={site}
           storeName={site.meta.businessName ?? site.title}
           link={link}
           notice={notice}
+          onBack={() => {
+            setStep(1);
+            setNotice(null);
+          }}
           onViewCustomer={() => void viewCustomer()}
           onShareKakao={() => void shareKakao()}
           onSns={goSns}
@@ -693,6 +779,18 @@ export function SalesHomeScreen() {
               void publishDoc(site);
             }
           }}
+        />
+      ) : null}
+
+      {step === 4 && site ? (
+        <SnsWriterScreen
+          embedded
+          siteId={site.id}
+          onBack={() => {
+            setStep(3);
+            setNotice(null);
+          }}
+          onReply={goReply}
         />
       ) : null}
 
@@ -836,8 +934,35 @@ const styles = StyleSheet.create({
   stepOneInner: { flex: 1 },
   stepOneBody: { paddingHorizontal: 28 },
   // v6.1.2 — 제목을 Noto Sans KR Bold로 바꾸고, 크기는 fitHeadlineSize가 폭·글씨 배율에 맞춰 정한다(최대 40).
-  display: { ...v6Type.display, fontSize: 40, lineHeight: 51, letterSpacing: -1.1, marginTop: 64 },
-  stepOneSubtitle: { ...v6Type.subtitle, marginTop: 28 },
+  display: { ...v6Type.display, fontSize: 30, lineHeight: 38, letterSpacing: -0.8, marginTop: 18 },
+  stepOneSubtitle: { ...v6Type.subtitle, marginTop: 12 },
+  flowImage: { width: '100%', marginTop: 8 },
+  flowLabels: { flexDirection: 'row', gap: 8, marginTop: 4 },
+  flowLabel: {
+    flex: 1,
+    minHeight: 58,
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 7,
+    paddingHorizontal: 4,
+    borderRadius: 10,
+    backgroundColor: colors.band,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  flowNo: {
+    width: 21,
+    height: 21,
+    borderRadius: 11,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  flowNoText: { fontFamily: fonts.sansBold, fontSize: 12.5, lineHeight: 16, color: colors.onAccent },
+  flowLabelText: { fontFamily: fonts.sansBold, fontSize: 13.5, letterSpacing: -0.2, color: colors.accent, maxWidth: '100%' },
+  stepOneNotice: { marginTop: 8, fontFamily: fonts.sans, fontSize: 13.5, lineHeight: 20, color: colors.accent },
   // v6.1.2 — 본부장을 절대 위치로 띄우지 않고 세로 흐름 안에 둔다(글과 겹침 0).
   // minHeight 152 = 위 여유 22 + 캐릭터 108 + 아래 여유 22.
   airy: {

@@ -97,3 +97,19 @@ grep -rnE "01[0-9][-. ]?[0-9]{3,4}[-. ]?[0-9]{4}" work/abi-v7-preview/*.html | g
 - 모든 검증은 **실측 숫자 + 통과/실패 개수 + 산출물 경로**로 보고한다. "확인함"만 쓰지 않는다.
 - 실패가 하나라도 있으면 "통과"라고 쓰지 않는다. 실패 원인·수정·재실행 결과를 같은 표에 남긴다.
 - 검증 스크립트 자체는 **작업 중에 수정하지 않는다**(바깥 심판 불변 원칙). 기준을 바꿔야 하면 별도 커밋으로 사유를 남긴다.
+
+## 7. v7.1 검증 (2026-12-31) — 218개 바깥 심판 체크 + 앱 흐름 캡처
+
+```bash
+cd work/abi-main && export PATH=/workspace/.tmp-node/node-v22.20.0-linux-x64/bin:$PATH
+npx tsc --noEmit
+npm test                       # 12단계 + v7.1 신규(extractBgWordmark · 5문답 생략/비환각 · SNS 초안 3종)
+LD_LIBRARY_PATH=/workspace/.pwlibs/root/usr/lib/x86_64-linux-gnu python3 scripts/verify_v710_pages.py
+```
+
+- `verify_v710_pages.py` = v7.0 179검사 그대로 + v7.1 39검사 → **218/218 ALL OK**
+  - `jini`(지니네 뼈해장국 · 5문답 실입력): `.hero-bgword`=`지니` · `aria-hidden` · `rgba(158,43,32,0.11)` · `Noto Serif KR 900` · `pointer-events:none` · `.seal` 0개 · 상태/제목과 겹침 0 · 320/360/390·1.25× 넘침 0 · 첫 화면 전화 CTA 보임.
+  - `eomgane`(엄가네 → `엄가네`), `jini-long`(정성한상 → `정성`) 가로 넘침 0.
+  - `jini-upload`: `<img>` 1장(800×600) · `.hero-bgword` 0(사진과 겹침 0) · 첫 화면 CTA 보임.
+  - `jini-skip`: 가격표 자리 `.menu-ask`(“대표 상품과 가격은 전화나 매장에서 문의해 주세요.”) · `.board` 0 · 약속 0 · `#faq` 0 · `FAQPage` 0 · 가짜 가격·별점 0.
+- 앱 로컬 웹 export(`expo export --platform web`)를 Playwright 로 실제 조작(호스팅 POST는 가짜 응답): 360×680·320×568 — 첫 화면 일러스트·라벨 3개·`시작하기` 첫 화면 안, 5문답 `1/5`~`5/5`·건너뛰기, 2페이지 링크+1200×630 홍보 카드, 3페이지 초안 3종+1탭 복사, 라벨 탭 이동·뒤로 가기. 캡처: `downloads/abi-v71-*.png`.

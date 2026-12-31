@@ -147,6 +147,35 @@ export const STORE_SUBTYPE_LABELS: Record<StoreSubtype, string> = {
   general: '일반 가게',
 };
 
+/**
+ * v7.1 — `01` 한지 히어로의 은은한 인주빛 배경 타이포에 쓸 가게 이름 핵심어.
+ *
+ * 대표님 확정 규칙(2026-12-31):
+ *   · `지니네 뼈해장국` → `지니`  (여러 어절이면 첫 어절의 `~네`를 떼고 앞 2~3자)
+ *   · `종로 뼈해장국`   → `종로`  (여러 어절이면 첫 어절 2~3자)
+ *   · `엄가네`         → `엄가네` (한 단어 3자 이하면 그대로 — `~네` 3자 브랜드도 그대로)
+ *   · `김밥천국`       → `김밥`  (한 단어 4자 이상은 앞 2자)
+ * 장식용(aria-hidden)이라 뜻이 없으면 빈 문자열을 돌려준다.
+ */
+export function extractBgWordmark(name: string): string {
+  const cleaned = (name ?? '').replace(/[（(\[\{].*?[)）\]\}]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!cleaned) return '';
+  const tokens = cleaned.split(' ').filter(Boolean);
+  const first = Array.from(tokens[0].replace(/[^\p{L}\p{N}]/gu, ''));
+  if (first.length === 0) return '';
+  const hasMore = tokens.length >= 2;
+  const firstText = first.join('');
+  if (hasMore) {
+    // 여러 어절: `~네`로 끝나는 상호는 `~네`를 뗀다(지니네 → 지니). 3자 이하는 그대로(종로 → 종로).
+    if (first.length >= 3 && first[first.length - 1] === '네') return first.slice(0, -1).join('');
+    if (first.length <= 3) return firstText;
+    return first.slice(0, 2).join('');
+  }
+  // 한 단어: 3자 이하는 그대로(엄가네), 4자 이상은 앞 2자(김밥천국 → 김밥).
+  if (first.length <= 3) return firstText;
+  return first.slice(0, 2).join('');
+}
+
 export interface SalesSiteInput {
   businessName: string;
   tagline: string;
@@ -176,6 +205,14 @@ export interface SalesSiteInput {
   parking?: ParkingChoice;
   /** v6.2.1 — 사장님이 직접 적은 한 줄 자주 묻는 안내(업종별 질문의 답이 된다). */
   extraFaq?: string;
+  /** v7.1 — 사장님이 5문답에서 직접 적은 FAQ(최대 3). 있으면 업종 기본 문답 대신 그대로 쓴다. */
+  faqItems?: SalesFaq[];
+  /** v7.1 — 5문답에서 건너뛴 항목은 지어내지 않는다 — 가격표 자리에 '문의 주세요'만 둔다. */
+  skipMenu?: boolean;
+  /** v7.1 — 건너뛴 '진짜 강점 & 약속' — 약속 목록·칩을 그리지 않는다. */
+  skipStrengths?: boolean;
+  /** v7.1 — 건너뛴 FAQ — FAQ 섹션과 FAQPage JSON-LD 를 함께 뺀다. */
+  skipFaq?: boolean;
 }
 
 export interface SalesStrength {
@@ -276,6 +313,15 @@ export const SALES_TONE_STORY: Record<SalesTone, string> = {
 export function salesToneStyle(tone: SalesTone): { accent: string; accentInk: string; kicker: string } {
   const style = TONES[tone] ?? TONES.store;
   return { accent: style.accent, accentInk: style.accentInk, kicker: style.kicker };
+}
+
+/**
+ * v7.1 — 홍보 카드의 작은 업종 줄. store 톤은 세부 업종을 따라간다
+ * (뼈해장국집 홍보 카드에 '베이커리 · 음식'이 뜨지 않도록).
+ */
+export function salesKickerFor(tone: SalesTone, subtype?: StoreSubtype | null): string {
+  if (tone === 'store' && subtype && subtype !== 'bakery') return STORE_SUBTYPE_TEXT[subtype].defaultKind;
+  return (TONES[tone] ?? TONES.store).kicker;
 }
 
 /** 홍보 카드·카톡 미리보기 그림이 광고페이지와 같은 색을 쓰도록 내보낸다. */
@@ -389,17 +435,26 @@ export function parseMenuItems(menu: string | undefined | null): MenuItem[] {
       time = tm[1];
       part = part.slice(tm[0].length).trim();
     }
-    const dm = part.match(/[\(（]?\s*(\d+\s*(?:시간|분))\s*[\)）]?/);
-    if (dm) {
-      dur = dm[1].trim();
-      part = (part.slice(0, dm.index ?? 0) + part.slice((dm.index ?? 0) + dm[0].length)).trim();
+    // 소요 시간 "(2시간)" 또는 v7.1 의 한 줄 특징 "(매일 아침 뼈를 우려낸 국물)" — 맨 끝 괄호이고
+    // 그 앞에 가격이 있거나(설명 줄) 시간 표기일 때만 설명으로 뺀다. "수육 (소) 22,000원" 처럼
+    // 이름 안의 괄호는 이름 그대로 둔다.
+    const dm = part.match(/[\(（]\s*([^()（）]{1,24}?)\s*[\)）]\s*$/);
+    if (dm && dm.index !== undefined && dm.index > 0) {
+      const before = part.slice(0, dm.index).trim();
+      const content = dm[1].trim();
+      const isDur = /^\d+\s*(?:시간|분)$/.test(content);
+      const hasPrice = /\d[\d,]*\s*(?:만\s*원|원)\s*$/.test(before) || /(?:₩|KRW\s*)\d[\d,]*\s*$/.test(before);
+      if (isDur || hasPrice) {
+        dur = content;
+        part = before;
+      }
     }
     let price: string | null = null;
     let name: string;
     const pm = part.match(/((?:₩|KRW\s*)?\d[\d,]*\s*(?:만\s*원|원)?)\s*$/);
     if (pm && /\d/.test(pm[1])) {
       price = pm[1].trim();
-      name = part.slice(0, pm.index ?? 0).replace(/[ -–—:]+$/g, '').trim();
+      name = part.slice(0, pm.index ?? 0).replace(/[\s\-–—:]+$/g, '').trim();
     } else {
       const alt = part.match(/^(.*?)\s+(상담|문의)$/);
       if (alt) {
@@ -822,6 +877,10 @@ export interface SalesFaqOptions {
   reserve?: ReserveChoice | null;
   parking?: ParkingChoice | null;
   extraFaq?: string | null;
+  /** v7.1 — 사장님이 직접 적은 FAQ(최대 3). 있으면 기본 문답 대신 그것만 쓴다. */
+  items?: SalesFaq[] | null;
+  /** v7.1 — FAQ 자체를 건너뛰었을 때 — 지어내지 않고 FAQ 섹션·JSON-LD 를 뺀다. */
+  skip?: boolean;
 }
 
 interface ToneFaqBase {
@@ -1045,12 +1104,29 @@ function faqBaseFor(tone: SalesTone, subtype?: StoreSubtype | null): ToneFaqBase
 }
 
 /** 사장님이 02 화면에서 고른 예약·주차·한 줄 안내 → FAQ 옵션. */
-export function faqOptionsOf(input: Pick<SalesSiteInput, 'reserve' | 'parking' | 'extraFaq'>): SalesFaqOptions {
+export function faqOptionsOf(
+  input: Pick<SalesSiteInput, 'reserve' | 'parking' | 'extraFaq' | 'faqItems' | 'skipFaq'>
+): SalesFaqOptions {
   return {
     reserve: input.reserve === 'yes' || input.reserve === 'no' ? input.reserve : null,
     parking: input.parking === 'yes' || input.parking === 'no' || input.parking === 'paid' ? input.parking : null,
     extraFaq: input.extraFaq ?? null,
+    items: Array.isArray(input.faqItems) ? input.faqItems : null,
+    skip: input.skipFaq === true,
   };
+}
+
+/** v7.1 — 사장님이 직접 적은 FAQ 정리: 질문·답이 다 있는 것만, 3개까지, 공백 정리. */
+export function cleanFaqItems(items: SalesFaq[] | null | undefined): SalesFaq[] {
+  if (!Array.isArray(items)) return [];
+  const out: SalesFaq[] = [];
+  for (const item of items) {
+    const q = String(item?.q ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+    const a = String(item?.a ?? '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    if (q && a) out.push({ q, a });
+    if (out.length === 3) break;
+  }
+  return out;
 }
 
 /**
@@ -1060,6 +1136,11 @@ export function faqOptionsOf(input: Pick<SalesSiteInput, 'reserve' | 'parking' |
  *   · 남는 자리는 업종의 안전한 기본 문답(safe)으로 채운다.
  */
 export function salesFaqFor(tone: SalesTone, opts: SalesFaqOptions = {}, subtype?: StoreSubtype | null): SalesFaq[] {
+  // v7.1 — 사장님이 FAQ를 건너뛰었으면 지어내지 않는다.
+  if (opts.skip) return [];
+  // v7.1 — 사장님이 직접 적은 FAQ가 있으면 그 답만 그대로 쓴다(모자란 자리를 기본 문답으로 채우지 않는다).
+  const custom = cleanFaqItems(opts.items);
+  if (custom.length > 0) return custom;
   const base = faqBaseFor(tone, subtype);
   const items: SalesFaq[] = [];
   if (opts.reserve === 'yes') items.push(base.reserveYes);
@@ -1234,9 +1315,13 @@ export function localBusinessJsonLd(
       };
     }
   }
+  const faqLd = faqPageJsonLd(tone, faqOptionsOf(input), subtype);
+  const graph: Array<Record<string, unknown>> = [ld];
+  // v7.1 — FAQ를 건너뛴 페이지에는 FAQPage 구조화 데이터도 넣지 않는다(없는 문답을 지어내지 않는다).
+  if (Array.isArray(faqLd.mainEntity) && (faqLd.mainEntity as unknown[]).length > 0) graph.push(faqLd);
   return {
     '@context': 'https://schema.org',
-    '@graph': [ld, faqPageJsonLd(tone, faqOptionsOf(input), subtype)],
+    '@graph': graph,
   };
 }
 
@@ -1442,6 +1527,10 @@ interface RenderBits {
   desc: string;
   jsonLd: string;
   noPhoto: boolean;
+  /** v7.1 — `01` 히어로 상단 은은한 인주빛 배경 타이포(상호 핵심어). 글자형에서만 그린다. */
+  bgWordmark: string;
+  /** v7.1 — 가격표를 건너뛰었을 때(가짜 상품·가격 0, '문의 주세요'만). */
+  skipMenu: boolean;
 }
 
 function bitsOf(
@@ -1472,12 +1561,21 @@ function bitsOf(
     .map((item) => ({ title: (item.title ?? '').trim(), body: (item.body ?? '').trim() }))
     .filter((item) => item.title)
     .slice(0, 3);
+  // v7.1 — '진짜 강점 & 약속'을 건너뛰었으면 지어내지 않는다(약속·칩을 그리지 않는다).
+  const skipStrengths = input.skipStrengths === true;
   // v6.2.1 — 사장님이 적은 강점 줄은 그 자리에, 비워 둔 줄은 업종의 안전한 기본 약속으로 채운다.
-  const strengths: SalesStrength[] = [0, 1, 2].map((i) =>
-    strengthItems[i] ? { ...strengthItems[i] } : { ...text.promiseDefaults[i] }
-  );
-  const chips: string[] = [0, 1, 2].map((i) => strengthItems[i]?.title ?? text.chipDefaults[i]);
+  const strengths: SalesStrength[] = skipStrengths
+    ? []
+    : [0, 1, 2].map((i) =>
+        strengthItems[i] ? { ...strengthItems[i] } : { ...text.promiseDefaults[i] }
+      );
+  const chips: string[] = skipStrengths
+    ? []
+    : [0, 1, 2].map((i) => strengthItems[i]?.title ?? text.chipDefaults[i]);
   const faq = salesFaqFor(tone, faqOpts, subtype);
+  const menuText = (input.menu ?? '').trim();
+  // v7.1 — 가격표를 건너뛰었으면(상품도 없음) 가짜 상품·가격 대신 '문의 주세요' 한 줄만.
+  const skipMenu = input.skipMenu === true && !menuText;
   const reserveAnswer = reserve ? faq[0]?.a ?? null : null;
 
   const kind = (input.kind ?? '').trim() || text.defaultKind;
@@ -1521,6 +1619,8 @@ function bitsOf(
     desc,
     jsonLd: ld ? jsonForScript(ld) : '',
     noPhoto: photo.mode === 'none',
+    bgWordmark: extractBgWordmark(name),
+    skipMenu,
   };
 }
 
@@ -1544,6 +1644,19 @@ function photoFigureOf(b: RenderBits): string {
   return `    <figure class="hero-photo"><img class="hero-img" src="${esc(b.photo.src)}" alt="${esc(
     `${b.name} 대표 사진`
   )}" decoding="async" fetchpriority="high"></figure>\n`;
+}
+
+/** v7.1 — 가격표를 건너뛴 자리: 가짜 상품·가격 대신 문의 한 줄만. */
+function menuAskOf(): string {
+  return `\n    <p class="menu-ask reveal">대표 상품과 가격은 전화나 매장에서 문의해 주세요.</p>`;
+}
+
+/** v7.1 — `01` 히어로 상단 빈 한지 공간의 은은한 인주빛 배경 타이포(글자형에서만 — 사진과 겹치지 않는다). */
+function bgWordOf(b: RenderBits): string {
+  if (!b.noPhoto || !b.bgWordmark) return '';
+  const n = Math.max(1, Array.from(b.bgWordmark).length);
+  const size = `min(${(88 / n).toFixed(2)}vw,${Math.floor(600 / n)}px)`;
+  return `    <div class="hero-bgword" aria-hidden="true" style="font-size:${size}">${esc(b.bgWordmark)}</div>\n`;
 }
 
 /** 히어로 제목 — 길면 더 작은 글씨(.long). */
@@ -1603,6 +1716,7 @@ function chipsOf(b: RenderBits): string {
 }
 
 function promisesOf(b: RenderBits, design: SalesDesign): string {
+  if (b.strengths.length === 0) return '';
   const lis = b.strengths
     .map((s, i) => {
       const body = s.body ? `\n          <p>${esc(s.body)}</p>` : '';
@@ -1647,6 +1761,7 @@ function pricePartsOf(price: string | null | undefined): PriceParts | null {
 }
 
 function boardOfSoup(b: RenderBits): string {
+  if (b.skipMenu) return menuAskOf();
   if (b.items.length === 0) {
     return b.menu ? `\n    <p class="menu-text reveal">${esc(b.menu)}</p>` : '';
   }
@@ -1670,6 +1785,7 @@ function boardOfSoup(b: RenderBits): string {
 }
 
 function timetableOf(b: RenderBits): string {
+  if (b.skipMenu) return '';
   const timed = b.items.filter((it) => it.time);
   if (timed.length === 0) return '';
   const lis = timed
@@ -1685,6 +1801,7 @@ function timetableOf(b: RenderBits): string {
 }
 
 function cardsOfBakery(b: RenderBits): string {
+  if (b.skipMenu) return menuAskOf();
   if (b.items.length === 0) {
     return b.menu ? `\n    <p class="menu-text reveal">${esc(b.menu)}</p>` : '';
   }
@@ -1705,6 +1822,7 @@ function cardsOfBakery(b: RenderBits): string {
 }
 
 function priceListOfBeauty(b: RenderBits): string {
+  if (b.skipMenu) return menuAskOf();
   if (b.items.length === 0) {
     return b.menu ? `\n    <p class="menu-text reveal">${esc(b.menu)}</p>` : '';
   }
@@ -1725,6 +1843,7 @@ function priceListOfBeauty(b: RenderBits): string {
 }
 
 function serviceTableOf(b: RenderBits): string {
+  if (b.skipMenu) return menuAskOf();
   if (b.items.length === 0) {
     return b.menu ? `\n    <p class="menu-text reveal">${esc(b.menu)}</p>` : '';
   }
@@ -1884,11 +2003,17 @@ function miniDirectorAnswersOf(b: RenderBits): MiniDirectorAnswer[] {
       label: b.text.menuTitle,
       html: `<p class="lead">${esc(b.text.menuTitle)}</p>${rows}${more}`,
     });
-  } else if (b.menu) {
+  } else if (b.menu && !b.skipMenu) {
     out.push({
       key: 'menu',
       label: b.text.menuTitle,
       html: `<p class="lead">${esc(b.text.menuTitle)}</p><p class="big">${esc(b.menu)}</p>`,
+    });
+  } else if (b.skipMenu) {
+    out.push({
+      key: 'menu',
+      label: b.text.menuTitle,
+      html: `<p class="lead">${esc(b.text.menuTitle)}</p><p class="sub">대표 상품과 가격은 전화로 문의해 주세요.</p>`,
     });
   }
   if (b.hours) {
@@ -2076,10 +2201,8 @@ function renderSoup(b: RenderBits): string {
     <div class="hero-top">
       <div class="brand">${esc(b.name)}<small>${esc(b.kind)}</small></div>
 ${b.address ? `      <div class="loc">${esc(b.address)}</div>\n` : ''}    </div>
-${photoFigureOf(b)}    <div class="hero-mid">
-${statusOf(b)}      <h1${h1Cls}><span class="l l-end"><span class="h1-t">${esc(
-    b.heroH1
-  )}</span><span class="seal" aria-hidden="true">${esc(b.initial)}</span></span></h1>
+${photoFigureOf(b)}${bgWordOf(b)}    <div class="hero-mid">
+${statusOf(b)}      <h1${h1Cls}>${esc(b.heroH1)}</h1>
 ${promise}${heroCtaOf(b, text)}    </div>
 ${heroFootOf(b)}  </header>
 
@@ -2100,13 +2223,11 @@ ${promisesOf(b, design)}
   <section class="sec" id="menu" aria-labelledby="menu-h">
     <div class="sec-head reveal">
       <h2 id="menu-h">${esc(text.menuTitle)}</h2>
-      <p class="sec-sub">${esc(text.menuSub)}</p>
-    </div>
+${b.skipMenu ? '' : `      <p class="sec-sub">${esc(text.menuSub)}</p>\n`}    </div>
 ${boardOfSoup(b)}
-    <p class="menu-note reveal">${esc(text.menuNote)}</p>
-  </section>
+${b.skipMenu ? '' : `    <p class="menu-note reveal">${esc(text.menuNote)}</p>\n`}  </section>
 
-  <!-- ④ 자주 묻는 질문 -->
+${b.faq.length > 0 ? `  <!-- ④ 자주 묻는 질문 -->
   <section class="sec" id="faq" aria-labelledby="faq-h">
     <div class="sec-head reveal">
       <h2 id="faq-h">자주 묻는 질문</h2>
@@ -2115,7 +2236,7 @@ ${boardOfSoup(b)}
 ${faqListOf(b, design)}
     </div>
   </section>
-
+` : ''}
   <!-- ⑤ 오시는 길 · 마감 CTA -->
   <section class="sec" id="visit" aria-labelledby="visit-h">
     <div class="sec-head reveal">
@@ -2182,13 +2303,11 @@ ${promisesOf(b, design)}
     <div class="sec-head reveal">
       <h2 id="menu-h">${esc(text.menuTitle)}</h2>
       <div class="orn"><i aria-hidden="true"></i><span>Menu</span></div>
-      <p class="sec-sub">${esc(text.menuSub)}</p>
-    </div>
+${b.skipMenu ? '' : `      <p class="sec-sub">${esc(text.menuSub)}</p>\n`}    </div>
 ${timetableOf(b)}${cardsOfBakery(b)}
-    <p class="menu-note reveal">${esc(text.menuNote)}</p>
-  </section>
+${b.skipMenu ? '' : `    <p class="menu-note reveal">${esc(text.menuNote)}</p>\n`}  </section>
 
-  <!-- ④ 자주 묻는 질문 -->
+${b.faq.length > 0 ? `  <!-- ④ 자주 묻는 질문 -->
   <section class="sec" id="faq" aria-labelledby="faq-h">
     <div class="sec-head reveal">
       <h2 id="faq-h">자주 묻는 질문</h2>
@@ -2198,7 +2317,7 @@ ${timetableOf(b)}${cardsOfBakery(b)}
 ${faqListOf(b, design)}
     </div>
   </section>
-
+` : ''}
   <!-- ⑤ 오시는 길 · 마감 CTA -->
   <section class="sec" id="visit" aria-labelledby="visit-h">
     <div class="sec-head reveal">
@@ -2271,13 +2390,11 @@ ${promisesOf(b, design)}
     <div class="sec-head reveal">
       <h2 id="menu-h">${esc(text.menuTitle)}</h2>
       <span class="sec-en">Menu</span>
-      <p class="sec-sub">${esc(text.menuSub)}</p>
-    </div>
+${b.skipMenu ? '' : `      <p class="sec-sub">${esc(text.menuSub)}</p>\n`}    </div>
 ${priceListOfBeauty(b)}
-    <p class="menu-note reveal">${esc(text.menuNote)}</p>
-  </section>
+${b.skipMenu ? '' : `    <p class="menu-note reveal">${esc(text.menuNote)}</p>\n`}  </section>
 
-  <!-- ④ 자주 묻는 질문 -->
+${b.faq.length > 0 ? `  <!-- ④ 자주 묻는 질문 -->
   <section class="sec" id="faq" aria-labelledby="faq-h">
     <div class="sec-head reveal">
       <h2 id="faq-h">자주 묻는 질문</h2>
@@ -2287,7 +2404,7 @@ ${priceListOfBeauty(b)}
 ${faqListOf(b, design)}
     </div>
   </section>
-
+` : ''}
   <!-- ⑤ 오시는 길 · 마감 CTA -->
   <section class="sec" id="visit" aria-labelledby="visit-h">
     <div class="sec-head reveal">
@@ -2355,10 +2472,9 @@ ${promisesOf(b, design)}
     <div class="sec-head reveal">
       <h2 id="menu-h">${esc(text.menuTitle)}</h2>
       <span class="sec-idx">Services</span>
-      <p class="sec-sub">${esc(text.menuSub)}</p>
-    </div>
+${b.skipMenu ? '' : `      <p class="sec-sub">${esc(text.menuSub)}</p>\n`}    </div>
 ${serviceTableOf(b)}
-    <p class="menu-note reveal">${esc(text.menuNote)}</p>
+${b.skipMenu ? '' : `    <p class="menu-note reveal">${esc(text.menuNote)}</p>\n`}
 
     <div class="subhead reveal"><h3>진행 순서</h3><span>3 STEPS</span></div>
     <ol class="steps reveal">
@@ -2368,7 +2484,7 @@ ${serviceTableOf(b)}
     </ol>
   </section>
 
-  <!-- ④ 자주 묻는 질문 -->
+${b.faq.length > 0 ? `  <!-- ④ 자주 묻는 질문 -->
   <section class="sec" id="faq" aria-labelledby="faq-h">
     <div class="sec-head reveal">
       <h2 id="faq-h">자주 묻는 질문</h2>
@@ -2378,7 +2494,7 @@ ${serviceTableOf(b)}
 ${faqListOf(b, design)}
     </div>
   </section>
-
+` : ''}
   <!-- ⑤ 오시는 길 · 마감 CTA -->
   <section class="sec" id="visit" aria-labelledby="visit-h">
     <div class="sec-head reveal">

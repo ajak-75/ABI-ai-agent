@@ -3,7 +3,7 @@ import { loadBrain } from '../store';
 import type { DocumentMeta, SalesTone } from '../store/types';
 import { SALES_TONE_LABELS } from '../store/types';
 import { AWKWARD_COPY_LIST, awkwardPhrases } from './korean';
-import { localSalesCopy, renderSalesSite, salesPlainText } from './salesTemplate';
+import { cleanFaqItems, localSalesCopy, renderSalesSite, salesPlainText } from './salesTemplate';
 import type { SalesCopy, SalesSiteInput } from './salesTemplate';
 
 /**
@@ -114,7 +114,8 @@ export function normalizeSalesInput(input: SalesSiteInput): SalesSiteInput {
     hours: (input.hours ?? '').replace(/\s+/g, ' ').trim().slice(0, 60) || undefined,
     kind: (input.kind ?? '').replace(/\s+/g, ' ').trim().slice(0, 30) || undefined,
     address: (input.address ?? '').replace(/\s+/g, ' ').trim().slice(0, 60) || undefined,
-    menu: (input.menu ?? '').replace(/\s+/g, ' ').trim().slice(0, 60) || undefined,
+    // v7.1 — 대표 상품 3~6개 + 한 줄 특징까지 담으므로 상한을 넉넉히(60 → 600자).
+    menu: (input.menu ?? '').replace(/\s+/g, ' ').trim().slice(0, 600) || undefined,
     kakao: input.kakao.trim().slice(0, 120),
     naver: input.naver.trim().slice(0, 160),
     booking: input.booking.trim().slice(0, 200),
@@ -126,6 +127,11 @@ export function normalizeSalesInput(input: SalesSiteInput): SalesSiteInput {
         ? input.parking
         : undefined,
     extraFaq: (input.extraFaq ?? '').replace(/\s+/g, ' ').trim().slice(0, 160) || undefined,
+    // v7.1 — 5문답: 사장님이 직접 적은 FAQ·건너뛴 항목
+    ...(cleanFaqItems(input.faqItems).length > 0 ? { faqItems: cleanFaqItems(input.faqItems) } : {}),
+    ...(input.skipMenu ? { skipMenu: true } : {}),
+    ...(input.skipStrengths ? { skipStrengths: true } : {}),
+    ...(input.skipFaq ? { skipFaq: true } : {}),
   };
 }
 
@@ -151,6 +157,10 @@ export function salesMetaOf(
     reserve: input.reserve,
     parking: input.parking,
     extraFaq: input.extraFaq,
+    ...(input.faqItems && input.faqItems.length > 0 ? { faqItems: input.faqItems } : {}),
+    ...(input.skipMenu ? { skipMenu: true } : {}),
+    ...(input.skipStrengths ? { skipStrengths: true } : {}),
+    ...(input.skipFaq ? { skipFaq: true } : {}),
     generatedBy,
   };
 }

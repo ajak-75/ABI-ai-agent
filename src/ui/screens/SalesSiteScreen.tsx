@@ -19,7 +19,7 @@ import { saveImage, shareImage, shareText } from '../../docs/export';
 import { generateGreeting, composeShareText, localGreeting } from '../../docs/greeting';
 import { publishSalesSite } from '../../docs/hosting';
 import type { PromoCardData } from '../../docs/promoCard';
-import { resolveSalesPhoto, salesToneStyle } from '../../docs/salesTemplate';
+import { resolveSalesPhoto, salesKickerFor, salesToneStyle, storeSubtypeOf } from '../../docs/salesTemplate';
 import type { SalesCopy, SalesSiteInput } from '../../docs/salesTemplate';
 import { getStore, formatRelativeTime } from '../../store';
 import type { DocumentMeta, VaultDocument } from '../../store/types';
@@ -172,7 +172,7 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
       const data: PromoCardData = {
         businessName: copy.headline || input.businessName,
         tagline: copy.tagline || input.tagline,
-        kicker: tone.kicker,
+        kicker: salesKickerFor(input.tone, input.tone === 'store' ? storeSubtypeOf(input) : null),
         strengths: copy.strengths.map((item) => item.title).filter(Boolean).slice(0, 3),
         phone: input.phone,
         link: url ? url.replace(/^https?:\/\//, '') : '',

@@ -47,8 +47,8 @@ echo "   ok"
 echo "== 8/12 v4.2 send kit tests (greeting, card canvas, real link helpers) =="
 node scripts/sendkit_test.js
 
-echo "== 9/12 v5.9.5 SNS copy + customer reply tests =="
-npx tsc src/docs/snsCopy.ts src/docs/replyCopy.ts src/docs/korean.ts \
+echo "== 9/12 v5.9.5 SNS copy + customer reply tests (+ v7.1 SNS 초안 3종) =="
+npx tsc src/docs/snsCopy.ts src/docs/replyCopy.ts src/docs/korean.ts src/docs/snsDrafts.ts \
   --ignoreConfig --rootDir src --outDir "$SCRATCH" --module commonjs --target es2020 \
   --skipLibCheck --moduleResolution node --ignoreDeprecations 6.0
 node scripts/social_test.js

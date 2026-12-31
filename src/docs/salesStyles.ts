@@ -56,10 +56,8 @@ const SOUP_CSS = `
   .status i{display:block;width:8px;height:8px;border-radius:50%;background:var(--seal)}
   h1{margin-top:16px;font-family:var(--serif);font-weight:900;font-size:clamp(2.3rem,10.8vw,3.55rem);line-height:1.16;letter-spacing:-.025em;color:var(--ink);text-wrap:balance}
   h1.long{font-size:clamp(1.7rem,7.8vw,2.5rem);line-height:1.24}
-  h1 .l{display:block}
-  h1 .h1-t{min-width:0}
-  h1 .l-end{display:flex;align-items:center;gap:14px}
-  .seal{flex:none;display:grid;place-items:center;width:2.75rem;height:2.75rem;border-radius:4px;background:var(--seal);color:#F7F0E2;font-family:var(--serif);font-weight:900;font-size:.9375rem;line-height:1.05;letter-spacing:0;transform:rotate(-2deg);box-shadow:inset 0 0 0 2px rgba(247,240,226,.28)}
+  /* v7.1 — 빨간 네모 낙관([지]) 제거 → 히어로 상단 빈 한지 공간의 은은한 인주빛 대형 배경 타이포 */
+  .hero-bgword{flex:none;align-self:center;margin:8px 0 0;max-width:100%;font-family:var(--serif);font-weight:900;line-height:.94;letter-spacing:-.035em;text-align:center;white-space:nowrap;color:rgba(158,43,32,0.11);pointer-events:none;-webkit-user-select:none;user-select:none;overflow:visible}
   .hero-promise{margin-top:20px;max-width:30em;font-size:1rem;line-height:1.85;color:var(--body);word-break:keep-all;text-wrap:pretty}
   .hero-cta{display:grid;grid-template-columns:1.25fr 1fr;gap:10px;margin-top:26px}
   .hero-cta.single{grid-template-columns:1fr}
@@ -103,6 +101,8 @@ const SOUP_CSS = `
   .b-pr.alt{font-family:var(--sans);font-size:.875rem;font-weight:600;color:var(--muted)}
   .b-desc{margin-top:3px;font-size:.875rem;line-height:1.65;color:var(--muted);word-break:keep-all;text-wrap:pretty}
   .menu-note{margin-top:16px;padding:13px 15px;background:var(--band);border-left:3px solid var(--seal);border-radius:0 2px 2px 0;font-size:.875rem;line-height:1.7;color:var(--body);word-break:keep-all}
+  /* v7.1 — 가격표를 건너뛴 자리(가짜 상품·가격 0) */
+  .menu-ask{margin-top:14px;padding:22px 18px;border:1px solid var(--rule);border-radius:2px;background:var(--paper-2);font-family:var(--serif);font-weight:700;font-size:1.0625rem;line-height:1.6;color:var(--body);text-align:center;word-break:keep-all;text-wrap:pretty}
   .menu-text{margin-top:22px;font-size:.9688rem;line-height:1.85;color:var(--body);word-break:keep-all}
 
   /* ── FAQ ────────────────────────────────────────────── */
@@ -303,6 +303,7 @@ const BAKERY_DESIGN_CSS = `
   .cards .c-pr small{font-family:var(--sans);font-weight:500;font-size:.75rem;color:var(--muted);margin-left:1px}
   .cards .c-pr.alt{font-family:var(--sans);font-size:.875rem;font-weight:600;color:var(--accent-deep)}
   .menu-note{margin-top:16px;padding:12px 14px;background:var(--band-2);border-radius:6px;font-size:.875rem;line-height:1.7;color:var(--body);word-break:keep-all}
+  .menu-ask{margin-top:16px;padding:22px 18px;background:var(--card);border:1px solid var(--rule);border-radius:6px;font-family:var(--serif);font-weight:700;font-size:1.0625rem;line-height:1.6;color:var(--body);text-align:center;word-break:keep-all;text-wrap:pretty}
   .menu-text{margin-top:22px;font-size:.9688rem;line-height:1.85;color:var(--body);word-break:keep-all}
 
   /* ── FAQ ────────────────────────────────────────────── */
@@ -497,6 +498,7 @@ const BEAUTY_DESIGN_CSS = `
   .p-cost.alt{font-family:var(--sans);font-size:.9375rem;font-weight:500;color:var(--muted)}
   .p-meta{margin-top:3px;font-size:.8125rem;letter-spacing:.03em;color:var(--muted);line-height:1.6}
   .menu-note{margin-top:22px;padding:16px 18px;background:var(--band);font-size:.875rem;line-height:1.8;color:var(--body);word-break:keep-all}
+  .menu-ask{margin-top:22px;padding:26px 18px;background:var(--band-2);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);font-family:var(--serif);font-weight:500;font-size:1.0625rem;line-height:1.7;color:var(--body);text-align:center;word-break:keep-all;text-wrap:pretty}
   .menu-text{margin-top:26px;font-size:.9375rem;line-height:1.95;color:var(--body);word-break:keep-all}
 
   /* ── FAQ ────────────────────────────────────────────── */
@@ -688,6 +690,7 @@ const SERVICE_DESIGN_CSS = `
   .svc .pr.alt{font-family:var(--sans);font-weight:500;font-size:.875rem;color:var(--muted)}
   .svc .badge{display:inline-block;margin-left:6px;padding:1px 5px;border-radius:3px;background:var(--accent);color:var(--on-accent);font-family:var(--sans);font-size:.75rem;font-weight:700;letter-spacing:.04em;vertical-align:2px}
   .menu-note{margin-top:14px;padding:13px 14px;background:var(--band-2);border:1px solid var(--hair);border-radius:4px;font-size:.875rem;line-height:1.7;color:var(--body);word-break:keep-all}
+  .menu-ask{margin-top:14px;padding:22px 16px;background:var(--card);border:1px solid var(--rule);border-radius:4px;font-weight:900;font-size:1.0625rem;line-height:1.6;color:var(--body);text-align:center;word-break:keep-all;text-wrap:pretty}
   .menu-text{margin-top:22px;font-size:.9688rem;line-height:1.85;color:var(--body);word-break:keep-all}
 
   .subhead{margin-top:38px;display:flex;align-items:baseline;gap:10px}
