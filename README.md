@@ -3,6 +3,20 @@
 가게 이야기 몇 줄로 **고급스러운 한 장짜리 모바일 광고페이지**를 만들고, 그 링크·손님 인사말·홍보 카드를
 문자·카카오톡으로 바로 보내는 1인 사업자용 앱입니다. 기본 이름은 **ABI**입니다.
 
+**v7.0.0 · 광고페이지 디자인 4종(01 한지·먹빛·인주 낙관 / 02 버터 크림·에스프레소 / 03 화이트·딥 세이지 / 04 오프화이트·슬레이트) · 사진은 글자형(none)·사장님 사진(upload) 두 가지뿐 · 앱 톤 통일** — 승인된 프리뷰(01·02·03·04)의 CSS·마크업을 실제 동적 템플릿(`src/docs/salesTemplate.ts`·`salesStyles.ts`)에 이식한 판입니다:
+
+- **디자인 매핑** (`salesDesignOf`) — store: 세부 업종 bakery·cafe → **02 bakery**, korean-soup·korean·general → **01 soup** / pro → **03 beauty** / teacher → **01 soup** / b2b → **04 service**. 사장님이 입력한 가게명·메뉴·가격·영업시간·전화·주소·강점·FAQ가 전부 동적으로 들어갑니다.
+- **01 soup** — 한지·먹빛·인주 낙관(`.seal` = 상호 첫 글자) · 장부형 메뉴판(`.b-dots` 점선 리더 · 첫 항목 `대표`) · 一·二·三 약속 · `24시간 · 연중무휴` 영업 상태.
+- **02 bakery** — 버터 크림·에스프레소 · 마스트헤드(`.mast-en`=상호 / `.mast-ko`=세부 업종 기본 문구) · `오늘의 빵` 2열 카드 · **굽는 시간표**는 메뉴 맨 앞에 시각을 적은 항목(`08:30 소금빵 3,500원`)만 · 영업상태 JS.
+- **03 beauty** — 화이트·딥 세이지 · Cormorant Garamond + Noto Serif KR 워드마크(`.wm-ko` 6자 넘으면 `.long`) · 1px `시술 메뉴` 표(`.price-list`) · I.·II.·III. 약속 · `예약 문의` CTA.
+- **04 service** — 오프화이트·슬레이트 블루 · `.hero-band`(영업시간/주차/예약 3칸) · 체크리스트 약속 · `서비스 | 금액` 표(`<table class="svc">`, 첫 행 `대표`) · 3단계 진행 순서(전화 상담 → 방문 점검 → 완료 확인) · 고정가 신뢰형.
+- **사진 2모드** — `photoMode: 'none'`(기본, 글자형 · `html.nophoto` · `<img>` 0) / `photoMode: 'upload'`(사장님 사진 1장 = 히어로 `.hero-img`, 갤러리 없음). 옛 저장값 `custom`→upload · `stock`→none으로 읽습니다. 업로드 사진은 `aspect-ratio:16/9`(04는 16/10) · `max-height:26svh`, 짧은 화면(높이 ≤640px)에선 18svh(03은 14svh)로 줄여 첫 화면 전화 버튼이 하단 바에 가리지 않습니다 — 320×568·360×680·390×844 모두 확인.
+- **공통** — 5단락(히어로·이야기·약속·가격표·FAQ·오시는 길·마감 초대 카드) · 아코디언 FAQ 3문(첫 항목 열림, 화면 == `FAQPage` JSON-LD 글자까지) · JSON-LD 업종 타입(Restaurant·Bakery·CafeOrCoffeeShop·HealthAndBeautyBusiness·HomeAndConstructionBusiness·LocalBusiness·Store) · 하단 바이럴 푸터 `ABI로 만든 광고페이지 · 우리 가게도 10초 만에 만들기 →` · 버튼형 미니 영업본부장(`.dock` · 스크롤 >90px 등장 · 0초 로컬 답 · 새 요청 0) · 모든 `tel:` `target="_top"` · `lang="ko" translate="no" class="notranslate"` · 가짜 별점·후기·수상 0 · 개인정보 0.
+- **명칭 통일** — 화면·워커·설명 문구의 `홈페이지` → **`광고페이지`** (BuilderScreen 힌트 · `pages/_worker.js` 6곳 · package.json description · pages/README).
+- **앱 톤 통일** — `StudioScreen` 문서 배지의 파스텔 5색(분홍·하늘·민트·라벤더·노랑) → 한지 띠(`surfaceMuted`)·블루 소프트(`accentSoft`) 토큰만, `StaffScreen` `#FADCD9` → `accentSoft`, `SalesFlowStepTwo/Three`·`SalesFlowLoading`·`SalesHome`의 토큰 밖 hex → `colors.*`.
+- 검증: `npx tsc --noEmit` 0 · `npm test` ALL TESTS PASSED(sales 58) · `scripts/verify_v700_pages.py` **179/179 ALL OK**(글자형 8장 + upload 4장 + legacy 2장 × 320/360/390 + 1.25×: 오류 0 · 넘침 0 · 고아 0 · 대비 ≥4.5 · 최소 글자 12px · FAQ==JSON-LD · tel `_top` 100% · 첫 화면 이름·제목·상태·CTA 보임 · 미니 본부장 동작) · 체험판 라이브 **25/25** · 글자형·upload 라이브 흐름 확인.
+- 버전 `7.0.0` / `versionCode 44`. APK: `ABI-v7.0.0-standalone.apk` (32,111,721 bytes · sha256 `0d18b0b60185da253d66cdf8aa1507916e8a97bc1787a56c86a046d9a79dadbb` · v2 서명 `fac61745…33b9c` = v6.x와 동일 키 → 덮어 설치 가능) · Google Drive 비공개(소유자만) https://drive.google.com/file/d/1t73nN6oDt771QfzB8b2BEZsGwXwyWA-3/view
+
 **v6.2.2 · 본인 사진 + 글자형(업종 기본 사진 제거) · 업종별 문구 완전 분리(해장국·한식·카페·베이커리·일반) · 도크 스크롤 등장** — 천 가지 가게를 사진 세트로 덮지 않습니다. 사장님이 올린 **본인 사진**이 있으면 그 사진 한 장만 히어로에 넣고, 없으면 **글자형(`html.nophoto`)** 으로 짓는 판입니다:
 
 - **대표 사진 = 2선택** (`SalesFlowStepTwo.tsx`) — `내 사진 올리기`(갤러리·카메라, 자동 리사이즈 유지) / `사진 없이 글자로만`(기본값). 안내 한 줄 “가게·대표 메뉴 사진이 있으면 넣어 주세요. 없으면 깔끔한 글자형으로 만들어요.” `기본 사진` 버튼·썸네일 제거. 예전 `photoMode: 'stock'` 은 화면·렌더 모두 글자형으로 안전 처리.

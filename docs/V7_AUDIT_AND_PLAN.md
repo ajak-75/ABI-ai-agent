@@ -243,3 +243,27 @@ askAutoFree(system, user, opts)
 
 - `git commit` / `git push` / `abi-preview`·`abi-biz` 배포 / APK 빌드 / `pages/stock/` 삭제 — **전부 미실행**.
 - `src/` 앱 코드 수정 0줄(문서 5개 신규 + 프리뷰 폴더 `work/abi-v7-preview/` 신규 + `downloads/` 캡처만).
+
+---
+
+## 9. Phase 2 실행 결과 (2026-12-31 · `v7.0.0` / `versionCode 44`)
+
+| # | 결과 | 근거 |
+| --- | --- | --- |
+| P0-1 | 완료 — 4종 디자인(01 soup·02 bakery·03 beauty·04 service)을 `salesTemplate.ts`·`salesStyles.ts` 동적 템플릿으로 이식, 업로드 사진 CSS(16/9·26svh·높이≤640px 축소) 포함 | `work/abi-main` 커밋 `dc670fe` |
+| P0-2 | 완료 — `scripts/sales_test.js` 58검사 통과 · `scripts/verify_v700_pages.py` **179/179** · `npx tsc --noEmit` 0 · `npm test` 12단계 ALL TESTS PASSED | `scratch/v700_pages_qa.json` |
+| P0-3 | 완료 — 화면·워커·설명 `홈페이지` 0건(생성 HTML·앱 번들 포함 스캔) | verify 179 + APK 번들 검사 |
+| P1-1 | 완료 — StudioScreen 파스텔 5색 → `surfaceMuted`/`accentSoft` 토큰, StaffScreen `#FADCD9` → `accentSoft`, SalesFlow 3화면·SalesHome hex → `colors.*` | `downloads/abi-v700-live-studio-360.png` |
+| P1-2 | 완료 — `https://ajak-75.github.io/abi-preview/` HTTP 200 · noindex 유지 · 새 번들 `index-4ad35d87…js` (1,635,498 bytes) · 커밋 `5627c84` · 라이브 25/25 · 글자형·upload 흐름 확인 | `scratch/abi_v700_preview_check.py` |
+| P1-3 | 완료 — CI run `52957378821` (head `dc670fe`) success · standalone APK 32,111,721 bytes · versionCode 44 / versionName 7.0.0 · v2 서명 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`(v6.x와 동일 키) · PII 0 · Drive 비공개 업로드(id `1t73nN6oDt771QfzB8b2BEZsGwXwyWA-3`, permissionCount 1 = 소유자만) | `scratch/apk_verify_v700.log` |
+| — | `abi-biz.pages.dev` 워커 재배포 **보류** — 저장된 Cloudflare 토큰(`ABI_CLOUDFLARE_TOKEN`)은 유효하지만 Pages API 에 `Authentication error [code: 10000]`(Workers Scripts/KV Edit 권한만 보유, Cloudflare Pages: Edit 없음). `pages/_worker.js` 문구 수정은 `origin/main` 에 커밋됨 · `pages/abi-pages.zip` 재생성(771,599 bytes) → 대시보드 Direct Upload 또는 Pages Edit 권한 토큰으로 배포 필요 | `scratch/abi-biz-deploy-v700/` |
+
+**APK**
+- 파일: `ABI-v7.0.0-standalone.apk` (sha256 `0d18b0b60185da253d66cdf8aa1507916e8a97bc1787a56c86a046d9a79dadbb`)
+- Drive: https://drive.google.com/file/d/1t73nN6oDt771QfzB8b2BEZsGwXwyWA-3/view (k.culture75@gmail.com · 비공개 · 이전 `ABI-v6.2.2-standalone.apk` 와 같은 위치 = 내 드라이브)
+- 번들 검사: v7 마커(`data-design`·`dock-q`·`hero-img`·`var ANSWERS`·`var HOURS`·`openStatus`·`translate="no" class="notranslate`·`로 만든 광고페이지` … 51개) 전부 있음 · 옛 v6.2.2 마커(`class="page bakery"`·`abi-dock`·`data-answer`·`pull-text`·`홈페이지` …) 0 · 모든 엔트리 PII 0
+
+**증거 캡처(`downloads/`)**
+- `abi-v700-live-01-soup-360.png` · `-02-bakery-360.png` · `-03-beauty-360.png` · `-04-service-360.png` · `-01-soup-320.png` · `-upload-360.png`(upload-soup) · `-upload-bakery/beauty/service-360.png` · `-studio-360.png`(라벤더 제거 · 360×680) · `-390-zoom125.png` · `-{soup,bakery,beauty,service}-{320,360}.png` · `-*-full-390.png`
+
+**실기기 확인 권장 3항목** — ① 사진 `내 사진 올리기` 리사이즈(긴 변 1200px 이하) ② 손님 페이지 `tel:` 탭 → 다이얼 즉시 열림 ③ 카톡 링크 미리보기(OG: 제목·설명·og:url, 사진 없으면 og:image 없음)
