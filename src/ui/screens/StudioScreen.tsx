@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { getStore, formatRelativeTime } from '../../store';
 import type { DocumentKind, MiniApp, VaultDocument } from '../../store/types';
@@ -65,6 +65,9 @@ function kindTone(kind: DocumentKind): { background: string; ink: string } {
 export function StudioScreen() {
   const nav = useAppNav();
   const { version, bumpVersion } = useApp();
+  const { width: windowWidth } = useWindowDimensions();
+  // v7.1 — 좌우 폭이 좀은 폰(320 등)에서는 부제를 '문서' 뒤에서 끊어, '0개 미니앱'이 한 덩어리로 내려오게 한다.
+  const narrowHeader = windowWidth < 356;
   const [tab, setTab] = useState<VaultTab>('sales');
   const [documents, setDocuments] = useState<VaultDocument[]>([]);
   const [miniApps, setMiniApps] = useState<MiniApp[]>([]);
@@ -212,7 +215,7 @@ export function StudioScreen() {
   return (
     <Screen
       title="문서·앱"
-      subtitle={`${salesSites.length}개 영업 사이트 · ${documentCount}개 문서 · ${miniApps.length}개 미니앱`}
+      subtitle={`${salesSites.length}개 영업 사이트 · ${documentCount}개 문서${narrowHeader ? '\n' : ' · '}${miniApps.length}개 미니앱`}
       headerRight={
         <Pressable
           accessibilityLabel="새로 만들기"

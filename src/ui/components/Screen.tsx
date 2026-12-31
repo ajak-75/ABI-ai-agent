@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, radius, spacing, typography } from '../../theme';
 import { useApp } from '../AppContext';
 import { noFocusRing } from '../inputStyles';
+import { keepAll } from '../keepAll';
 
 interface ScreenProps {
   title: string;
@@ -57,7 +58,7 @@ export function Screen({ title, subtitle, headerRight, children }: ScreenProps) 
             <Ionicons name="pencil-outline" size={14} color="#BEBEC6" />
           </Pressable>
           <Text style={styles.title}>{title}</Text>
-          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+          {subtitle ? <Text style={styles.subtitle}>{keepAll(subtitle)}</Text> : null}
         </View>
         {headerRight ? <View style={styles.headerRight}>{headerRight}</View> : null}
       </View>

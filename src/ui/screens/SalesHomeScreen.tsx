@@ -30,6 +30,7 @@ import type { DocumentMeta, VaultDocument } from '../../store/types';
 import { colors, fitHeadlineSize, fonts, HEADLINE_EM, HEADLINE_MAX_SCALE, v6Type } from '../../theme';
 import { useApp } from '../AppContext';
 import { confirmAction, confirmActionAsync } from '../confirm';
+import { keepAll } from '../keepAll';
 import { DirectorCharacter } from '../components/DirectorCharacter';
 import { FlowHeader } from '../components/FlowHeader';
 import { renderPromoCard } from '../components/PromoCardHost';
@@ -71,8 +72,8 @@ const MIN_LOADING_MS = 1900;
  *   loading  노트북 타자 치는 영업본부장    → "잠시만요. 영업본부장이 광고페이지를 꾸미고 있어요."
  *   03 / 03  우리 가게 광고페이지가 준비됐어요 → [완성된 화면 보기 →] · [손님 카톡으로 보내기 →]
  *
- * 조용한 링크(SNS 글 쓰기 · 고객 답장 쓰기)는 기존 SNS·고객 답장 화면으로 이어지고,
- * 1→2→3→4 바통터치는 그 화면들 안에서 그대로 동작한다.
+ * v7.1 — 아래 조용한 링크는 `고객 답장 쓰기`(과 `만든 가게 보기`)만 둔다. SNS 글은
+ * 정식 3페이지(`3 SNS 글` 라벨 · [3페이지 · SNS 글 쓰기 →])로 들어가므로 중복 링크를 뺐다.
  * 만든 가게 보기 · × 지우기 · 같은 상호 중복 방지 · 14일 무료 체험 안내도 그대로다.
  */
 export function SalesHomeScreen() {
@@ -657,11 +658,11 @@ export function SalesHomeScreen() {
                   maxFontSizeMultiplier={HEADLINE_MAX_SCALE}
                   testID="v6-step1-subtitle"
                 >
-                  가게 이름만 알려 주세요.{'\n'}나머지는 영업본부장이 챙길게요.
+                  {keepAll('5가지 짧은 질문만 답해 주세요.\n나머지는 영업본부장이 챙길게요.')}
                 </Text>
                 {notice ? (
                   <Text style={styles.stepOneNotice} testID="v71-home-notice">
-                    {notice}
+                    {keepAll(notice)}
                   </Text>
                 ) : null}
               </View>
@@ -696,19 +697,6 @@ export function SalesHomeScreen() {
                       </Text>
                     </>
                   ) : null}
-                  <Pressable
-                    testID="v6-quiet-sns"
-                    accessibilityRole="button"
-                    accessibilityLabel="SNS 글 쓰기"
-                    onPress={goSns}
-                    hitSlop={6}
-                    style={({ pressed }) => [styles.quietBtn, pressed && styles.pressed]}
-                  >
-                    <Text style={styles.quietText}>SNS 글 쓰기</Text>
-                  </Pressable>
-                  <Text style={styles.dot} aria-hidden>
-                    ·
-                  </Text>
                   <Pressable
                     testID="v6-quiet-reply"
                     accessibilityRole="button"

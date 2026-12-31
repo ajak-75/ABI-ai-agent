@@ -30,6 +30,7 @@ import { colors, fitHeadlineSize, fonts, HEADLINE_MAX_SCALE, v6Type } from '../.
 import { DirectorCharacter } from '../components/DirectorCharacter';
 import { FlowHeader } from '../components/FlowHeader';
 import { noFocusRing } from '../inputStyles';
+import { keepAll } from '../keepAll';
 import {
   toneFromKind,
   type StoreFaqDraft,
@@ -501,7 +502,7 @@ export function SalesFlowStepTwo({
             <DirectorCharacter size={62} accessibilityLabel="전담 영업 본부장 캐릭터" testID="v71-director" />
             <View style={styles.speech}>
               <Text style={styles.speechText} testID="v71-director-line">
-                {DIRECTOR_LINES[q]}
+                {keepAll(DIRECTOR_LINES[q])}
               </Text>
             </View>
           </View>
@@ -575,7 +576,7 @@ export function SalesFlowStepTwo({
           {q === 1 ? (
             <View style={styles.block} testID="v71-q2">
               <Text style={styles.help}>
-                이름만 적어도 돼요. 가격·특징은 아는 만큼만 적어 주세요.
+                {keepAll('이름만 적어도 돼요. 가격·특징은 아는 만큼만 적어 주세요.')}
               </Text>
               {products.map((item, index) => (
                 <View key={index} style={styles.productCard} testID={`v71-product-${index + 1}`}>
@@ -656,7 +657,7 @@ export function SalesFlowStepTwo({
                 </Pressable>
               ) : null}
               <Text style={styles.note}>
-                여기 적은 상품과 가격만 광고페이지에 들어가요. 안 적은 건 지어내지 않아요.
+                {keepAll('여기 적은 상품과 가격만 광고페이지에 들어가요. 안 적은 건 지어내지 않아요.')}
               </Text>
             </View>
           ) : null}
@@ -664,7 +665,7 @@ export function SalesFlowStepTwo({
           {/* ── 3/5 진짜 강점 & 약속 ───────────────────────────────── */}
           {q === 2 ? (
             <View style={styles.block} testID="v71-q3">
-              <Text style={styles.help}>칩을 누르면 아래 칸에 들어가요. 직접 적어도 돼요.</Text>
+              <Text style={styles.help}>{keepAll('칩을 누르면 아래 칸에 들어가요. 직접 적어도 돼요.')}</Text>
               <View style={styles.chipRow}>
                 {strengthChips.map((label) =>
                   chip(
@@ -695,7 +696,7 @@ export function SalesFlowStepTwo({
                 />
               ))}
               <Text style={styles.note}>
-                가짜 후기·별점은 넣지 않아요. 사장님이 아는 진짜 강점만 적어 주세요.
+                {keepAll('가짜 후기·별점은 넣지 않아요. 사장님이 아는 진짜 강점만 적어 주세요.')}
               </Text>
             </View>
           ) : null}
@@ -741,7 +742,7 @@ export function SalesFlowStepTwo({
                 )}
               </View>
               <Text style={styles.note}>
-                고른 것만 광고페이지에 보여요. 안 고르면 그 안내는 숨겨요.
+                {keepAll('고른 것만 광고페이지에 보여요. 안 고르면 그 안내는 숨겨요.')}
               </Text>
             </View>
           ) : null}
@@ -749,7 +750,7 @@ export function SalesFlowStepTwo({
           {/* ── 5/5 FAQ 3개 + 사진 방식 ─────────────────────────────── */}
           {q === 4 ? (
             <View style={styles.block} testID="v71-q5">
-              <Text style={styles.help}>손님이 자주 묻는 질문 3개에 사장님의 답을 적어 주세요.</Text>
+              <Text style={styles.help}>{keepAll('손님이 자주 묻는 질문 3개에 사장님의 답을 적어 주세요.')}</Text>
               {faqItems.map((item, index) => (
                 <View key={index} style={styles.faqCard} testID={`v71-faq-${index + 1}`}>
                   <Text style={styles.faqLabel}>{`질문 ${index + 1}`}</Text>
@@ -782,7 +783,7 @@ export function SalesFlowStepTwo({
                     onChangeText={(next) => setFaq(index, { a: next })}
                     onFocus={() => setFocused(`fa-${index}`)}
                     onBlur={() => setFocused((cur) => (cur === `fa-${index}` ? null : cur))}
-                    placeholder="예: 네, 전화로 미리 말씀해 주시면 준비해 드려요."
+                    placeholder={keepAll('예: 네, 전화로 미리 말씀해 주시면 준비해 드려요.')}
                     placeholderTextColor={colors.placeholder}
                     maxLength={300}
                     multiline
@@ -793,14 +794,14 @@ export function SalesFlowStepTwo({
                 </View>
               ))}
               <Text style={styles.note}>
-                질문과 답을 둘 다 적은 것만 들어가요. 비워 둔 질문은 지어내지 않아요.
+                {keepAll('질문과 답을 둘 다 적은 것만 들어가요. 비워 둔 질문은 지어내지 않아요.')}
               </Text>
 
               {/* 사진 방식 — ① 글자형(기본) / ② 내 사진 올리기형 (업종 기본 사진 0) */}
               <View style={styles.photoBlock} testID="v6-photo-block">
                 <Text style={styles.fieldLabel}>사진 방식</Text>
                 <Text style={styles.photoHint} testID="v6-photo-helper">
-                  {PHOTO_HELPER}
+                  {keepAll(PHOTO_HELPER)}
                 </Text>
                 <View style={styles.modeRow} accessibilityRole="tablist">
                   {PHOTO_MODES.map((mode) => {
@@ -827,7 +828,7 @@ export function SalesFlowStepTwo({
                       <Image source={{ uri: values.photo }} style={styles.photoThumb} resizeMode="cover" />
                       <View style={styles.previewCol}>
                         <Text style={styles.previewTitle}>내 사진이 들어갑니다</Text>
-                        <Text style={styles.photoHint}>광고페이지 맨 위에 크게 보여요.</Text>
+                        <Text style={styles.photoHint}>{keepAll('광고페이지 맨 위에 크게 보여요.')}</Text>
                         <View style={styles.actionRow}>
                           <Pressable
                             testID="v6-photo-gallery"
@@ -875,20 +876,19 @@ export function SalesFlowStepTwo({
                         </Pressable>
                       </View>
                       <Text style={styles.photoHint}>
-                        사진은 자동으로 가볍게 줄여서(긴 변 1200px 이하) 넣어요. 고르지 않으면 글자형으로
-                        깔끔하게 만듭니다.
+                        {keepAll('사진은 자동으로 가볍게 줄여서(긴 변 1200px 이하) 넣어요. 고르지 않으면 글자형으로 깔끔하게 만듭니다.')}
                       </Text>
                     </View>
                   )
                 ) : (
                   <Text style={styles.photoHint} testID="v6-photo-none-hint">
-                    사진 없이 글자만으로 깔끔한 광고페이지를 만듭니다.
+                    {keepAll('사진 없이 글자만으로 깔끔한 광고페이지를 만듭니다.')}
                   </Text>
                 )}
                 {photoBusy ? <Text style={styles.photoHint}>사진을 줄이는 중…</Text> : null}
                 {photoError ? (
                   <Text style={styles.errorHint} testID="v6-photo-error">
-                    {photoError}
+                    {keepAll(photoError)}
                   </Text>
                 ) : null}
               </View>
@@ -897,14 +897,14 @@ export function SalesFlowStepTwo({
 
           {error ? (
             <Text style={styles.error} testID="v6-form-error">
-              {error}
+              {keepAll(error)}
             </Text>
           ) : null}
 
           {/* ── 이전 / 다음(마지막은 광고페이지 만들기) ─────────────── */}
           {hasSkipMark ? (
             <Text style={styles.skipMark} testID="v71-skip-mark">
-              이 질문은 건너뛰었어요. 광고페이지에서 지어내지 않고 빼 둡니다.
+              {keepAll('이 질문은 건너뛰었어요. 광고페이지에서 지어내지 않고 빼 둡니다.')}
             </Text>
           ) : null}
           <View style={styles.navRow}>
@@ -926,7 +926,7 @@ export function SalesFlowStepTwo({
                 onPress={onSubmit}
                 style={({ pressed }) => [styles.nextBtn, pressed && styles.pressed]}
               >
-                <Text style={styles.nextLabel}>{editing ? '광고페이지 다시 만들기' : '광고페이지 만들기'}</Text>
+                <Text style={styles.nextLabel}>{keepAll(editing ? '광고페이지 다시 만들기' : '광고페이지 만들기')}</Text>
                 <Ionicons name="arrow-forward" size={18} color={colors.onAccent} />
               </Pressable>
             ) : (
@@ -937,7 +937,7 @@ export function SalesFlowStepTwo({
                 onPress={goNext}
                 style={({ pressed }) => [styles.nextBtn, pressed && styles.pressed]}
               >
-                <Text style={styles.nextLabel}>다음</Text>
+                <Text style={styles.nextLabel}>{keepAll('다음')}</Text>
                 <Ionicons name="arrow-forward" size={18} color={colors.onAccent} />
               </Pressable>
             )}
@@ -955,7 +955,9 @@ export function SalesFlowStepTwo({
             </Pressable>
           ) : null}
           {q === 0 ? (
-            <Text style={styles.stepHelp}>다음에서 대표 메뉴·강점·이용 안내·FAQ를 이어서 물어봐요. 다섯 질문이면 끝나요.</Text>
+            <Text style={styles.stepHelp}>
+              {keepAll('다음에서 대표 메뉴·강점·이용 안내·FAQ를 이어서 물어봐요. 다섯 질문이면 끝나요.')}
+            </Text>
           ) : null}
         </ScrollView>
       </KeyboardAvoidingView>

@@ -24,6 +24,7 @@ import { BackHeader } from '../components/BackHeader';
 import { DirectorCharacter } from '../components/DirectorCharacter';
 import { FlowHeader } from '../components/FlowHeader';
 import { useApp } from '../AppContext';
+import { keepAll, keepAllSkipUrls } from '../keepAll';
 import { useAppNav } from '../navigation';
 
 interface SnsWriterScreenProps {
@@ -74,7 +75,8 @@ export function SnsWriterScreen({ siteId, embedded = false, onBack, onReply, onH
   const [copied, setCopied] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const headlineSize = fitHeadlineSize(windowWidth, fontScale, 7.0, 32, 24);
+  // v7.1 — '3페이지 · SNS 글 쓰기' 한 줄(약 9.3em). 320에서도 '쓰기'가 혼자 떨어지지 않게 폭에 맞춘다.
+  const headlineSize = fitHeadlineSize(windowWidth, fontScale, 9.4, 32, 21);
   const headlineLine = Math.round(headlineSize * 1.26);
 
   useEffect(() => {
@@ -165,7 +167,7 @@ export function SnsWriterScreen({ siteId, embedded = false, onBack, onReply, onH
       {notice ? (
         <View style={styles.noticeBar}>
           <Text style={styles.noticeText} testID="v71-sns-notice">
-            {notice}
+            {keepAll(notice)}
           </Text>
         </View>
       ) : null}
@@ -173,7 +175,7 @@ export function SnsWriterScreen({ siteId, embedded = false, onBack, onReply, onH
       {!loaded ? null : !facts ? (
         <View style={styles.emptyBox} testID="v71-sns-empty">
           <Text style={styles.emptyText}>
-            아직 만든 광고페이지가 없어요.{'\n'}1페이지에서 광고페이지를 먼저 만들면 그 답으로 SNS 글을 써 드려요.
+            {keepAll('아직 만든 광고페이지가 없어요.\n1페이지에서 광고페이지를 먼저 만들면 그 답으로 SNS 글을 써 드려요.')}
           </Text>
         </View>
       ) : (
@@ -206,13 +208,13 @@ export function SnsWriterScreen({ siteId, embedded = false, onBack, onReply, onH
                   <Text style={styles.draftNo}>{`0${index + 1}`}</Text>
                   <Text style={styles.draftLabel}>{draft.label}</Text>
                 </View>
-                <Text style={styles.draftHint}>{draft.hint}</Text>
+                <Text style={styles.draftHint}>{keepAll(draft.hint)}</Text>
                 <Text
                   testID={`v71-sns-text-${draft.channel}`}
                   style={styles.draftText}
                   selectable
                 >
-                  {draft.text}
+                  {keepAllSkipUrls(draft.text)}
                 </Text>
                 <View style={styles.draftActions}>
                   <Pressable
@@ -255,7 +257,9 @@ export function SnsWriterScreen({ siteId, embedded = false, onBack, onReply, onH
                   >
                     <Ionicons name="link-outline" size={16} color={colors.textMuted} />
                     <Text style={styles.commentLinkText}>
-                      {facts.url ? '첫 댓글(고정 댓글)에 달 링크 복사' : '링크는 광고페이지를 만들면 생겨요'}
+                      {keepAll(
+                        facts.url ? '첫 댓글(고정 댓글)에 달 링크 복사' : '링크는 광고페이지를 만들면 생겨요'
+                      )}
                     </Text>
                   </Pressable>
                 ) : null}
@@ -264,7 +268,7 @@ export function SnsWriterScreen({ siteId, embedded = false, onBack, onReply, onH
           })}
 
           <Text style={styles.note}>
-            적어 주신 답만 들어가요. 안 적은 메뉴·가격·영업시간은 지어내지 않아요.
+            {keepAll('적어 주신 답만 들어가요. 안 적은 메뉴·가격·영업시간은 지어내지 않아요.')}
           </Text>
 
           <Pressable
@@ -302,7 +306,7 @@ export function SnsWriterScreen({ siteId, embedded = false, onBack, onReply, onH
           <DirectorCharacter size={62} accessibilityLabel="전담 영업 본부장 캐릭터" testID="v71-sns-director" />
           <View style={styles.speech}>
             <Text style={styles.speechText} testID="v71-sns-director-line">
-              {DIRECTOR_LINE}
+              {keepAll(DIRECTOR_LINE)}
             </Text>
           </View>
         </View>
@@ -311,7 +315,7 @@ export function SnsWriterScreen({ siteId, embedded = false, onBack, onReply, onH
             style={[styles.headline, { fontSize: headlineSize, lineHeight: headlineLine }]}
             testID="v71-sns-headline"
           >
-            3페이지 · SNS 글 쓰기
+            {keepAll('3페이지 · SNS 글 쓰기')}
           </Text>
         </View>
         {body}

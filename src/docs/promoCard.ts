@@ -6,9 +6,10 @@
  * 세로 카드(1080×1350)는 가운데 빈 곳만 잘려 하얀 네모가 됐다. 그래서 카드는
  * 카톡 표준 비율 **1200×630**으로 그리고, 가운데에 상호·한 줄 소개를 크게 둔다.
  *
- * 배경은 생성된 매장 광고페이지와 같은 업종별 색(크림·아이보리·블랙·로즈), 얇은
- * 안쪽 프레임, 은은한 첫 글자 워터마크, 가운데 큰 상호명과 한 줄 소개. 사장님이
- * 올린 대표 사진이 있으면 사진 풀블리드 + 상호 오버레이로 바뀐다.
+ * 배경은 생성된 매장 광고페이지와 같은 업종별 색(크림·아이보리·블랙·로즈), 얽은
+ * 안쪽 프레임, 가운데 뒤의 은은한 인주빛 배경 타이포(v7.1 — 01 히어로와 같은 장치,
+ * 상호 핵심어 지니·엄가네), 가운데 큰 상호명과 한 줄 소개. 사장님이
+ * 올린 대표 사진이 있으면 사진 풀블리드 + 상호 오버레이로 바뀌고 배경 타이포는 그리지 않는다.
  *
  * 이 HTML은 숨은 WebView(앱) 또는 숨은 iframe(웹 미리보기)에서 실행되고,
  * 완성된 이미지를 아래 postMessage 규약으로 돌려준다.
@@ -16,7 +17,7 @@
  *   { abi: 'promo-card', id, data: 'data:image/jpeg;base64,…' }
  */
 
-import { salesHeroPalette, salesToneFont } from './salesTemplate';
+import { extractBgWordmark, salesHeroPalette, salesToneFont } from './salesTemplate';
 import type { SalesTone } from '../store/types';
 /** 카카오톡·페이스북 링크 미리보기 표준 비율 (1.91:1). */
 export const PROMO_CARD_WIDTH = 1200;
@@ -61,6 +62,8 @@ export function promoCardHtml(data: PromoCardData, requestId: string): string {
     line: palette.line,
     fontFamily: font.family,
     fontWeight: font.weight,
+    // v7.1 — 01 히어로와 같은 핵심어(지니·엄가네). 비면 배경 타이포 없이 빈 한지로 둔다.
+    bgWordmark: extractBgWordmark(data.businessName),
     photo: data.photo ?? null,
   };
 
@@ -137,20 +140,23 @@ export function promoCardHtml(data: PromoCardData, requestId: string): string {
   }
 
   /**
-   * 상호 첫 글자를 오른쪽 위 모서리에 크게 — 광고페이지 히어로의 워터마크와 같은 장치.
-   * 가운데 글자 뒤에 깔면 얼룩처럼 보여서, 모서리에 걸치게 두어 장식으로 읽히게 한다.
+   * v7.1 — 01 광고페이지 히어로와 같은 장치. 상호 핵심어(지니·엄가네)를 카드 가운데
+   * 뒤쪽에 아주 은은한 인주빛(rgba(158,43,32,0.09))으로 크게 깐다.
+   * 예전 모서리의 흐린 첫 글자 워터마크(지)는 없앴다 — 글자 위에 걸쳐 얼룩처럼 보였다.
    */
-  function drawWatermark() {
-    var first = Array.from(data.businessName.trim())[0];
-    if (!first) return;
+  function drawBgWordmark() {
+    var word = data.bgWordmark;
+    if (!word) return;
+    var n = Math.max(1, Array.from(word).length);
+    // 01 히어로처럼 글자 수와 상관없이 전체 폭이 비슷하게 — 카드 폭의 66%, 한 글자 400px 상한.
+    // 세로 가운데보다 살짝 위(H*0.47)에 두어 아래 전화·링크 줄(기준선 H-118)을 넘지 않는다.
+    var size = Math.min(Math.round((W * 0.66) / n), 400);
     ctx.save();
-    ctx.globalAlpha = 0.55;
-    ctx.strokeStyle = data.accent;
-    ctx.lineWidth = 2;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.font = '700 104px ' + SERIF;
-    ctx.strokeText(first, 62, 52);
+    ctx.fillStyle = 'rgba(158, 43, 32, 0.09)';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 ' + size + 'px ' + SERIF;
+    ctx.fillText(word, W / 2, Math.round(H * 0.47));
     ctx.restore();
   }
 
@@ -274,7 +280,7 @@ export function promoCardHtml(data: PromoCardData, requestId: string): string {
         finish();
       };
       image.onerror = function () {
-        drawWatermark();
+        drawBgWordmark();
         drawCenter(false);
         drawFooter(false);
         finish();
@@ -282,7 +288,7 @@ export function promoCardHtml(data: PromoCardData, requestId: string): string {
       image.src = data.photo;
       return;
     }
-    drawWatermark();
+    drawBgWordmark();
     drawCenter(false);
     drawFooter(false);
     finish();

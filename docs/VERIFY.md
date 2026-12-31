@@ -113,3 +113,16 @@ LD_LIBRARY_PATH=/workspace/.pwlibs/root/usr/lib/x86_64-linux-gnu python3 scripts
   - `jini-upload`: `<img>` 1장(800×600) · `.hero-bgword` 0(사진과 겹침 0) · 첫 화면 CTA 보임.
   - `jini-skip`: 가격표 자리 `.menu-ask`(“대표 상품과 가격은 전화나 매장에서 문의해 주세요.”) · `.board` 0 · 약속 0 · `#faq` 0 · `FAQPage` 0 · 가짜 가격·별점 0.
 - 앱 로컬 웹 export(`expo export --platform web`)를 Playwright 로 실제 조작(호스팅 POST는 가짜 응답): 360×680·320×568 — 첫 화면 일러스트·라벨 3개·`시작하기` 첫 화면 안, 5문답 `1/5`~`5/5`·건너뛰기, 2페이지 링크+1200×630 홍보 카드, 3페이지 초안 3종+1탭 복사, 라벨 탭 이동·뒤로 가기. 캡처: `downloads/abi-v71-*.png`.
+
+### 7.1 배포 전 미세 4곳 다듬기 (v7.1.0, 2026-12-31)
+
+| 곳 | 수정 | 검수 캡처(`downloads/`) |
+| --- | --- | --- |
+| 홈 첫 화면 `SalesHomeScreen` | 부제 `가게 이름만 알려 주세요.` → `5가지 짧은 질문만 답해 주세요.\n나머지는 영업본부장이 챙길게요.` · 하단 중복 조용한 링크 `SNS 글 쓰기` 제거(`고객 답장 쓰기`만 유지, 정식 `3 SNS 글` 라벨·단계와 겹침 0) | `abi-v710-final-home-360.png` |
+| 카톡 1200×630 홍보 카드 `promoCard.ts` | 모서리 첫 글자 워터마크(`지`) 삭제 → `extractBgWordmark`(지니·엄가네)를 카드 가운데 뒤에 `rgba(158,43,32,0.09)` 인주빛 배경 타이포로(01 히어로와 같은 장치, 글자형만·사진형 0) | `abi-v710-final-step2-card-360.png` |
+| 어절 줄바꿈 `SalesFlowStepTwo`·`SalesFlowStepThree`·`SnsWriterScreen`(+`Screen` 부제) | `src/ui/keepAll.ts` 신규 — 글자 사이에 Word Joiner(U+2060)를 넣어 띄어쓰기에서만 줄이 바뀌게(Android·웹 공통 keep-all). 2페이지 제목 `2페이지 · 카톡 이미지와\n문자 보내기`(fit 10.2em) · 3페이지 제목 `3페이지 · SNS 글 쓰기`(fit 9.4em, 320에서도 1줄) · 말풍선·안내문·버튼 글자 전부 | `abi-v710-final-step2-360.png` · `abi-v710-final-step3-sns-360.png` |
+| `StudioScreen` 부제 | `0개 미니앱`의 `미니앱`이 두 줄로 쪼개지지 않게 — `Screen` 부제에 keepAll, 356px 미만에선 `문서` 뒤에서 줄을 나눔 | `abi-v710-final-studio-360.png` |
+
+- `npx tsc --noEmit` 0 · `npm test` 12단계 ALL PASS(send kit 15 — 카드 `bgWordmark`·`drawBgWordmark`·인주빛 rgba 검사로 갱신) · `scripts/verify_v710_pages.py` **218/218 ALL OK**.
+- 앱 로컬 웹 export Playwright(360×680·320×568·390×844, 호스팅 POST 가짜 응답): 화면 13컷 × 3폭 = 39컷 전부 **어절 중간 줄바꿈 0** · 가로 넘침 0 · 콘솔/페이지 오류 0 · 홈 부제·조용한 링크·2페이지 제목 문구 검사 통과.
+  - 어절 감사 = 모든 텍스트 노드의 글자별 줄 위치를 재서, 줄이 바뀌는 자리에 공백·줄바꿈·`-`·`/`가 없으면 실패. SNS 초안 본문은 원문을 주소만 빼고 keepAll(주소는 `-`에서 원래대로 꺾임), 복사 버튼은 원문 `draft.text` 그대로.

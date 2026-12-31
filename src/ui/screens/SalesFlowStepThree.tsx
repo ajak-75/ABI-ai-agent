@@ -22,6 +22,7 @@ import { colors, fitHeadlineSize, fonts, HEADLINE_EM, HEADLINE_MAX_SCALE, v6Type
 import { DirectorCharacter } from '../components/DirectorCharacter';
 import { FlowHeader } from '../components/FlowHeader';
 import { renderPromoCard } from '../components/PromoCardHost';
+import { keepAll } from '../keepAll';
 import { copyFromDoc, inputFromDoc, type LinkState } from './salesFlowShared';
 
 interface SalesFlowStepThreeProps {
@@ -62,7 +63,9 @@ export function SalesFlowStepThree({
   onRetryPublish,
 }: SalesFlowStepThreeProps) {
   const { width: windowWidth, fontScale } = useWindowDimensions();
-  const headlineSize = fitHeadlineSize(windowWidth, fontScale, 7.2, 32, 24);
+  // v7.1 — 제목을 어절 경계에서 두 줄로: '2페이지 · 카톡 이미지와' / '문자 보내기'.
+  // 가장 긴 줄이 약 10em이라 360·320·390에서도 어절 가운데가 꺾이지 않는다.
+  const headlineSize = fitHeadlineSize(windowWidth, fontScale, 10.2, 32, 20);
   const headlineLine = Math.round(headlineSize * 1.26);
   const liveUrl = link.status === 'live' ? link.url : null;
   const urlFontSize = windowWidth < 360 ? 12 : windowWidth < 390 ? 13 : 14.5;
@@ -168,7 +171,7 @@ export function SalesFlowStepThree({
           <DirectorCharacter size={62} accessibilityLabel="전담 영업 본부장 캐릭터" testID="v6-step3-director" />
           <View style={styles.speech}>
             <Text style={styles.speechText} testID="v71-step2-director-line">
-              1페이지 완성됐어요! 이제 단골한테 보낼 카톡 이미지랑 문자 바로 만들까요?
+              {keepAll('1페이지 완성됐어요! 이제 단골한테 보낼 카톡 이미지랑 문자 바로 만들까요?')}
             </Text>
           </View>
         </View>
@@ -178,7 +181,7 @@ export function SalesFlowStepThree({
           maxFontSizeMultiplier={HEADLINE_MAX_SCALE}
           testID="v6-step3-headline"
         >
-          2페이지 · 카톡 이미지와 문자 보내기
+          2페이지 · 카톡 이미지와{'\n'}문자 보내기
         </Text>
 
         <View style={styles.storeBand}>
@@ -226,7 +229,9 @@ export function SalesFlowStepThree({
                 고유 주소를 만들고 있어요…
               </Text>
             )}
-            <Text style={styles.urlCaption}>당근 · 인스타 · 네이버 플레이스에 그대로 붙여 넣으세요.</Text>
+            <Text style={styles.urlCaption}>
+              {keepAll('당근 · 인스타 · 네이버 플레이스에 그대로 붙여 넣으세요.')}
+            </Text>
           </View>
         ) : null}
 
@@ -269,7 +274,7 @@ export function SalesFlowStepThree({
             </View>
           )}
           <Text style={styles.cardHint}>
-            카톡·문자에 사진처럼 보낼 수 있는 홍보 카드(1200×630)예요. 링크를 보내면 카톡 미리보기 그림으로도 뜹니다.
+            {keepAll('카톡·문자에 사진처럼 보낼 수 있는 홍보 카드(1200×630)예요. 링크를 보내면 카톡 미리보기 그림으로도 뜹니다.')}
           </Text>
           <View style={styles.cardActionRow}>
             <Pressable
@@ -297,7 +302,7 @@ export function SalesFlowStepThree({
           </View>
           {cardNotice ? (
             <Text style={styles.cardNotice} testID="v71-card-notice">
-              {cardNotice}
+              {keepAll(cardNotice)}
             </Text>
           ) : null}
         </View>
@@ -313,13 +318,13 @@ export function SalesFlowStepThree({
           <Ionicons name="paper-plane-outline" size={18} color={colors.text} />
         </Pressable>
         <Text style={styles.helper} testID="v6-step3-helper">
-          누를 때 열리는 창에서 받을 분만 고르시면 돼요. 인사말과 링크가 함께 복사돼요.
+          {keepAll('누를 때 열리는 창에서 받을 분만 고르시면 돼요. 인사말과 링크가 함께 복사돼요.')}
         </Text>
 
         {link.status === 'failed' ? (
           <View style={styles.failBox}>
             <Text style={styles.failText} testID="v6-link-status">
-              {link.message}
+              {keepAll(link.message)}
             </Text>
             <Pressable
               testID="v6-retry-publish"
@@ -334,7 +339,7 @@ export function SalesFlowStepThree({
         ) : null}
         {notice ? (
           <Text style={styles.notice} testID="v6-notice">
-            {notice}
+            {keepAll(notice)}
           </Text>
         ) : null}
 
@@ -346,7 +351,7 @@ export function SalesFlowStepThree({
           onPress={onSns}
           style={({ pressed }) => [styles.primaryBtn, styles.nextBtn, pressed && styles.pressed]}
         >
-          <Text style={styles.primaryLabel}>3페이지 · SNS 글 쓰기</Text>
+          <Text style={styles.primaryLabel}>{keepAll('3페이지 · SNS 글 쓰기')}</Text>
           <Ionicons name="arrow-forward" size={19} color={colors.onAccent} />
         </Pressable>
 

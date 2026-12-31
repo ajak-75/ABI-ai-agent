@@ -174,7 +174,11 @@ check('promo card: same tone colours as the shop homepage, centred text', () => 
   // 가운데 정렬 — 카톡 1.91:1 크롭의 한가운데에 상호가 온다.
   const html = make('store');
   assert.ok(html.includes("ctx.textAlign = 'center'"), 'centred text');
-  assert.ok(html.includes('drawWatermark'), 'first-letter watermark');
+  // v7.1 — 모서리 첫 글자 워터마크 제거 → 01 히어로와 같은 은은한 인주빛 배경 타이포(가운데 뒤).
+  assert.ok(html.includes('drawBgWordmark'), 'hero-style bg wordmark');
+  assert.ok(!html.includes('drawWatermark'), 'old corner letter watermark removed');
+  assert.ok(html.includes('"bgWordmark":"모모"'), 'wordmark extracted like 01 hero (모모네 빵집 → 모모)');
+  assert.ok(/rgba\(158, 43, 32, 0\.0[89]\)/.test(html), 'faint ink-red rgba(158,43,32,0.08~0.10)');
 });
 
 check('promo card: owner text is JSON-escaped, never raw markup', () => {
