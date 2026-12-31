@@ -267,3 +267,22 @@ askAutoFree(system, user, opts)
 - `abi-v700-live-01-soup-360.png` · `-02-bakery-360.png` · `-03-beauty-360.png` · `-04-service-360.png` · `-01-soup-320.png` · `-upload-360.png`(upload-soup) · `-upload-bakery/beauty/service-360.png` · `-studio-360.png`(라벤더 제거 · 360×680) · `-390-zoom125.png` · `-{soup,bakery,beauty,service}-{320,360}.png` · `-*-full-390.png`
 
 **실기기 확인 권장 3항목** — ① 사진 `내 사진 올리기` 리사이즈(긴 변 1200px 이하) ② 손님 페이지 `tel:` 탭 → 다이얼 즉시 열림 ③ 카톡 링크 미리보기(OG: 제목·설명·og:url, 사진 없으면 og:image 없음)
+
+---
+
+## 10. v7.1.0 배포 결과 (2026-12-31 · `7.1.0` / `versionCode 45`)
+
+| # | 결과 | 근거 |
+| --- | --- | --- |
+| 미세 ① | 완료 — 홈 부제 `5가지 짧은 질문만 답해 주세요. / 나머지는 영업본부장이 챙길게요.` · 하단 중복 `SNS 글 쓰기` 링크 제거(`고객 답장 쓰기`만) | 커밋 `0262e5d` · `downloads/abi-v710-final-home-360.png` |
+| 미세 ② | 완료 — 카톡 1200×630 카드: 모서리 '지' 워터마크 삭제 → `extractBgWordmark`(지니·엄가네) 가운데 뒤 `rgba(158,43,32,0.09)` 인주빛 배경 타이포(01 히어로와 통일, 사진형 0) | `downloads/abi-v710-final-step2-card-360.png` |
+| 미세 ③ | 완료 — `src/ui/keepAll.ts`(Word Joiner U+2060)로 어절 안 줄바꿈 금지 · 2페이지 제목 `2페이지 · 카톡 이미지와\n문자 보내기` · 3페이지 제목 320에서도 1줄 · 말풍선·안내문·버튼·SNS 초안(주소 제외)까지 | `downloads/abi-v710-final-step2-360.png` · `-step3-sns-360.png` |
+| 미세 ④ | 완료 — `StudioScreen` 부제: 356px 미만은 `문서` 뒤에서 줄 나눔 + `Screen` 부제 keepAll → `0개 미니앱` 한 덩어리 | `downloads/abi-v710-final-studio-360.png` |
+| 검증 | `npx tsc --noEmit` 0 · `npm test` 12단계 ALL PASS · `scripts/verify_v710_pages.py` 218/218 · 앱 웹 export 360/320/390 × 13화면 어절 중간 줄바꿈 0 · 넘침 0 · 오류 0 | `scratch/abi_v710_final_shots.py` |
+| main | `origin/main` `0262e5d` (ea68aab..0262e5d) — `feat/v7.1` fast-forward | https://github.com/ajak-75/ABI-ai-agent/actions/runs/52972430292 |
+| 체험판 | `ajak-75/ajak-75.github.io` `68a2315` · https://ajak-75.github.io/abi-preview/ HTTP 200 · `noindex, nofollow, noarchive` · 새 번들 `index-470f04de…js` 1,680,737 bytes · 라이브 28/28 | `scratch/abi_v710_preview_check.py` |
+| APK | CI run `52972430292` success(head `0262e5d`) · `ABI-v7.1.0-standalone.apk` 32,199,966 bytes · sha256 `f843400245c30d9efa10dccc4a062548e16bec6ee4c43e23a573a5d01ff1a860` · versionCode 45 / versionName 7.1.0 · v2 서명 `fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`(v6.x와 동일 키) · 번들 v7.1 마커 42개 · 옛 문구(`가게 이름만 알려 주세요`·`drawWatermark`·`class="seal"`·`홈페이지`·`v6-quiet-sns`) 0 · 모든 엔트리 PII 0 | `scratch/apk_verify_v710.log` |
+| Drive | `ABI-v7.1.0-standalone.apk` id `1-ievfxm9JLWg8OnWz385KyoGNP_COHXb` · https://drive.google.com/file/d/1-ievfxm9JLWg8OnWz385KyoGNP_COHXb/view?usp=drivesdk · `permissionCount` 1 = `k.culture75@gmail.com` 소유자만(비공개) · 이전 v7.0.0과 같은 내 드라이브 루트 | `gog drive permissions` |
+
+- `abi-biz.pages.dev` 워커는 이번에도 배포하지 않았다(토큰 Pages: Edit 권한 없음 — v7.0.0과 동일).
+- `StudioScreen`·`StaffScreen`은 앱 셸(App.tsx)에 연결돼 있지 않아 릴리스 번들에는 포함되지 않는다(v7.0.0과 동일) — Studio 부제 캡처는 같은 소스의 로컬 하네스.
