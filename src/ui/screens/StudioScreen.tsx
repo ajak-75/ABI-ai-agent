@@ -38,28 +38,27 @@ const TAB_KIND: Record<Exclude<VaultTab, 'sales' | 'miniapp'>, DocumentKind> = {
   marketing: 'detail_page',
 };
 
+/**
+ * v7.0 — 스튜디오 문서 배지 색: v3/v4 파스텔(분홍·하늘·민트·라벤더·노랑)을 걷어 내고
+ * ABI 토큰(한지 띠 · 슬레이트 블루 소프트)만 쓴다. 문서 종류는 짧은 글자·선 아이콘으로 구분한다.
+ *   · 서류(견적·발주서·거래명세서·계약서·사업계획서) → 한지 띠(surfaceMuted) + 먹빛 글자
+ *   · 판매물(상세페이지·카드뉴스·덱)·광고페이지          → 블루 소프트(accentSoft) + 블루 잉크
+ */
 function kindTone(kind: DocumentKind): { background: string; ink: string } {
   switch (kind) {
-    case 'quote':
-      return { background: '#FADCD9', ink: '#5C2B29' };
-    case 'purchase_order':
-      return { background: '#D6E8FA', ink: '#1E3F5E' };
-    case 'statement':
-      return { background: '#D5EFE3', ink: '#1B4D3E' };
-    case 'contract':
-      return { background: '#E6DDF7', ink: '#3D2C5E' };
-    case 'business_plan':
-      return { background: '#FAF0CA', ink: '#594A1E' };
     case 'detail_page':
-      return { background: '#D6E8FA', ink: '#1E3F5E' };
     case 'card_news':
-      return { background: '#FADCD9', ink: '#5C2B29' };
     case 'deck':
-      return { background: '#E6DDF7', ink: '#3D2C5E' };
     case 'sales_page':
-      return { background: '#FADCD9', ink: '#5C2B29' };
+      return { background: colors.accentSoft, ink: colors.accentPressed };
+    case 'quote':
+    case 'purchase_order':
+    case 'statement':
+    case 'contract':
+    case 'business_plan':
+      return { background: colors.surfaceMuted, ink: colors.text };
     default:
-      return { background: '#F4F4F2', ink: '#3A3A3E' };
+      return { background: colors.surfaceSunken, ink: colors.textMuted };
   }
 }
 

@@ -170,7 +170,7 @@ export function SalesFlowStepThree({
               style={({ pressed }) => [styles.outlineBtn, styles.secondBtn, pressed && styles.pressed]}
             >
               <Text style={styles.outlineLabel}>손님 카톡으로 보내기</Text>
-              <Ionicons name="arrow-forward" size={19} color="#3F372D" />
+              <Ionicons name="arrow-forward" size={19} color={colors.text} />
             </Pressable>
           </View>
 
@@ -260,7 +260,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     fontWeight: '500',
     letterSpacing: 0.14,
-    color: '#6B6053',
+    color: colors.textMuted,
   },
   storeName: {
     marginTop: 7,
@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   bandDirector: { flexShrink: 0 },
-  // v6.2.1 — 고유 주소 카드 (시안 실측: 334×103 · 흰 바탕 · 1px #D8D1C7 · 라운드 12)
+  // v6.2.1 — 고유 주소 카드 (시안 실측: 334×103 · 흰 바탕 · 1px colors.border · 라운드 12)
   urlCard: {
     marginTop: 12,
     paddingTop: 10,
@@ -297,7 +297,7 @@ const styles = StyleSheet.create({
   },
   urlLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   urlDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent },
-  urlDotWait: { backgroundColor: '#B5AB9C' },
+  urlDotWait: { backgroundColor: colors.textFaint },
   urlLabel: {
     fontFamily: fonts.sansBold,
     fontSize: 13,
@@ -418,9 +418,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   quietBtn: { paddingVertical: 6, paddingHorizontal: 9 },
-  // v6.2.1 — 조용한 링크 대비 보정: #8C8173(3.63:1) → #756C60(≈4.6:1, WCAG AA)
-  quietText: { ...v6Type.quiet, color: '#756C60' },
-  dot: { color: '#B5AB9C', fontSize: 12, lineHeight: 16 },
+  // v6.2.1 — 조용한 링크 대비 보정: textFaint(3.63:1) → textMuted(≈6.5:1, WCAG AA)
+  quietText: { ...v6Type.quiet, color: colors.textMuted },
+  dot: { color: colors.textFaint, fontSize: 12, lineHeight: 16 },
   // v6.2.0 — Emil: 누르는 순간 0.97로 살짝 눌리는 촉감 피드백
   pressed: { opacity: 0.8, transform: [{ scale: 0.97 }] },
 });

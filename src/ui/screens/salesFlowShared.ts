@@ -7,6 +7,7 @@
  */
 
 import type { ParkingChoice, ReserveChoice, SalesCopy, SalesSiteInput } from '../../docs/salesTemplate';
+import { normalizePhotoMode } from '../../store/types';
 import type { DocumentMeta, SalesPhotoMode, SalesTone, VaultDocument } from '../../store/types';
 
 export interface StoreFormValues {
@@ -26,7 +27,7 @@ export interface StoreFormValues {
   /** v6.2.1 — 사장님이 직접 적는 한 줄 자주 묻는 안내 */
   extraFaq: string;
   photo: string | null;
-  /** v6.2.2 — 대표 사진 모드: 'custom'(내 사진 올리기) · 'none'(사진 없이 글자로만, 기본값) */
+  /** v7.0 — 대표 사진 모드: 'upload'(사장님 사진 올리기) · 'none'(글자형, 기본값) */
   photoMode: SalesPhotoMode;
 }
 
@@ -52,13 +53,13 @@ export type LinkState =
   | { status: 'failed'; message: string };
 
 /**
- * 업종 글에서 생성 홈페이지의 4가지 아키텍처를 고른다 (v6.1 · v6.2.2).
+ * 업종 글에서 광고페이지의 4가지 디자인 계열을 고른다 (v6.1 · v7.0).
  *
- *   store   베이커리·음식   → 01 bakery    베이커리·빵·카페·커피·디저트·식당·음식·맛집
+ *   store   베이커리·음식   → bakery(02) / soup(01)   베이커리·빵·카페·커피·디저트·식당·음식·맛집
  *                                           + v6.2.2 한식·해장국·국밥·찌개·분식·치킨·호프·국수 등
- *   pro     뷰티·살롱      → 02 beauty    뷰티·네일·헤어·미용·피부·에스테틱·왁싱·속눈썹·살롱·메이크업
- *   teacher 부티크·공방   → 03 boutique  공방·플라워·꽃·도자기·세라믹·부티크·소품·의류·편집샵·클래스·스튜디오·선생·레슨
- *   b2b     서비스·전문직 → 04 service   청소·수리·홈케어·에어컨·배관·방역·이사·인테리어·세무·법무·노무·보험·학원·케어·시공·설치·업체·B2B
+ *   pro     뷰티·살롱      → beauty(03)   뷰티·네일·헤어·미용·피부·에스테틱·왁싱·속눈썹·살롱·메이크업
+ *   teacher 부티크·공방   → soup(01)     공방·플라워·꽃·도자기·세라믹·부티크·소품·의류·편집샵·클래스·스튜디오·선생·레슨
+ *   b2b     서비스·전문직 → service(04)  청소·수리·홈케어·에어컨·배관·방역·이사·인테리어·세무·법무·노무·보험·학원·케어·시공·설치·업체·B2B
  */
 export function toneFromKind(kind: string): SalesTone {
   const k = kind.trim();
@@ -116,7 +117,7 @@ export function formFromDoc(doc: VaultDocument): StoreFormValues {
     parking: meta.parking ?? '',
     extraFaq: meta.extraFaq ?? '',
     photo: meta.photo ?? null,
-    photoMode: meta.photo && meta.photoMode !== 'none' && meta.photoMode !== 'stock' ? 'custom' : 'none',
+    photoMode: meta.photo ? normalizePhotoMode(meta.photoMode) : 'none',
   };
 }
 
@@ -139,7 +140,7 @@ export function inputFromDoc(meta: DocumentMeta, title: string): SalesSiteInput 
     naver: meta.naver ?? '',
     booking: meta.booking ?? '',
     tone: meta.tone ?? 'store',
-    photoMode: meta.photo && meta.photoMode !== 'none' && meta.photoMode !== 'stock' ? 'custom' : 'none',
+    photoMode: meta.photo ? normalizePhotoMode(meta.photoMode) : 'none',
     reserve: meta.reserve,
     parking: meta.parking,
     extraFaq: meta.extraFaq,

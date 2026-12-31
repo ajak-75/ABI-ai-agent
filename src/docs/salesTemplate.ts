@@ -1,40 +1,37 @@
 /**
- * ABI 손님용 1페이지 가게 광고페이지 렌더러 (v6.2.0 · 4종 5단락 에디토리얼 랜딩페이지).
+ * ABI 손님용 1페이지 가게 광고페이지 렌더러 (v7.0 · 업종별 디자인 4종 · 5단락).
  *
  * Pure module: no AI, no store, no React — it takes the owner's answers plus the
  * copy and returns one standalone HTML document that a customer can open on a
  * phone, print, or receive as a file. Keeping it pure lets the offline test
  * suite render and inspect the page without a device.
  *
- * v6.2 — 승인된 `work/abi-landing-v3/bakery.html` 의 5단락 랜딩 뼈대(약 4화면)를
- * 4업종 모두가 나눠 쓴다. 업종마다 다른 디자이너가 만든 것처럼 히어로만 자기
- * 아이덴티티를 유지한다:
+ * v7.0 — Phase 1 프리뷰(`work/abi-v7-preview/01~04`)를 그대로 이식한 업종별 디자인 4종:
  *
- *   store   → 01 베이커리·음식 (bakery)     풀블리드 아침 사진 + 세리프 타이틀 밴드
- *   pro     → 02 뷰티·살롱     (beauty)     비대칭 매거진 커버 + 세로 MENU 레일 + 아치 사진
- *   teacher → 03 부티크·공방   (boutique)   화이트 갤러리 마스트헤드 + 매트 플레이트
- *   b2b     → 04 서비스·전문직 (service)    다크 슬레이트 헤더 + 신뢰 배지 + 16:10 사진 밴드
+ *   soup    → 01 한지·먹빛·인주 낙관, 장부형 메뉴판      (한식·국밥·한식당·일반 가게·부티크·공방)
+ *   bakery  → 02 버터 크림·에스프레소, 유럽 베이커리 매거진 (베이커리·카페)
+ *   beauty  → 03 화이트·딥 세이지, 1px 헤어라인 럭셔리 룩북 (뷰티·살롱)
+ *   service → 04 클린 오프화이트·딥 슬레이트, 신뢰형 출장 서비스 (서비스·전문직)
  *
  * 5단락 (모두 동일):
- *   1. 히어로 — 사진 · 이름 · 한 줄 소개 · 약속 칩 3 · 듀얼 CTA · 영업시간/주소
- *   2. 스토리 · 약속 — 인용 스트립 · 소개 문단 · 01·02·03 헤어라인 약속 3행
- *   3. 갤러리 · BEST 메뉴판 — 2열 4:5 갤러리 + 점선 리더 가격판(첫 항목 BEST)
+ *   1. 히어로 — 가게명 · 한 줄 약속 · 영업 상태 · 전화하기 CTA · 짧은 사실
+ *   2. 스토리 · 세 가지 약속 — 인용 · 소개 문단 · 약속 3행(사장님 강점 또는 업종 기본)
+ *   3. 가격표 — 장부형(01) · 2열 카드(02) · 헤어라인 리스트(03) · 표(04)
  *   4. FAQ 아코디언 — 네이티브 <details> 3문 (첫 항목 열림, JS 없음)
- *   5. 오시는 길 · 지도 · 마감 카드 — 사실 표 · 네이버지도/카카오맵(주소 있을 때만) · 다크 초대 카드
- *   + 푸터 `Powered by A·BI` + 슬림 고정 하단 바
+ *   5. 오시는 길 · 마감 CTA — 사실 표 · 약속 칩 · 지도 버튼(주소 있을 때만) · 초대 카드
+ *   + 푸터 `ABI로 만든 광고페이지 · 우리 가게도 10초 만에 만들기 →` · 슬림 하단 바 · 48px 미니 영업본부장
  *
  * 사장님이 추가로 입력할 항목은 0개다. 입력이 비어 있는 칸은 업종에 맞는
  * 사실형 운영 문구(당일 생산·예약제·정찰제 등)로 자동으로 채우고,
  * 수상·별점·후기·실적 같은 없는 사실은 절대 지어내지 않는다.
  *
- * 대표 사진 모드 (v6.2.2 — 본인 사진 + 텍스트만):
- *   photoMode 'custom' → 사장님이 올린 사진(data URL, ≤ MAX_INLINE_PHOTO)을 히어로에 인라인. 갤러리 사진 없음
- *   photoMode 'none'   → 사진 없이 글자만 (<html class="nophoto">, <img> 0개) — 기본값
- *   photoMode 'stock'  → v6.2.1 예전 값. 글자형('none')으로 안전하게 처리한다(업종 사진을 넣지 않는다)
- *   지정 없음(레거시)  → 올린 사진이 있으면 custom, 없으면 글자만(none)
- *   custom 인데 사진을 읽을 수 없으면 → 깨진 이미지 대신 글자형으로 폴백
+ * 대표 사진 모드 (v7.0 — 딱 두 가지):
+ *   photoMode 'none'   → 글자형(기본값). 사진 없이 타이포그래피만 (<html class="nophoto">, <img> 0개)
+ *   photoMode 'upload' → 사장님 본인 사진(data URL, ≤ MAX_INLINE_PHOTO)을 히어로에 인라인
+ *   예전 값            → 'custom' 은 'upload' 로, 'stock' 은 'none' 으로 읽는다(업종 기본 사진은 없다)
+ *   upload 인데 사진을 읽을 수 없으면 → 깨진 이미지 대신 글자형으로 폴백
  *
- * v6.2.2 — 업종 기본 사진(abi-biz.pages.dev/stock/*)은 더 이상 페이지에 넣지 않는다.
+ * v6.2.2 — 업종 기본 사진(abi-biz.pages.dev/stock/*)은 페이지에 넣지 않는다.
  * 천 가지 만 가지 가게를 사진 세트로 덮을 수 없어서, 사장님 본인 사진과 글로만 짓는다.
  *
  * 모든 페이지에는 손님 검색·지도·AI 검색(ChatGPT·Perplexity 등)이 읽는
@@ -48,7 +45,8 @@ import type {
   SalesTone,
 } from '../store/types';
 import { esc } from './templates';
-import { BAKERY_CSS, BEAUTY_CSS, BOUTIQUE_CSS, SERVICE_CSS } from './salesStyles';
+import { SALES_DESIGN_CSS } from './salesStyles';
+import type { SalesDesign } from './salesStyles';
 import { MAX_INLINE_PHOTO, isPhotoWithinLimit } from './photoResize';
 
 export { MAX_INLINE_PHOTO };
@@ -170,7 +168,7 @@ export interface SalesSiteInput {
   /** Booking page link (네이버 예약, 캘린더, 폼 …). */
   booking: string;
   tone: SalesTone;
-  /** v6.2.2 — 대표 사진 모드: 'custom'(본인 사진) · 'none'(글자만, 기본값). 예전 'stock' 은 'none' 으로 처리. */
+  /** v7.0 — 대표 사진 모드: 'upload'(사장님 사진) · 'none'(글자형, 기본값). 예전 'custom'·'stock' 도 읽는다. */
   photoMode?: SalesPhotoMode;
   /** v6.2.1 — 예약 가능? 비어 있으면(미선택) 예약 안내를 숨긴다. */
   reserve?: ReserveChoice;
@@ -371,6 +369,8 @@ export interface MenuItem {
   price: string | null;
   /** "2시간" 같은 소요 시간 표기(있을 때만). */
   dur: string | null;
+  /** "08:30" 같은 시각 표기(메뉴 맨 앞에 적었을 때만 — 02 베이커리 시간표에 쓴다). */
+  time: string | null;
 }
 
 /** '소금빵 3,500원 · 바게트 4,800원' → [{name, price, dur}, …] (없는 건 지어내지 않는다). */
@@ -382,6 +382,13 @@ export function parseMenuItems(menu: string | undefined | null): MenuItem[] {
     let part = raw.trim();
     if (!part) continue;
     let dur: string | null = null;
+    let time: string | null = null;
+    // 맨 앞 시각: "08:30 소금빵 3,500원" · "(08:30) 소금빵 3,500원"
+    const tm = part.match(/^[\(（]?\s*(\d{1,2}:\d{2})\s*[\)）]?\s+/);
+    if (tm) {
+      time = tm[1];
+      part = part.slice(tm[0].length).trim();
+    }
     const dm = part.match(/[\(（]?\s*(\d+\s*(?:시간|분))\s*[\)）]?/);
     if (dm) {
       dur = dm[1].trim();
@@ -402,7 +409,7 @@ export function parseMenuItems(menu: string | undefined | null): MenuItem[] {
         name = part;
       }
     }
-    items.push({ name: name || part, price, dur });
+    items.push({ name: name || part, price, dur, time });
   }
   return items;
 }
@@ -428,13 +435,14 @@ export function priceKrw(price: string | null | undefined): number | null {
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
- * 대표 사진 모드 — v6.2.2: 본인 사진(custom) 아니면 글자형(none)
+ * 대표 사진 모드 — v7.0: 딱 두 가지 — 'none'(글자형, 기본값) · 'upload'(사장님 사진)
  *   · 업종 기본 사진(stock)은 없다 — 예전 'stock' 값은 'none' 으로 안전하게 처리한다.
+ *   · 예전 'custom' 값은 'upload' 로 읽는다(기존 저장 문서 호환).
  * ──────────────────────────────────────────────────────────────────────────── */
 
 export interface ResolvedSalesPhoto {
-  mode: 'custom' | 'none';
-  /** 페이지에 실제로 들어갈 사진 주소 — custom 이면 data URL, 글자형이면 null. */
+  mode: 'upload' | 'none';
+  /** 페이지에 실제로 들어갈 사진 주소 — upload 이면 data URL, 글자형이면 null. */
   src: string | null;
 }
 
@@ -443,25 +451,32 @@ export function isInlinePhoto(photo: string | null | undefined): photo is string
   return typeof photo === 'string' && isPhotoWithinLimit(photo, MAX_INLINE_PHOTO);
 }
 
+/** 저장된 사진 모드 글을 두 값으로 정리한다 — 'upload'/'custom' → upload, 그 외 전부 none. */
+export function photoModeOf(raw: string | null | undefined): 'upload' | 'none' {
+  return raw === 'upload' || raw === 'custom' ? 'upload' : 'none';
+}
+
 /**
  * 실제로 페이지에 들어갈 사진을 정한다.
- *   'custom' → 올린 사진(인라인 가능할 때)만 히어로 사진. 못 읽으면 글자형
- *   'none' · 'stock'(예전 값) · 없음 → 글자형(nophoto) — 단, 올린 사진이 인라인 가능하면 custom
+ *   'upload'(예전 'custom') → 올린 사진(인라인 가능할 때)만 히어로 사진. 못 읽으면 글자형
+ *   'none' · 'stock'(예전 값) · 없음 → 글자형(nophoto) — 단, 모드 지정이 없는 레거시 호출에
+ *     올린 사진이 인라인 가능하면 upload 로 본다.
  */
 export function resolveSalesPhoto(
   input: Pick<SalesSiteInput, 'tone' | 'photoMode'> & { storeSubtype?: StoreSubtype | null },
   photo?: string | null
 ): ResolvedSalesPhoto {
   const custom = isInlinePhoto(photo) ? photo : null;
-  if (input.photoMode === 'custom') {
-    return custom ? { mode: 'custom', src: custom } : { mode: 'none', src: null };
+  const raw: string = (input.photoMode as string | undefined) ?? '';
+  if (raw === 'upload' || raw === 'custom') {
+    return custom ? { mode: 'upload', src: custom } : { mode: 'none', src: null };
   }
-  if (input.photoMode === 'none' || input.photoMode === 'stock') {
+  if (raw === 'none' || raw === 'stock') {
     // 'stock' 은 v6.2.1 예전 값 — 업종 사진을 넣지 않고 글자형으로.
     return { mode: 'none', src: null };
   }
-  // 지정 없음(레거시): 올린 사진이 있으면 custom, 없으면 글자만.
-  return custom ? { mode: 'custom', src: custom } : { mode: 'none', src: null };
+  // 지정 없음(레거시): 올린 사진이 있으면 upload, 없으면 글자만.
+  return custom ? { mode: 'upload', src: custom } : { mode: 'none', src: null };
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -1102,9 +1117,9 @@ export function salesToneDefaults(tone: SalesTone, subtype?: StoreSubtype | null
 
 const SCHEMA_TYPE: Record<SalesTone, string> = {
   store: 'Bakery',
-  pro: 'BeautySalon',
+  pro: 'HealthAndBeautyBusiness',
   teacher: 'Store',
-  b2b: 'ProfessionalService',
+  b2b: 'HomeAndConstructionBusiness',
 };
 
 const OFFER_ITEM_TYPE: Record<SalesTone, string> = {
@@ -1226,49 +1241,116 @@ export function localBusinessJsonLd(
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
- * 렌더 도우미
+ * 렌더 도우미 — v7.0 업종별 디자인 4종 (01 soup · 02 bakery · 03 beauty · 04 service)
  * ──────────────────────────────────────────────────────────────────────────── */
 
-const FONTS: Record<SalesTone, string> = {
-  store:
-    'https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700' +
-    '&amp;family=Noto+Sans+KR:wght@300;400;500;700&amp;display=swap',
-  pro:
-    'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500' +
-    '&amp;family=Gowun+Batang:wght@400;700' +
-    '&amp;family=Noto+Sans+KR:wght@300;400;500;700&amp;display=swap',
-  teacher:
-    'https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400' +
-    '&amp;family=Noto+Sans+KR:wght@300;400;500;700' +
-    '&amp;family=Noto+Serif+KR:wght@400;500;600;700&amp;display=swap',
-  b2b: 'https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap',
-};
-
-const THEME_COLOR: Record<SalesTone, string> = {
-  store: '#FAF6EE',
-  pro: '#FBF8F6',
-  teacher: '#FFFFFF',
-  b2b: '#14212E',
-};
-
-const CSS_BY_TONE: Record<SalesTone, string> = {
-  store: BAKERY_CSS,
-  pro: BEAUTY_CSS,
-  teacher: BOUTIQUE_CSS,
-  b2b: SERVICE_CSS,
-};
-
-/** 사진이 없거나(?photo=off) 사진이 깨지면 html.nophoto 로 글자 히어로에 기댄다. */
-const NO_PHOTO_SCRIPT =
-  '<script>(function(){var d=document.documentElement;try{if(/[?&]photo=off\\b/.test(location.search))d.classList.add("nophoto");}catch(e){}var imgs=document.querySelectorAll("img.hero-img");for(var i=0;i<imgs.length;i++){if(imgs[i].complete&&imgs[i].naturalWidth===0)d.classList.add("nophoto");imgs[i].addEventListener("error",function(){d.classList.add("nophoto");});}})();</script>';
-
-function photoPicture(photo: ResolvedSalesPhoto, customAlt: string): string {
-  if (photo.mode !== 'custom' || !photo.src) return '';
-  return `<picture><img class="hero-img" src="${esc(photo.src)}" alt="${esc(customAlt)}" decoding="async" fetchpriority="high"></picture>`;
+/** 업종·세부 업종 → 디자인 계열. 01 한식·국밥/일반·공방(soup) · 02 베이커리·카페(bakery) · 03 뷰티(beauty) · 04 서비스(service) */
+export function salesDesignOf(tone: SalesTone, subtype?: StoreSubtype | null): SalesDesign {
+  if (tone === 'pro') return 'beauty';
+  if (tone === 'b2b') return 'service';
+  if (tone === 'teacher') return 'soup';
+  // store: 베이커리·카페만 버터 크림(02), 나머지(해장국·한식·일반)는 한지·먹빛(01)
+  if (subtype === 'bakery' || subtype === 'cafe') return 'bakery';
+  return 'soup';
 }
 
+const FONTS: Record<SalesDesign, string> = {
+  soup:
+    'https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;700;900' +
+    '&amp;family=Noto+Sans+KR:wght@400;500;700&amp;display=swap',
+  bakery:
+    'https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500' +
+    '&amp;family=Noto+Serif+KR:wght@600;700' +
+    '&amp;family=Noto+Sans+KR:wght@400;500;700&amp;display=swap',
+  beauty:
+    'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500' +
+    '&amp;family=Noto+Serif+KR:wght@300;500;600' +
+    '&amp;family=Noto+Sans+KR:wght@400;500;700&amp;display=swap',
+  service:
+    'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600' +
+    '&amp;family=Noto+Sans+KR:wght@400;500;700;900&amp;display=swap',
+};
+
+const THEME_COLOR: Record<SalesDesign, string> = {
+  soup: '#F5EFE3',
+  bakery: '#FBF2E0',
+  beauty: '#FDFCFA',
+  service: '#F6F8F8',
+};
+
+/* ────────────────────────────────────────────────────────────────────────────
+ * 영업시간 글 → 지금 영업 상태 (JS). 사장님이 적은 글자에서만 읽는다 — 지어내지 않는다.
+ *   "매일 09:00 – 19:00"  "평일 08:00-19:00"  "화–토 10:00 – 20:00 (일·월 휴무)"  "24시간"
+ * 읽을 수 없는 글이면 null → 화면에는 사장님이 적은 글자 그대로 남는다.
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+export interface OpeningRule {
+  /** 0=일 … 6=토 */
+  days: number[];
+  /** 자정 기준 분 */
+  open: number;
+  /** 자정 기준 분(자정을 넘기면 1440보다 크다) */
+  close: number;
+}
+
+export interface OpeningHours {
+  all24: boolean;
+  rules: OpeningRule[];
+}
+
+const DAY_INDEX: Record<string, number> = { 일: 0, 월: 1, 화: 2, 수: 3, 목: 4, 금: 5, 토: 6 };
+
+export function parseOpenHours(hours: string | undefined | null): OpeningHours | null {
+  const raw = (hours ?? '').replace(/\s+/g, ' ').trim();
+  if (!raw) return null;
+  if (/24\s*시간/.test(raw)) return { all24: true, rules: [] };
+  const m = raw.match(/(\d{1,2}):(\d{2})\s*(?:–|-|~|—|부터)\s*(\d{1,2}):(\d{2})/);
+  if (!m) return null;
+  const open = Number(m[1]) * 60 + Number(m[2]);
+  let close = Number(m[3]) * 60 + Number(m[4]);
+  if (!Number.isFinite(open) || !Number.isFinite(close)) return null;
+  if (close <= open) close += 1440;
+
+  const prefix = raw.slice(0, m.index ?? 0);
+  let days: number[] = [];
+  if (/매일|연중|매주|상시/.test(prefix)) days = [0, 1, 2, 3, 4, 5, 6];
+  else if (/평일|주중/.test(prefix)) days = [1, 2, 3, 4, 5];
+  else if (/주말/.test(prefix)) days = [0, 6];
+  else {
+    const range = prefix.match(/([일월화수목금토])\s*(?:–|-|~|—)\s*([일월화수목금토])/);
+    if (range) {
+      let d = DAY_INDEX[range[1]];
+      const end = DAY_INDEX[range[2]];
+      days.push(d);
+      while (d !== end && days.length < 7) {
+        d = (d + 1) % 7;
+        days.push(d);
+      }
+    } else {
+      const found = prefix.match(/[일월화수목금토]/g);
+      if (found) days = Array.from(new Set(found.map((c) => DAY_INDEX[c])));
+    }
+  }
+  if (days.length === 0) days = [0, 1, 2, 3, 4, 5, 6];
+
+  // "(일·월 휴무)" 같은 꼬리말은 쉬는 날로 뺀다.
+  const suffix = raw.slice((m.index ?? 0) + m[0].length);
+  const off = suffix.match(/(?:[일월화수목금토][·,\s]*)+[일월화수토금목]?\s*(?:요일)?\s*(?:휴무|쉬|휴점)/) ?? suffix.match(/(?:[일월화수목금토][·,\s]*)+(?:요일)?\s*(?:휴무|쉬)/);
+  if (off) {
+    const offText = off[0].replace(/휴무|쉬|휴점|요일/g, '');
+    const offDays = (offText.match(/[일월화수목금토]/g) ?? []).map((c) => DAY_INDEX[c]);
+    if (offDays.length > 0) days = days.filter((d) => !offDays.includes(d));
+  }
+  if (days.length === 0) return null;
+  return { all24: false, rules: [{ days, open, close }] };
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+ * 페이지 머리
+ * ──────────────────────────────────────────────────────────────────────────── */
+
 interface PageHead {
-  tone: SalesTone;
+  design: SalesDesign;
   title: string;
   desc: string;
   ogImage: string | null;
@@ -1276,12 +1358,11 @@ interface PageHead {
   noPhoto: boolean;
 }
 
-/** 카톡·페이스북 링크 미리보기 표준 비율 — 기본 사진 og:image(JPEG) 크기. */
+/** 카톡·페이스북 링크 미리보기 표준 비율 — 사장님 사진 og:image(JPEG) 크기. */
 export const OG_IMAGE_WIDTH = 1200;
 export const OG_IMAGE_HEIGHT = 630;
 
 function pageHead(o: PageHead): string {
-  // og:image는 한 장만 내보낸다 — 기본 사진은 1200×630 JPEG(stock/*.jpg).
   const ogImage = o.ogImage
     ? `<meta property="og:image" content="${esc(o.ogImage)}">\n` +
       `<meta property="og:image:width" content="${OG_IMAGE_WIDTH}">\n` +
@@ -1297,7 +1378,7 @@ function pageHead(o: PageHead): string {
 <meta charset="utf-8">
 <meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="${THEME_COLOR[o.tone]}">
+<meta name="theme-color" content="${THEME_COLOR[o.design]}">
 <meta name="description" content="${esc(o.desc)}">
 <meta property="og:type" content="website">
 <meta property="og:title" content="${esc(o.title)}">
@@ -1305,15 +1386,20 @@ function pageHead(o: PageHead): string {
 ${ogImage}<title>${esc(o.title)}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="${FONTS[o.tone]}">
+<link rel="stylesheet" href="${FONTS[o.design]}">
 <script type="application/ld+json">${o.jsonLd}</script>
-<style>${CSS_BY_TONE[o.tone]}</style>
+<style>${SALES_DESIGN_CSS[o.design]}</style>
 </head>
 `;
 }
 
+/* ────────────────────────────────────────────────────────────────────────────
+ * 렌더 값 묶음
+ * ──────────────────────────────────────────────────────────────────────────── */
+
 interface RenderBits {
   tone: SalesTone;
+  design: SalesDesign;
   /** v6.2.2 — store 톤의 세부 업종(다른 톤은 null). */
   subtype: StoreSubtype | null;
   /** v6.2.2 — 세부 업종·예약 선택까지 반영한 업종 문구 묶음. */
@@ -1322,6 +1408,10 @@ interface RenderBits {
   headline: string;
   tagline: string;
   heroSub: string;
+  /** 히어로 큰 제목 — 사장님 한 줄 소개, 없으면 업종 기본 한 줄. */
+  heroH1: string;
+  /** 히어로 제목 아래 한 줄(기본 소개) — 한 줄 소개를 제목으로 쓸 때만 붙는다. */
+  heroPromise: string;
   kind: string;
   intro: string;
   closing: string;
@@ -1329,7 +1419,7 @@ interface RenderBits {
   story: string;
   /** 약속 칩 (강점 입력 또는 업종 기본값) */
   chips: string[];
-  /** 01·02·03 약속 (강점 입력 또는 업종 기본값) */
+  /** 一·二·三 약속 (강점 입력 또는 업종 기본값) */
   strengths: SalesStrength[];
   phone: string;
   tel: string | null;
@@ -1363,6 +1453,7 @@ function bitsOf(
   const tone: SalesTone = input.tone in TONE_TEXT ? input.tone : 'store';
   const subtype: StoreSubtype | null =
     tone === 'store' ? subtypeOverride ?? storeSubtypeOf(input) : null;
+  const design = salesDesignOf(tone, subtype);
   const faqOpts = faqOptionsOf(input);
   const reserve = faqOpts.reserve ?? null;
   const parking = faqOpts.parking ?? null;
@@ -1394,12 +1485,15 @@ function bitsOf(
 
   return {
     tone,
+    design,
     subtype,
     text,
     name,
     headline,
     tagline,
     heroSub: tagline || text.heroSubDefault,
+    heroH1: tagline || text.heroSubDefault,
+    heroPromise: tagline ? text.heroSubDefault : '',
     kind,
     intro,
     closing,
@@ -1431,21 +1525,36 @@ function bitsOf(
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
- * 공통 5단락 조각
+ * 공통 조각 — 사진 · 버튼 · 사실표 · 지도 · 초대 카드 · 푸터 · 하단 바
  * ──────────────────────────────────────────────────────────────────────────── */
 
-function heroMetaOf(b: RenderBits): string {
-  const parts: string[] = [];
-  if (b.hours) parts.push(`<span>${esc(b.hours)}</span>`);
-  if (b.address) parts.push(`<span>${esc(b.address)}</span>`);
-  if (parts.length === 0) return '';
-  return `      <p class="hero-meta">${parts.join('<span class="dot" aria-hidden="true"></span>')}</p>\n`;
+const PARKING_LABEL: Record<ParkingChoice, string> = {
+  yes: '주차 가능',
+  no: '주차 불가',
+  paid: '인근 유료 주차',
+};
+const RESERVE_LABEL: Record<ReserveChoice, string> = {
+  yes: '전화 예약 가능',
+  no: '예약 없이 방문',
+};
+
+/** v7.0 — 사장님이 올린 사진(photoMode 'upload')만 히어로에 인라인. 글자형이면 아무것도 그리지 않는다. */
+function photoFigureOf(b: RenderBits): string {
+  if (b.photo.mode !== 'upload' || !b.photo.src) return '';
+  return `    <figure class="hero-photo"><img class="hero-img" src="${esc(b.photo.src)}" alt="${esc(
+    `${b.name} 대표 사진`
+  )}" decoding="async" fetchpriority="high"></figure>\n`;
 }
 
-function chipsOf(b: RenderBits): string {
-  if (b.chips.length === 0) return '';
-  const lis = b.chips.map((chip) => `<li>${esc(chip)}</li>`).join('');
-  return `      <ul class="chips" aria-label="${esc(b.name)} 기본 약속">${lis}</ul>\n`;
+/** 히어로 제목 — 길면 더 작은 글씨(.long). */
+function heroTitleOf(b: RenderBits): string {
+  const cls = b.heroH1.length > 16 ? ' class="long"' : '';
+  return `<h1${cls}>${esc(b.heroH1)}</h1>`;
+}
+
+function statusOf(b: RenderBits): string {
+  if (!b.hours) return '';
+  return `      <p class="status"><i aria-hidden="true"></i><span id="openStatus">${esc(b.hours)}</span></p>\n`;
 }
 
 function heroCtaOf(b: RenderBits, text: SalesToneText): string {
@@ -1453,73 +1562,217 @@ function heroCtaOf(b: RenderBits, text: SalesToneText): string {
     ? `<a class="btn btn-solid" href="${esc(b.tel)}" target="_top">${esc(text.primaryCta)}</a>`
     : '';
   const line = `<a class="btn btn-line" href="#menu">${esc(text.secondaryCta)}</a>`;
-  const cls = solid ? 'hero-cta' : 'hero-cta single';
-  return `      <div class="${cls}">\n        ${solid}\n        ${line}\n      </div>\n`;
+  return `      <div class="hero-cta${solid ? '' : ' single'}">\n        ${solid}\n        ${line}\n      </div>\n`;
 }
 
-function promisesOf(b: RenderBits): string {
+/** 히어로 아래 짧은 사실 — 영업시간·주소·주차·예약 (사장님이 넣은 것만). */
+function heroFootItems(b: RenderBits): Array<[string, string]> {
+  const out: Array<[string, string]> = [];
+  if (b.hours) out.push(['영업시간', b.hours]);
+  if (b.address) out.push(['주소', b.address]);
+  if (b.parking) out.push(['주차', PARKING_LABEL[b.parking]]);
+  if (b.reserve) out.push(['예약', RESERVE_LABEL[b.reserve]]);
+  return out;
+}
+
+function heroFootOf(b: RenderBits): string {
+  const items = heroFootItems(b);
+  if (items.length === 0) return '';
+  const spans = items.map(([k, v]) => `<span><b>${esc(k)}</b>${esc(v)}</span>`).join('\n      ');
+  return `    <div class="hero-foot">\n      ${spans}\n    </div>\n`;
+}
+
+/** v7.0 — 04 밴드: 영업시간·주차·예약 3칸(주소는 오른쪽 위에 이미 있다). */
+function heroBandOf(b: RenderBits): string {
+  const items: Array<[string, string]> = [];
+  if (b.hours) items.push(['영업시간', b.hours]);
+  if (b.parking) items.push(['주차', PARKING_LABEL[b.parking]]);
+  if (b.reserve) items.push(['예약', RESERVE_LABEL[b.reserve]]);
+  if (items.length === 0) return '';
+  const size = items.length === 1 ? ' one' : items.length === 2 ? ' two' : '';
+  const cells = items
+    .map(([k, v]) => `<div><b>${esc(k)}</b><span>${esc(v)}</span></div>`)
+    .join('\n      ');
+  return `    <div class="hero-band${size}">\n      ${cells}\n    </div>\n`;
+}
+
+function chipsOf(b: RenderBits): string {
+  if (b.chips.length === 0) return '';
+  const lis = b.chips.map((chip) => `<li>${esc(chip)}</li>`).join('');
+  return `    <ul class="chips" aria-label="${esc(b.name)} 기본 약속">${lis}</ul>\n`;
+}
+
+function promisesOf(b: RenderBits, design: SalesDesign): string {
   const lis = b.strengths
     .map((s, i) => {
       const body = s.body ? `\n          <p>${esc(s.body)}</p>` : '';
-      return `        <li>\n          <div class="p-head"><span class="p-no">${String(i + 1).padStart(2, '0')}</span><h3>${esc(s.title)}</h3></div>${body}\n        </li>`;
+      if (design === 'soup') {
+        const han = ['一', '二', '三'][i] ?? String(i + 1);
+        return `      <li>\n        <span class="han" aria-hidden="true">${han}</span>\n        <div>\n          <h3>${esc(
+          s.title
+        )}</h3>${body}\n        </div>\n      </li>`;
+      }
+      if (design === 'bakery') {
+        return `      <li>\n        <h3>${esc(s.title)}</h3>${body}\n      </li>`;
+      }
+      if (design === 'beauty') {
+        const rn = ['I.', 'II.', 'III.'][i] ?? `${i + 1}.`;
+        return `      <li>\n        <span class="rn" aria-hidden="true">${rn}</span>\n        <div>\n          <h3>${esc(
+          s.title
+        )}</h3>${body}\n        </div>\n      </li>`;
+      }
+      return `      <li>\n        <span class="tick" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3.2L13 4.5"/></svg></span>\n        <div>\n          <h3>${esc(
+        s.title
+      )}</h3>${body}\n        </div>\n      </li>`;
     })
     .join('\n');
-  return `      <ol class="promises">\n${lis}\n      </ol>`;
+  return `    <ol class="promises reveal" style="--d:.14s">\n${lis}\n    </ol>`;
 }
 
-function storySectionOf(b: RenderBits): string {
-  const text = b.text;
-  return `  <!-- ============ 2 · STORY & 3 PROMISES ============ -->
-  <section class="story" aria-labelledby="story-title">
-    <blockquote class="pull">
-      <p class="pull-text">“${esc(b.quote)}”</p>
-      <cite class="pull-cite">${esc(b.name)}</cite>
-    </blockquote>
-    <div class="wrap story-body">
-      <p class="eyebrow">About</p>
-      <h2 id="story-title">${esc(text.storyTitle)}</h2>
-      <p class="story-p">${esc(b.story)}</p>
-${promisesOf(b)}
-    </div>
-  </section>`;
+/* ── 가격 표기 — "10,000원" → 숫자 + 작은 "원" ── */
+interface PriceParts {
+  num: string;
+  unit: string;
+  numeric: boolean;
 }
 
-/** 점선 리더 가격판 — 첫 항목에 BEST. 가격이 없는 항목은 가격·점선을 그리지 않는다. */
-function boardOf(b: RenderBits): string {
+function pricePartsOf(price: string | null | undefined): PriceParts | null {
+  if (!price) return null;
+  const value = price.trim();
+  if (!value) return null;
+  if (!isPrice(value)) return { num: value, unit: '', numeric: false };
+  const m = value.match(/^([\d,]+)\s*원$/);
+  if (m) return { num: m[1], unit: '원', numeric: true };
+  return { num: value, unit: '', numeric: true };
+}
+
+function boardOfSoup(b: RenderBits): string {
   if (b.items.length === 0) {
-    return b.menu ? `\n    <p class="menu-text">${esc(b.menu)}</p>` : '';
+    return b.menu ? `\n    <p class="menu-text reveal">${esc(b.menu)}</p>` : '';
   }
-  const text = b.text;
   const lis = b.items
     .map((it, i) => {
-      const badge = i === 0 ? '<span class="badge">BEST</span>' : '';
-      const dur = it.dur ? `<span class="m-dur">${esc(it.dur)}</span>` : '';
+      const badge = i === 0 ? '<span class="badge">대표</span>' : '';
+      const pp = pricePartsOf(it.price);
       let priceHtml = '';
-      if (isPrice(it.price)) priceHtml = `<span class="m-dots" aria-hidden="true"></span><span class="m-pr">${esc(it.price)}</span>`;
-      else if (it.price) priceHtml = `<span class="m-dots" aria-hidden="true"></span><span class="m-pr alt">${esc(it.price)}</span>`;
-      return `      <li>\n        <div class="m-row"><span class="m-nm">${esc(it.name)}</span>${badge}${dur}${priceHtml}</div>\n      </li>`;
+      if (pp) {
+        priceHtml = pp.numeric
+          ? `<span class="b-dots" aria-hidden="true"></span><span class="b-pr">${esc(pp.num)}${
+              pp.unit ? `<small>${esc(pp.unit)}</small>` : ''
+            }</span>`
+          : `<span class="b-dots" aria-hidden="true"></span><span class="b-pr alt">${esc(pp.num)}</span>`;
+      }
+      const desc = it.dur ? `\n        <p class="b-desc">${esc(it.dur)}</p>` : '';
+      return `      <li>\n        <div class="b-row"><h3 class="b-nm">${esc(it.name)}</h3>${badge}${priceHtml}</div>${desc}\n      </li>`;
     })
     .join('\n');
-  return `\n    <ul class="board" aria-label="${esc(text.boardLabel)}">\n${lis}\n    </ul>`;
+  return `\n    <ul class="board reveal" style="--d:.06s" aria-label="${esc(b.text.boardLabel)}">\n${lis}\n    </ul>`;
 }
 
-function faqSectionOf(b: RenderBits): string {
-  const items = b.faq
-    .map((item, i) => {
-      const open = i === 0 ? ' open' : '';
-      return `        <details${open}>\n          <summary><span class="q">Q.</span> <span class="qt">${esc(item.q)}</span></summary>\n          <div class="faq-a"><p><span class="a">A.</span> ${esc(item.a)}</p></div>\n        </details>`;
+function timetableOf(b: RenderBits): string {
+  const timed = b.items.filter((it) => it.time);
+  if (timed.length === 0) return '';
+  const lis = timed
+    .map((it) => {
+      const pp = pricePartsOf(it.price);
+      const extra = [pp ? `${pp.num}${pp.unit}` : '', it.dur ?? ''].filter(Boolean).join(' · ');
+      return `      <li><span class="tt-time">${esc(it.time as string)}</span><span class="tt-what"><b>${esc(
+        it.name
+      )}</b>${extra ? ` ${esc(extra)}` : ''}</span></li>`;
     })
     .join('\n');
-  return `  <!-- ============ 4 · FAQ ACCORDION ============ -->
-  <section class="faq" id="faq" aria-labelledby="faq-title">
-    <div class="wrap">
-      <p class="eyebrow">FAQ</p>
-      <h2 id="faq-title">자주 묻는 질문</h2>
-      <div class="faq-list">
-${items}
-      </div>
-    </div>
-  </section>`;
+  return `\n    <ul class="timetable reveal" style="--d:.06s" aria-label="${esc(b.text.boardLabel)}">\n${lis}\n    </ul>`;
+}
+
+function cardsOfBakery(b: RenderBits): string {
+  if (b.items.length === 0) {
+    return b.menu ? `\n    <p class="menu-text reveal">${esc(b.menu)}</p>` : '';
+  }
+  const lis = b.items
+    .map((it, i) => {
+      const badge = i === 0 ? '<span class="c-badge">대표</span>' : '';
+      const pp = pricePartsOf(it.price);
+      const desc = it.dur ? `\n        <p class="c-desc">${esc(it.dur)}</p>` : '';
+      const pr = pp
+        ? `\n        <p class="c-pr${pp.numeric ? '' : ' alt'}">${esc(pp.num)}${
+            pp.unit ? `<small>${esc(pp.unit)}</small>` : ''
+          }</p>`
+        : '';
+      return `      <li>\n        <div class="c-top"><h3>${esc(it.name)}</h3>${badge}</div>${desc}${pr}\n      </li>`;
+    })
+    .join('\n');
+  return `\n    <ul class="cards reveal" style="--d:.1s" aria-label="${esc(b.text.boardLabel)}">\n${lis}\n    </ul>`;
+}
+
+function priceListOfBeauty(b: RenderBits): string {
+  if (b.items.length === 0) {
+    return b.menu ? `\n    <p class="menu-text reveal">${esc(b.menu)}</p>` : '';
+  }
+  const lis = b.items
+    .map((it, i) => {
+      const badge = i === 0 ? ' <span class="p-badge">대표</span>' : '';
+      const pp = pricePartsOf(it.price);
+      const cost = pp
+        ? `<span class="p-cost${pp.numeric ? '' : ' alt'}">${esc(pp.num)}${
+            pp.unit ? `<small>${esc(pp.unit)}</small>` : ''
+          }</span>`
+        : '';
+      const meta = it.dur ? `\n        <p class="p-meta">${esc(it.dur)}</p>` : '';
+      return `      <li>\n        <div class="p-row"><span class="p-name">${esc(it.name)}${badge}</span>${cost}</div>${meta}\n      </li>`;
+    })
+    .join('\n');
+  return `\n    <ul class="price-list reveal" style="--d:.06s" aria-label="${esc(b.text.boardLabel)}">\n${lis}\n    </ul>`;
+}
+
+function serviceTableOf(b: RenderBits): string {
+  if (b.items.length === 0) {
+    return b.menu ? `\n    <p class="menu-text reveal">${esc(b.menu)}</p>` : '';
+  }
+  const rows = b.items
+    .map((it, i) => {
+      const badge = i === 0 ? ' <span class="badge">대표</span>' : '';
+      const dur = it.dur ? `<span class="dur">${esc(it.dur)}</span>` : '';
+      const pp = pricePartsOf(it.price);
+      let prCell: string;
+      if (pp && pp.numeric) prCell = `<td class="pr">${esc(pp.num)}${esc(pp.unit)}</td>`;
+      else if (pp) prCell = `<td class="pr alt">${esc(pp.num)}</td>`;
+      else prCell = '<td class="pr alt">문의</td>';
+      return `        <tr><td class="nm">${esc(it.name)}${badge}${dur}</td>${prCell}</tr>`;
+    })
+    .join('\n');
+  return `\n    <table class="svc reveal" style="--d:.06s" aria-label="${esc(b.text.boardLabel)}">\n      <thead>\n        <tr><th scope="col">서비스</th><th scope="col">금액</th></tr>\n      </thead>\n      <tbody>\n${rows}\n      </tbody>\n    </table>`;
+}
+
+function faqListOf(b: RenderBits, design: SalesDesign): string {
+  return b.faq
+    .map((item, i) => {
+      const open = i === 0 ? ' open' : '';
+      if (design === 'soup') {
+        return `        <details${open}>\n          <summary><span class="q"><span class="qm" aria-hidden="true">Q</span><span>${esc(
+          item.q
+        )}</span></span></summary>\n          <div class="faq-a"><p><span class="am" aria-hidden="true">A</span>${esc(
+          item.a
+        )}</p></div>\n        </details>`;
+      }
+      if (design === 'bakery') {
+        return `        <details${open}>\n          <summary><span class="q"><span class="qm" aria-hidden="true">Q.</span><span>${esc(
+          item.q
+        )}</span></span></summary>\n          <div class="faq-a"><p><span class="am" aria-hidden="true">A.</span>${esc(
+          item.a
+        )}</p></div>\n        </details>`;
+      }
+      if (design === 'beauty') {
+        return `        <details${open}>\n          <summary><span class="q">${esc(
+          item.q
+        )}</span></summary>\n          <div class="faq-a"><p>${esc(item.a)}</p></div>\n        </details>`;
+      }
+      return `        <details${open}>\n          <summary><span class="q"><span class="qm" aria-hidden="true">Q${
+        i + 1
+      }</span><span>${esc(item.q)}</span></span></summary>\n          <div class="faq-a"><p>${esc(
+        item.a
+      )}</p></div>\n        </details>`;
+    })
+    .join('\n');
 }
 
 /** 정보 행 값 — 전화는 tel:, 나머지는 링크/글자. */
@@ -1534,13 +1787,22 @@ function contactValue(b: RenderBits, key: 'phone' | 'kakao' | 'naver' | 'booking
 
 function factsRows(b: RenderBits): Array<[string, string]> {
   const rows: Array<[string, string]> = [];
-  if (b.hours) rows.push(['영업시간', esc(b.hours)]);
   if (b.address) rows.push(['주소', esc(b.address)]);
   if (b.phone) rows.push(['전화', contactValue(b, 'phone')]);
+  if (b.hours) rows.push(['영업시간', esc(b.hours)]);
+  if (b.parking) rows.push(['주차', esc(PARKING_LABEL[b.parking])]);
+  if (b.reserve) rows.push(['예약', esc(RESERVE_LABEL[b.reserve])]);
   if (b.kakao) rows.push(['카카오톡', contactValue(b, 'kakao')]);
   if (b.naver) rows.push(['네이버', contactValue(b, 'naver')]);
-  if (b.booking) rows.push(['예약', contactValue(b, 'booking')]);
+  if (b.booking) rows.push(['예약 링크', contactValue(b, 'booking')]);
   return rows;
+}
+
+function factsOf(b: RenderBits): string {
+  const rows = factsRows(b);
+  if (rows.length === 0) return '';
+  const lis = rows.map(([k, v]) => `      <div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join('\n');
+  return `    <dl class="facts reveal" style="--d:.06s">\n${lis}\n    </dl>\n`;
 }
 
 /** 주소가 있을 때만 지도 버튼을 그린다 — 가짜 주소로 링크하지 않는다. */
@@ -1548,84 +1810,63 @@ function mapRowOf(address: string): string {
   const a = address.trim();
   if (!a) return '';
   const q = encodeURIComponent(a);
-  return `    <div class="map-row">\n      <a class="map-btn" href="https://map.naver.com/p/search/${q}" target="_blank" rel="noopener">네이버지도</a>\n      <a class="map-btn" href="https://map.kakao.com/link/search/${q}" target="_blank" rel="noopener">카카오맵</a>\n    </div>\n`;
+  return `    <div class="map-row reveal" style="--d:.12s">\n      <a class="map-btn" href="https://map.naver.com/p/search/${q}" target="_blank" rel="noopener">네이버지도</a>\n      <a class="map-btn" href="https://map.kakao.com/link/search/${q}" target="_blank" rel="noopener">카카오맵</a>\n    </div>\n`;
 }
 
 function inviteCardOf(b: RenderBits): string {
   const text = b.text;
+  const sub = b.heroSub ? `      <p class="inv-s">${esc(b.heroSub)}</p>\n` : '';
   let cta = '';
   if (b.tel) {
-    const label = b.phone ? `${text.inviteCtaLabel} ${b.phone}` : text.inviteCtaLabel;
-    cta = `      <a class="inv-cta" href="${esc(b.tel)}" target="_top">${esc(label)}</a>\n`;
+    const num = b.phone ? `      <a class="inv-n" href="${esc(b.tel)}" target="_top">${esc(b.phone)}</a>\n` : '';
+    cta =
+      num +
+      `      <a class="btn-inv" href="${esc(b.tel)}" target="_top">${esc(text.inviteCtaLabel)}</a>\n`;
   } else {
     const book = normalizeLink(b.booking);
     if (book) {
-      cta = `      <a class="inv-cta" href="${esc(book)}" target="_blank" rel="noopener">예약 · 문의하기</a>\n`;
+      cta = `      <a class="btn-inv" href="${esc(book)}" target="_blank" rel="noopener">예약 · 문의하기</a>\n`;
     }
   }
-  return `    <aside class="invite" aria-label="${esc(text.inviteAria)}">\n      <p class="inv-sub">${esc(text.inviteSub)}</p>\n      <p class="inv-title">${text.inviteTitle}</p>\n${cta}    </aside>\n`;
-}
-
-function visitSectionOf(b: RenderBits): string {
-  const text = b.text;
-  const rows = factsRows(b);
-  const facts = rows.length
-    ? `    <dl class="facts">\n${rows
-        .map(([k, v]) => `      <div><dt>${esc(k)}</dt><dd>${v}</dd></div>`)
-        .join('\n')}\n    </dl>\n`
-    : '';
-  return `  <!-- ============ 5 · VISIT, MAP LINKS & CLOSING INVITE ============ -->
-  <section class="visit wrap" id="visit" aria-labelledby="visit-title">
-    <p class="eyebrow">Visit</p>
-    <h2 id="visit-title">${esc(text.visitTitle)}</h2>
-${facts}${mapRowOf(b.address)}${inviteCardOf(b)}
-  </section>`;
+  const foot = b.hours ? `      <p class="inv-foot">${esc(b.hours)}</p>\n` : '';
+  return `    <div class="invite reveal" style="--d:.14s" aria-label="${esc(text.inviteAria)}">\n      <p class="inv-t">${text.inviteTitle}</p>\n${sub}${cta}${foot}    </div>\n`;
 }
 
 function footerOf(b: RenderBits): string {
+  const right = b.address ? esc(b.address) : `© ${b.year}`;
   return `  <footer class="foot">
-    <div class="foot-row"><span class="foot-name">${esc(b.name)}</span><span>© ${b.year}</span></div>
-    <a class="powered" href="${ABI_CREDIT_URL}" target="_blank" rel="noopener">Powered by <span class="abi">A·BI</span></a>
+    <div class="foot-row">
+      <span class="foot-name">${esc(b.name)}</span>
+      <span>${right}</span>
+    </div>
+    <a class="powered" href="${ABI_CREDIT_URL}" target="_blank" rel="noopener"><span class="abi">ABI</span>로 만든 광고페이지 · <span class="go">우리 가게도 10초 만에 만들기 →</span></a>
   </footer>`;
 }
 
 function barOf(b: RenderBits): string {
   if (!b.tel) return '';
   const text = b.text;
-  return `  <div class="bar" role="navigation" aria-label="${esc(text.barAria)}">
-    <span class="bar-name">${esc(b.name)}</span>
-    <a class="bar-cta" href="${esc(b.tel)}" target="_top">${esc(text.barCta)}</a>
-  </div>`;
+  return `\n<div class="bar" role="region" aria-label="전화 연결">
+  <span class="bar-name">${esc(b.name)}</span>
+  <a class="bar-cta" href="${esc(b.tel)}" target="_top">${esc(text.barCta)}</a>
+</div>`;
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
- * v6.2.1 — 버튼형 미니 영업본부장 (손님 페이지 고정 위젯)
+ * 버튼형 미니 영업본부장 (v7.0 — 4종 공통, 0초 로컬 답 · 네트워크 0)
  *
- *   · 닫힘: 48px 원형 아바타 + 작은 `문의` 칩 하나 — 본문을 가리지 않는다.
- *   · 열림: 위로 뜨는 종이 팝오버 — 등록된 가게 정보만 즉답한다.
- *       영업시간   ← b.hours            (비면 버튼 자체를 뺌)
- *       대표 메뉴·가격 ← b.items 상위 5개 (비면 뺌)
- *       위치·예약  ← b.address + 실제 화면 FAQ의 예약 답변 (둘 다 없으면 뺌)
- *       전화 바로 걸기 ← b.tel, target="_top" (비면 뺌)
- *   · AI 호출 0 · 네트워크 요청 0. 지어내는 값 0 — 페이지에 이미 그린 데이터만 쓴다.
- *   · 아바타는 CSS 배경(data URI)이라 <img>를 늘리지 않는다(글자만 모드 이미지 0 유지).
+ *   · 스크롤 0 에서는 숨겨 히어로 CTA를 가리지 않고, 스크롤하면(.shown) 올라온다.
+ *   · 답변은 이 페이지에 이미 그린 사장님 데이터만 쓴다 — AI 호출 0 · 요청 0.
  * ──────────────────────────────────────────────────────────────────────────── */
 
 interface MiniDirectorAnswer {
-  key: 'hours' | 'menu' | 'place';
+  key: 'menu' | 'hours' | 'place';
   label: string;
   html: string;
 }
 
 function miniDirectorAnswersOf(b: RenderBits): MiniDirectorAnswer[] {
   const out: MiniDirectorAnswer[] = [];
-  if (b.hours) {
-    out.push({
-      key: 'hours',
-      label: '영업시간',
-      html: `<div class="big">${esc(b.hours)}</div>`,
-    });
-  }
   if (b.items.length > 0) {
     const rows = b.items
       .slice(0, 5)
@@ -1634,16 +1875,37 @@ function miniDirectorAnswersOf(b: RenderBits): MiniDirectorAnswer[] {
         return `<div class="row"><span>${esc(name)}</span><b>${esc(it.price ?? '문의')}</b></div>`;
       })
       .join('');
-    out.push({ key: 'menu', label: '대표 메뉴·가격', html: rows });
+    const more =
+      b.items.length > 5
+        ? `<p class="sub">전체 메뉴는 「${esc(b.text.menuTitle)}」에서 볼 수 있습니다.</p>`
+        : '';
+    out.push({
+      key: 'menu',
+      label: b.text.menuTitle,
+      html: `<p class="lead">${esc(b.text.menuTitle)}</p>${rows}${more}`,
+    });
   } else if (b.menu) {
-    out.push({ key: 'menu', label: '대표 메뉴·가격', html: `<div class="big">${esc(b.menu)}</div>` });
+    out.push({
+      key: 'menu',
+      label: b.text.menuTitle,
+      html: `<p class="lead">${esc(b.text.menuTitle)}</p><p class="big">${esc(b.menu)}</p>`,
+    });
+  }
+  if (b.hours) {
+    out.push({
+      key: 'hours',
+      label: '영업시간',
+      html: `<p class="lead">영업시간</p><p class="big">${esc(b.hours)}</p>`,
+    });
   }
   const place: string[] = [];
-  if (b.address) place.push(`<div class="row"><span>주소</span><b>${esc(b.address)}</b></div>`);
-  if (b.reserveAnswer) place.push(`<div class="gap">${esc(b.reserveAnswer)}</div>`);
-  if (place.length > 0) {
-    out.push({ key: 'place', label: '위치·예약', html: place.join('') });
+  if (b.address) place.push(`<p class="lead">위치</p><p class="big">${esc(b.address)}</p>`);
+  if (b.reserveAnswer) {
+    place.push(
+      `${b.address ? '' : '<p class="lead">예약 안내</p>'}<p class="sub">${esc(b.reserveAnswer)}</p>`
+    );
   }
+  if (place.length > 0) out.push({ key: 'place', label: '위치·예약', html: place.join('') });
   return out;
 }
 
@@ -1651,376 +1913,514 @@ function miniDirectorOf(b: RenderBits): string {
   const answers = miniDirectorAnswersOf(b);
   const hasCall = Boolean(b.tel);
   if (answers.length === 0 && !hasCall) return '';
+  const tag = b.design === 'beauty' ? '문의' : '물어보기';
   const buttons = answers
     .map(
       (a) =>
-        `        <button class="abi-q" type="button" data-answer="${a.key}" aria-pressed="false">${esc(a.label)}</button>`
+        `        <button class="dock-q" type="button" data-key="${a.key}" aria-pressed="false">${esc(a.label)}</button>`
     )
     .join('\n');
   const call = hasCall
-    ? `\n        <a class="abi-q abi-call" href="${esc(b.tel as string)}" target="_top">전화 바로 걸기</a>`
+    ? `\n        <a class="dock-q call" href="${esc(b.tel as string)}" target="_top">전화 걸기</a>`
     : '';
   return `
-  <!-- ============ v6.2.1 · 버튼형 미니 영업본부장 ============ -->
-  <div class="abi-dock${hasCall ? '' : ' abi-nobar'}" id="abiDock">
-    <section class="abi-panel" id="abiPanel" role="dialog" aria-modal="false" aria-labelledby="abiPanelTitle" inert>
-      <div class="abi-head">
-        <span class="abi-head-avatar abi-face" aria-hidden="true"></span>
-        <h2 class="abi-title" id="abiPanelTitle">${esc(b.name)} 영업본부장</h2>
-        <button class="abi-close" id="abiClose" type="button" aria-label="영업본부장 닫기">
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M4.5 4.5l9 9M13.5 4.5l-9 9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-        </button>
-      </div>
-      <p class="abi-greet">안녕하세요! 궁금한 내용을 눌러 주세요.</p>
-      <div class="abi-quick" role="group" aria-label="궁금한 내용">
-${buttons}${call}
-      </div>
-      <div class="abi-bubble" id="abiBubble" aria-live="polite" hidden>
-        <p class="abi-ans-label" id="abiAnsLabel"></p>
-        <div class="abi-ans-body" id="abiAnsBody"></div>
-      </div>
-      <p class="abi-foot">가게에 등록된 정보로만 안내해요</p>
-    </section>
-    <div class="abi-trigger-row" id="abiTriggerRow">
-      <span class="abi-chip" id="abiChip" aria-hidden="true">문의</span>
-      <button class="abi-trigger" id="abiTrigger" type="button" aria-expanded="false" aria-controls="abiPanel" aria-haspopup="dialog" aria-label="${esc(b.name)} 영업본부장에게 문의하기">
-        <span class="abi-face" aria-hidden="true"></span>
-      </button>
+<div class="dock${hasCall ? '' : ' nobar'}" id="abiDock">
+  <div class="dock-panel" id="abiPanel" role="dialog" aria-label="가게 안내" aria-modal="false">
+    <div class="dock-h">
+      <p id="abiPanelTitle">무엇을 도와드릴까요?</p>
+      <button class="dock-close" id="abiClose" type="button" aria-label="닫기">×</button>
     </div>
-  </div>`;
+    <p class="dock-greet">${esc(b.name)}의 안내 도우미입니다. 궁금한 것을 눌러 보세요.</p>
+    <div class="dock-quick">
+${buttons}${call}
+    </div>
+    <div class="dock-bubble" id="abiBubble" hidden><div id="abiAns" aria-live="polite"></div></div>
+    <p class="dock-foot">ABI · 가게 정보로 바로 답합니다</p>
+  </div>
+  <div class="dock-row">
+    <span class="dock-tag" aria-hidden="true">${tag}</span>
+    <button class="dock-btn" id="abiTrigger" type="button" aria-expanded="false" aria-controls="abiPanel" aria-label="가게 안내 열기">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v10.5H10.5L6 19.5V16H4z"/><path d="M8 10.5h8"/></svg>
+    </button>
+  </div>
+</div>`;
 }
 
-function miniDirectorScriptOf(b: RenderBits): string {
+/** 페이지 맨 끝 스크립트 — 등장 모션 · 영업 상태 · 미니 영업본부장 · 깨진 사진 폴백. */
+function pageScriptOf(b: RenderBits): string {
   const answers = miniDirectorAnswersOf(b);
-  const hasCall = Boolean(b.tel);
-  if (answers.length === 0 && !hasCall) return '';
-  const data: Record<string, { label: string; html: string }> = {};
-  for (const a of answers) data[a.key] = { label: a.label, html: a.html };
+  if (answers.length === 0 && !b.tel) return '';
+  const data: Record<string, string> = {};
+  for (const a of answers) data[a.key] = a.html;
+  const hours = parseOpenHours(b.hours);
+  const hoursJson = hours ? jsonForScript(hours) : 'null';
   return `
 <script>
-/* v6.2.1 · 버튼형 미니 영업본부장 — 바닐라 JS, 의존성 0, 네트워크 0. 답변은 이 페이지에 이미 적힌 사장님 데이터 그대로. */
 (function () {
+  var root = document.documentElement;
+  root.classList.add('js');
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var reveals = [].slice.call(document.querySelectorAll('.reveal'));
+  function showAll() { reveals.forEach(function (el) { el.classList.add('in'); }); }
+  if (reduce || !('IntersectionObserver' in window)) { showAll(); }
+  else {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+    }, { rootMargin: '0px 0px -4% 0px', threshold: 0.06 });
+    reveals.forEach(function (el) { io.observe(el); });
+    window.setTimeout(showAll, 2800);
+  }
+
+  /* 깨진 사진은 글자형으로 폴백 */
+  var imgs = document.querySelectorAll('img.hero-img');
+  for (var i = 0; i < imgs.length; i++) {
+    if (imgs[i].complete && imgs[i].naturalWidth === 0) root.classList.add('nophoto');
+    imgs[i].addEventListener('error', function () { root.classList.add('nophoto'); });
+  }
+
+  /* 영업 상태 — 사장님이 적은 영업시간 글에서만 읽는다 */
+  var HOURS = ${hoursJson};
+  var st = document.getElementById('openStatus');
+  if (st && HOURS) {
+    try {
+      if (HOURS.all24) { st.textContent = '영업 중 · 24시간'; }
+      else if (HOURS.rules && HOURS.rules.length) {
+        var now = new Date(), d = now.getDay(), cur = now.getHours() * 60 + now.getMinutes();
+        var names = ['일', '월', '화', '수', '목', '금', '토'];
+        function fmt(m) { m = ((m % 1440) + 1440) % 1440; var h = Math.floor(m / 60), mm = m % 60; return (h < 10 ? '0' : '') + h + ':' + (mm < 10 ? '0' : '') + mm; }
+        var openRule = null, soon = null, k, r;
+        for (k = 0; k < HOURS.rules.length; k++) {
+          r = HOURS.rules[k];
+          if (r.days.indexOf(d) < 0) continue;
+          if (cur >= r.open && cur < Math.min(r.close, 1440)) { openRule = r; break; }
+          if (cur < r.open && !soon) soon = r;
+        }
+        if (!openRule) {
+          for (k = 0; k < HOURS.rules.length; k++) {
+            r = HOURS.rules[k];
+            if (r.close > 1440 && r.days.indexOf((d + 6) % 7) >= 0 && cur < r.close - 1440) { openRule = r; break; }
+          }
+        }
+        if (openRule) { st.textContent = '영업 중 · 오늘 ' + fmt(openRule.close) + '까지'; }
+        else if (soon) { st.textContent = '영업 준비 중 · ' + fmt(soon.open) + ' 오픈'; }
+        else {
+          for (var step = 1; step <= 7; step++) {
+            var nd = (d + step) % 7;
+            for (k = 0; k < HOURS.rules.length; k++) {
+              r = HOURS.rules[k];
+              if (r.days.indexOf(nd) >= 0) {
+                st.textContent = '영업 종료 · ' + (step === 1 ? '내일' : names[nd] + '요일') + ' ' + fmt(r.open) + ' 오픈';
+                step = 8; break;
+              }
+            }
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
   var dock = document.getElementById('abiDock');
   if (!dock) return;
-  var trigger = document.getElementById('abiTrigger');
-  var triggerRow = document.getElementById('abiTriggerRow');
-  var closeBtn = document.getElementById('abiClose');
+  var trig = document.getElementById('abiTrigger');
   var panel = document.getElementById('abiPanel');
+  var closeBtn = document.getElementById('abiClose');
   var bubble = document.getElementById('abiBubble');
-  var ansLabel = document.getElementById('abiAnsLabel');
-  var ansBody = document.getElementById('abiAnsBody');
-  var DATA = ${jsonForScript(data)};
-  function isOpen() { return dock.classList.contains('open'); }
-  function updateShown() {
-    var y = window.pageYOffset || document.documentElement.scrollTop || 0;
-    dock.classList.toggle('shown', isOpen() || y > 110);
-  }
+  var ans = document.getElementById('abiAns');
+  var ANSWERS = ${jsonForScript(data)};
   function setOpen(open) {
     dock.classList.toggle('open', open);
-    trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
-    if (open) { panel.removeAttribute('inert'); } else { panel.setAttribute('inert', ''); }
-    updateShown();
+    trig.setAttribute('aria-expanded', open ? 'true' : 'false');
+    trig.setAttribute('aria-label', open ? '가게 안내 닫기' : '가게 안내 열기');
+    onScroll();
   }
-  window.addEventListener('scroll', updateShown, { passive: true });
-  updateShown();
-  triggerRow.addEventListener('click', function () { setOpen(!isOpen()); });
-  closeBtn.addEventListener('click', function () { setOpen(false); trigger.focus(); });
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && isOpen()) { setOpen(false); trigger.focus(); }
-  });
-  document.addEventListener('pointerdown', function (e) {
-    if (isOpen() && !dock.contains(e.target)) setOpen(false);
-  });
-  panel.querySelectorAll('.abi-q[data-answer]').forEach(function (btn) {
+  function onScroll() { dock.classList.toggle('shown', (window.pageYOffset || document.documentElement.scrollTop || 0) > 90 || dock.classList.contains('open')); }
+  trig.addEventListener('click', function () { setOpen(!dock.classList.contains('open')); });
+  closeBtn.addEventListener('click', function () { setOpen(false); trig.focus(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && dock.classList.contains('open')) { setOpen(false); trig.focus(); } });
+  document.addEventListener('click', function (e) { if (dock.classList.contains('open') && !dock.contains(e.target)) setOpen(false); });
+  [].forEach.call(panel.querySelectorAll('.dock-q[data-key]'), function (btn) {
     btn.addEventListener('click', function () {
-      var d = DATA[btn.getAttribute('data-answer')];
-      if (!d) return;
-      panel.querySelectorAll('.abi-q[data-answer]').forEach(function (x) {
-        x.setAttribute('aria-pressed', x === btn ? 'true' : 'false');
-      });
-      ansLabel.textContent = d.label;
-      ansBody.innerHTML = d.html;
+      [].forEach.call(panel.querySelectorAll('.dock-q[data-key]'), function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+      ans.innerHTML = ANSWERS[btn.getAttribute('data-key')] || '';
       bubble.hidden = false;
     });
   });
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
 })();
 </script>`;
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
- * 01 — 베이커리 · 카페 · 음식점  (tone: store → bakery) — 승인된 v3 그대로
+ * 01 · 한식·국밥 — 한지·먹빛·인주 낙관, 장부형 메뉴판
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+function renderSoup(b: RenderBits): string {
+  const text = b.text;
+  const design: SalesDesign = 'soup';
+  const head = pageHead({
+    design,
+    title: b.title,
+    desc: b.desc,
+    ogImage: null,
+    jsonLd: b.jsonLd,
+    noPhoto: b.noPhoto,
+  });
+  const h1Cls = b.heroH1.length > 16 ? ' class="long"' : '';
+  const promise = b.heroPromise ? `      <p class="hero-promise">${esc(b.heroPromise)}</p>\n` : '';
+  return `${head}<body class="notranslate">
+<a class="skip" href="#menu">${esc(text.menuTitle)}로 건너뛰기</a>
+<div class="wrap" data-design="${design}" data-tone="${b.tone}"${b.subtype ? ` data-subtype="${b.subtype}"` : ''}>
+
+  <header class="hero" id="top">
+    <div class="hero-top">
+      <div class="brand">${esc(b.name)}<small>${esc(b.kind)}</small></div>
+${b.address ? `      <div class="loc">${esc(b.address)}</div>\n` : ''}    </div>
+${photoFigureOf(b)}    <div class="hero-mid">
+${statusOf(b)}      <h1${h1Cls}><span class="l l-end"><span class="h1-t">${esc(
+    b.heroH1
+  )}</span><span class="seal" aria-hidden="true">${esc(b.initial)}</span></span></h1>
+${promise}${heroCtaOf(b, text)}    </div>
+${heroFootOf(b)}  </header>
+
+  <!-- ② 브랜드 스토리 & 세 가지 약속 -->
+  <section class="sec" id="story" aria-labelledby="story-h">
+    <div class="sec-head reveal">
+      <h2 id="story-h">${esc(text.storyTitle)}</h2>
+    </div>
+    <blockquote class="pull reveal" style="--d:.06s">
+      <p>“${esc(b.quote)}”</p>
+      <cite>${esc(b.name)}</cite>
+    </blockquote>
+    <p class="story-body reveal" style="--d:.1s">${esc(b.story)}</p>
+${promisesOf(b, design)}
+  </section>
+
+  <!-- ③ 대표 메뉴 -->
+  <section class="sec" id="menu" aria-labelledby="menu-h">
+    <div class="sec-head reveal">
+      <h2 id="menu-h">${esc(text.menuTitle)}</h2>
+      <p class="sec-sub">${esc(text.menuSub)}</p>
+    </div>
+${boardOfSoup(b)}
+    <p class="menu-note reveal">${esc(text.menuNote)}</p>
+  </section>
+
+  <!-- ④ 자주 묻는 질문 -->
+  <section class="sec" id="faq" aria-labelledby="faq-h">
+    <div class="sec-head reveal">
+      <h2 id="faq-h">자주 묻는 질문</h2>
+    </div>
+    <div class="faq-list reveal" style="--d:.06s">
+${faqListOf(b, design)}
+    </div>
+  </section>
+
+  <!-- ⑤ 오시는 길 · 마감 CTA -->
+  <section class="sec" id="visit" aria-labelledby="visit-h">
+    <div class="sec-head reveal">
+      <h2 id="visit-h">${esc(text.visitTitle)}</h2>
+    </div>
+${factsOf(b)}${chipsOf(b)}${mapRowOf(b.address)}${inviteCardOf(b)}  </section>
+
+${footerOf(b)}
+</div>
+${barOf(b)}${miniDirectorOf(b)}
+${pageScriptOf(b)}
+</body></html>`;
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+ * 02 · 베이커리·카페 — 버터 크림·에스프레소, 유럽 소형 베이커리 매거진
  * ──────────────────────────────────────────────────────────────────────────── */
 
 function renderBakery(b: RenderBits): string {
   const text = b.text;
+  const design: SalesDesign = 'bakery';
   const head = pageHead({
-    tone: 'store',
+    design,
     title: b.title,
     desc: b.desc,
     ogImage: null,
     jsonLd: b.jsonLd,
     noPhoto: b.noPhoto,
   });
-  const photo = b.photo.mode === 'none'
-    ? ''
-    : `    <figure class="hero-photo">\n      ${photoPicture(b.photo, `${b.name} 대표 사진`)}\n    </figure>\n`;
-  return `${head}<body>
-<main class="page bakery" data-tone="store"${b.subtype ? ` data-subtype="${b.subtype}"` : ''}>
+  const h1Cls = b.heroH1.length > 16 ? ' class="long"' : '';
+  const promise = b.heroPromise ? `      <p class="hero-promise">${esc(b.heroPromise)}</p>\n` : '';
+  return `${head}<body class="notranslate">
+<a class="skip" href="#menu">${esc(text.menuTitle)}로 건너뛰기</a>
+<div class="wrap" data-design="${design}" data-tone="${b.tone}"${b.subtype ? ` data-subtype="${b.subtype}"` : ''}>
 
-  <!-- ============ 1 · HERO ============ -->
-  <header class="hero">
-${photo}    <div class="hero-copy">
-      <p class="eyebrow">${esc(text.eyebrowPrefix)} · ${esc(b.kind)}</p>
-      <h1>${esc(b.headline)}</h1>
-      <p class="hero-sub">${esc(b.heroSub)}</p>
-${chipsOf(b)}${heroCtaOf(b, text)}${heroMetaOf(b)}    </div>
-  </header>
+  <header class="hero" id="top">
+    <div class="mast">
+      <div class="mast-top"><span>${esc(b.kind)}</span><span>${esc(b.address || text.defaultKind)}</span></div>
+      <div class="mast-en">${esc(b.name)}</div>
+      <div class="mast-ko">${esc(text.defaultKind)}</div>
+      <div class="mast-rule" aria-hidden="true"></div>
+    </div>
+${photoFigureOf(b)}    <div class="hero-body">
+${statusOf(b)}      <h1${h1Cls}>${esc(b.heroH1)}</h1>
+${promise}${heroCtaOf(b, text)}    </div>
 
-${storySectionOf(b)}
+${heroFootOf(b).replace('class="hero-foot"', 'class="hero-band"')}  </header>
 
-  <!-- ============ 3 · VISUAL GALLERY + SIGNATURE MENU ============ -->
-  <section class="menu-sec wrap" id="menu" aria-labelledby="menu-title">
-    <p class="eyebrow">${esc(text.menuEyebrow)}</p>
-    <h2 id="menu-title">${esc(text.menuTitle)}</h2>
-    <p class="sec-sub">${esc(text.menuSub)}</p>
-${boardOf(b)}
-    <p class="menu-note">${esc(text.menuNote)}</p>
+  <!-- ② 브랜드 스토리 & 세 가지 약속 -->
+  <section class="sec" id="story" aria-labelledby="story-h">
+    <div class="sec-head reveal">
+      <h2 id="story-h">${esc(text.storyTitle)}</h2>
+      <div class="orn"><i aria-hidden="true"></i><span>About</span></div>
+    </div>
+    <div class="story-sheet reveal" style="--d:.06s">
+      <blockquote class="pull">“${esc(b.quote)}”<cite class="pull-cite">${esc(b.name)}</cite></blockquote>
+    </div>
+    <p class="story-body reveal" style="--d:.1s">${esc(b.story)}</p>
+${promisesOf(b, design)}
   </section>
 
-${faqSectionOf(b)}
+  <!-- ③ 메뉴 · 가격 -->
+  <section class="sec" id="menu" aria-labelledby="menu-h">
+    <div class="sec-head reveal">
+      <h2 id="menu-h">${esc(text.menuTitle)}</h2>
+      <div class="orn"><i aria-hidden="true"></i><span>Menu</span></div>
+      <p class="sec-sub">${esc(text.menuSub)}</p>
+    </div>
+${timetableOf(b)}${cardsOfBakery(b)}
+    <p class="menu-note reveal">${esc(text.menuNote)}</p>
+  </section>
 
-${visitSectionOf(b)}
+  <!-- ④ 자주 묻는 질문 -->
+  <section class="sec" id="faq" aria-labelledby="faq-h">
+    <div class="sec-head reveal">
+      <h2 id="faq-h">자주 묻는 질문</h2>
+      <div class="orn"><i aria-hidden="true"></i><span>FAQ</span></div>
+    </div>
+    <div class="faq-list reveal" style="--d:.06s">
+${faqListOf(b, design)}
+    </div>
+  </section>
+
+  <!-- ⑤ 오시는 길 · 마감 CTA -->
+  <section class="sec" id="visit" aria-labelledby="visit-h">
+    <div class="sec-head reveal">
+      <h2 id="visit-h">${esc(text.visitTitle)}</h2>
+      <div class="orn"><i aria-hidden="true"></i><span>Visit</span></div>
+    </div>
+${factsOf(b)}${chipsOf(b)}${mapRowOf(b.address)}${inviteCardOf(b)}  </section>
 
 ${footerOf(b)}
-
-${barOf(b)}${miniDirectorOf(b)}</main>
-${NO_PHOTO_SCRIPT}${miniDirectorScriptOf(b)}
+</div>
+${barOf(b)}${miniDirectorOf(b)}
+${pageScriptOf(b)}
 </body></html>`;
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
- * 02 — 뷰티 · 네일 · 헤어 살롱  (tone: pro → beauty) — 비대칭 커버 + 아치 사진
+ * 03 · 뷰티·살롱 — 화이트·딥 세이지, 1px 헤어라인 럭셔리 룩북
  * ──────────────────────────────────────────────────────────────────────────── */
 
 function renderBeauty(b: RenderBits): string {
   const text = b.text;
+  const design: SalesDesign = 'beauty';
   const head = pageHead({
-    tone: 'pro',
+    design,
     title: b.title,
     desc: b.desc,
     ogImage: null,
     jsonLd: b.jsonLd,
     noPhoto: b.noPhoto,
   });
-  const pic = b.photo.mode === 'none' ? '' : `        ${photoPicture(b.photo, `${b.name} 대표 사진`)}\n`;
-  return `${head}<body>
-<main class="page beauty" data-tone="pro">
+  const h1Cls = b.heroH1.length > 18 ? ' class="long"' : '';
+  const promise = b.heroPromise ? `      <p class="hero-promise">${esc(b.heroPromise)}</p>\n` : '';
+  const wmCls = b.name.length > 6 ? ' long' : '';
+  return `${head}<body class="notranslate">
+<a class="skip" href="#menu">${esc(text.menuTitle)}로 건너뛰기</a>
+<div class="wrap" data-design="${design}" data-tone="${b.tone}"${b.subtype ? ` data-subtype="${b.subtype}"` : ''}>
 
-  <!-- ============ 1 · HERO — asymmetric magazine cover ============ -->
-  <header class="hero cover-end">
-    <div class="cover">
-      <div class="rail" aria-hidden="true">
-        <span class="rail-t">Menu</span>
-        <span class="rail-line"></span>
-        <span class="rail-t ko">예약제</span>
-      </div>
-      <div class="arch-col">
-        <p class="kicker">${esc(b.kind)}</p>
-        <figure class="arch">
-${pic}          <span class="arch-mark" aria-hidden="true">${esc(b.initial)}</span>
-        </figure>
-        <h1>${esc(b.headline)}</h1>
-        <p class="hero-sub">${esc(b.heroSub)}</p>
-${chipsOf(b)}${heroCtaOf(b, text)}${heroMetaOf(b)}      </div>
+  <header class="hero" id="top">
+    <div class="hero-top">
+      <span>${esc(b.kind)}</span>
+      <span>${esc(b.address || text.defaultKind)}</span>
     </div>
-  </header>
+${photoFigureOf(b)}    <div class="hero-body">
+      <div class="wordmark">
+        <span class="wm-ko${wmCls}">${esc(b.name)}</span>
+        <span class="wm-en">${esc(text.defaultKind)}</span>
+      </div>
+      <div class="wordmark-rule" aria-hidden="true"></div>
+${statusOf(b)}      <h1${h1Cls}>${esc(b.heroH1)}</h1>
+${promise}${heroCtaOf(b, text)}    </div>
 
-${storySectionOf(b)}
+${heroFootOf(b)}  </header>
 
-  <!-- ============ 3 · GALLERY + SIGNATURE MENU ============ -->
-  <section class="menu-sec wrap" id="menu" aria-labelledby="menu-title">
-    <p class="eyebrow">${esc(text.menuEyebrow)}</p>
-    <h2 id="menu-title">${esc(text.menuTitle)}</h2>
-    <p class="sec-sub">${esc(text.menuSub)}</p>
-${boardOf(b)}
-    <p class="menu-note">${esc(text.menuNote)}</p>
+  <!-- ② 브랜드 스토리 & 세 가지 약속 -->
+  <section class="sec" id="story" aria-labelledby="story-h">
+    <div class="sec-head reveal">
+      <h2 id="story-h">${esc(text.storyTitle)}</h2>
+      <span class="sec-en">About</span>
+    </div>
+    <blockquote class="pull reveal" style="--d:.06s">
+      <p>“${esc(b.quote)}”</p>
+      <cite>${esc(b.name)}</cite>
+    </blockquote>
+    <p class="story-body reveal" style="--d:.1s">${esc(b.story)}</p>
+${promisesOf(b, design)}
   </section>
 
-${faqSectionOf(b)}
+  <!-- ③ 시술 가격표 -->
+  <section class="sec" id="menu" aria-labelledby="menu-h">
+    <div class="sec-head reveal">
+      <h2 id="menu-h">${esc(text.menuTitle)}</h2>
+      <span class="sec-en">Menu</span>
+      <p class="sec-sub">${esc(text.menuSub)}</p>
+    </div>
+${priceListOfBeauty(b)}
+    <p class="menu-note reveal">${esc(text.menuNote)}</p>
+  </section>
 
-${visitSectionOf(b)}
+  <!-- ④ 자주 묻는 질문 -->
+  <section class="sec" id="faq" aria-labelledby="faq-h">
+    <div class="sec-head reveal">
+      <h2 id="faq-h">자주 묻는 질문</h2>
+      <span class="sec-en">FAQ</span>
+    </div>
+    <div class="faq-list reveal" style="--d:.06s">
+${faqListOf(b, design)}
+    </div>
+  </section>
+
+  <!-- ⑤ 오시는 길 · 마감 CTA -->
+  <section class="sec" id="visit" aria-labelledby="visit-h">
+    <div class="sec-head reveal">
+      <h2 id="visit-h">${esc(text.visitTitle)}</h2>
+      <span class="sec-en">Visit</span>
+    </div>
+${factsOf(b)}${chipsOf(b)}${mapRowOf(b.address)}${inviteCardOf(b)}  </section>
 
 ${footerOf(b)}
-
-${barOf(b)}${miniDirectorOf(b)}</main>
-${NO_PHOTO_SCRIPT}${miniDirectorScriptOf(b)}
+</div>
+${barOf(b)}${miniDirectorOf(b)}
+${pageScriptOf(b)}
 </body></html>`;
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
- * 03 — 부티크 · 공방 · 플라워  (tone: teacher → boutique) — 화이트 갤러리
+ * 04 · 로컬 서비스 — 클린 오프화이트·딥 슬레이트, 신뢰형 출장 서비스
  * ──────────────────────────────────────────────────────────────────────────── */
-
-function renderBoutique(b: RenderBits): string {
-  const text = b.text;
-  const head = pageHead({
-    tone: 'teacher',
-    title: b.title,
-    desc: b.desc,
-    ogImage: null,
-    jsonLd: b.jsonLd,
-    noPhoto: b.noPhoto,
-  });
-  const pic = b.photo.mode === 'none' ? '' : `        ${photoPicture(b.photo, `${b.name} 대표 사진`)}\n`;
-  return `${head}<body>
-<main class="page boutique" data-tone="teacher">
-
-  <!-- ============ 1 · HERO — gallery masthead + museum mat plate ============ -->
-  <header class="hero">
-    <div class="mast">
-      <p class="kind">${esc(b.kind)}</p>
-      <h1 class="brand">${esc(b.headline)}</h1>
-      <div class="m-rule" aria-hidden="true"><span></span><i></i><span></span></div>
-    </div>
-    <figure class="plate">
-      <div class="mat">
-${pic}        <div class="plate-fallback" aria-hidden="true"><span class="pf-initial">${esc(b.initial)}</span></div>
-      </div>
-      <figcaption><span>Collection 01</span><span>Handcrafted</span></figcaption>
-    </figure>
-    <div class="hero-copy">
-      <p class="hero-sub">${esc(b.heroSub)}</p>
-${chipsOf(b)}${heroCtaOf(b, text)}${heroMetaOf(b)}    </div>
-  </header>
-
-${storySectionOf(b)}
-
-  <!-- ============ 3 · GALLERY + SIGNATURE WORKS ============ -->
-  <section class="menu-sec wrap" id="menu" aria-labelledby="menu-title">
-    <p class="eyebrow">${esc(text.menuEyebrow)}</p>
-    <h2 id="menu-title">${esc(text.menuTitle)}</h2>
-    <p class="sec-sub">${esc(text.menuSub)}</p>
-${boardOf(b)}
-    <p class="menu-note">${esc(text.menuNote)}</p>
-  </section>
-
-${faqSectionOf(b)}
-
-${visitSectionOf(b)}
-
-${footerOf(b)}
-
-${barOf(b)}${miniDirectorOf(b)}</main>
-${NO_PHOTO_SCRIPT}${miniDirectorScriptOf(b)}
-</body></html>`;
-}
-
-/* ────────────────────────────────────────────────────────────────────────────
- * 04 — 로컬 서비스 · 전문직 · 수리 · 청소  (tone: b2b → service) — 다크 슬레이트 헤더
- * ──────────────────────────────────────────────────────────────────────────── */
-
-function serviceTableOf(b: RenderBits): string {
-  const text = TONE_TEXT.b2b;
-  if (b.items.length === 0) {
-    return b.menu ? `\n    <p class="menu-text">${esc(b.menu)}</p>\n` : '';
-  }
-  const rows = b.items
-    .map((it, i) => {
-      const badge = i === 0 ? ' <span class="badge">BEST</span>' : '';
-      const dur = it.dur ? `<span class="dur">${esc(it.dur)}</span>` : '';
-      let prCell = '';
-      if (isPrice(it.price)) prCell = `<td class="pr">${esc(it.price)}</td>`;
-      else if (it.price) prCell = `<td class="pr alt">${esc(it.price)}</td>`;
-      else prCell = '<td class="pr alt">문의</td>';
-      return `      <tr><td class="n">${String(i + 1).padStart(2, '0')}</td><td class="nm">${esc(it.name)}${badge}${dur}</td>${prCell}</tr>`;
-    })
-    .join('\n');
-  return `\n    <table class="svc" aria-label="${esc(text.boardLabel)}">\n      <thead><tr><th scope="col">No.</th><th scope="col">서비스</th><th scope="col">예상 비용</th></tr></thead>\n      <tbody>\n${rows}\n      </tbody>\n    </table>\n`;
-}
 
 function renderService(b: RenderBits): string {
   const text = b.text;
+  const design: SalesDesign = 'service';
   const head = pageHead({
-    tone: 'b2b',
+    design,
     title: b.title,
     desc: b.desc,
     ogImage: null,
     jsonLd: b.jsonLd,
     noPhoto: b.noPhoto,
   });
-  const band = b.photo.mode === 'none'
-    ? ''
-    : `  <figure class="band">\n    ${photoPicture(b.photo, `${b.name} 대표 사진`)}\n  </figure>\n`;
-  return `${head}<body>
-<main class="page service" data-tone="b2b">
+  const h1Cls = b.heroH1.length > 18 ? ' class="long"' : '';
+  const promise = b.heroPromise ? `      <p class="hero-promise">${esc(b.heroPromise)}</p>\n` : '';
+  return `${head}<body class="notranslate">
+<a class="skip" href="#menu">${esc(text.menuTitle)}로 건너뛰기</a>
+<div class="wrap" data-design="${design}" data-tone="${b.tone}"${b.subtype ? ` data-subtype="${b.subtype}"` : ''}>
 
-  <!-- ============ 1 · HERO — dark slate header + trust badge chips ============ -->
-  <header class="hero head">
-    <div class="head-top">
-      <p class="head-kind">${esc(b.kind)}</p>
-      <p class="head-en">Local Service</p>
+  <header class="hero" id="top">
+    <div class="hero-top">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">${esc(b.initial)}</span>
+        <span class="brand-name">${esc(b.name)}</span>
+      </div>
+${b.address ? `      <span class="loc">${esc(b.address)}</span>\n` : ''}    </div>
+${photoFigureOf(b)}    <div class="hero-body">
+${statusOf(b)}      <h1${h1Cls}>${esc(b.heroH1)}</h1>
+${promise}${heroCtaOf(b, text)}    </div>
+
+${heroBandOf(b)}  </header>
+
+  <!-- ② 브랜드 스토리 & 세 가지 약속 -->
+  <section class="sec" id="story" aria-labelledby="story-h">
+    <div class="sec-head reveal">
+      <h2 id="story-h">${esc(text.storyTitle)}</h2>
+      <span class="sec-idx">About</span>
     </div>
-    <h1>${esc(b.headline)}</h1>
-    <p class="hero-sub">${esc(b.heroSub)}</p>
-${chipsOf(b)}${heroCtaOf(b, text)}${heroMetaOf(b)}  </header>
+    <div class="pull reveal" style="--d:.06s">
+      <p>“${esc(b.quote)}”</p>
+    </div>
+    <p class="story-body reveal" style="--d:.1s">${esc(b.story)}</p>
+${promisesOf(b, design)}
+  </section>
 
-${band}
-${storySectionOf(b)}
+  <!-- ③ 서비스 가격표 · 진행 순서 -->
+  <section class="sec" id="menu" aria-labelledby="menu-h">
+    <div class="sec-head reveal">
+      <h2 id="menu-h">${esc(text.menuTitle)}</h2>
+      <span class="sec-idx">Services</span>
+      <p class="sec-sub">${esc(text.menuSub)}</p>
+    </div>
+${serviceTableOf(b)}
+    <p class="menu-note reveal">${esc(text.menuNote)}</p>
 
-  <!-- ============ 3 · SERVICE TABLE + GALLERY + 3-STEP PROCESS ============ -->
-  <section class="menu-sec wrap" id="menu" aria-labelledby="menu-title">
-    <div class="sec-head"><span class="sec-idx">01</span><h2 id="menu-title">${esc(text.menuTitle)}</h2><span class="sec-en">Services</span></div>
-    <p class="sec-sub">${esc(text.menuSub)}</p>
-${serviceTableOf(b)}    <p class="menu-note">${esc(text.menuNote)}</p>
-    <div class="subsec">
-      <div class="sec-head"><span class="sec-idx">02</span><h2>진행 순서</h2><span class="sec-en">How it works</span></div>
-      <p class="sec-sub">전화 한 통이면 이렇게 진행돼요.</p>
-      <ol class="steps">
-        <li><span class="s-n">1</span><span class="s-t">전화</span></li>
-        <li><span class="s-n">2</span><span class="s-t">방문 점검</span></li>
-        <li><span class="s-n">3</span><span class="s-t">완료 확인</span></li>
-      </ol>
+    <div class="subhead reveal"><h3>진행 순서</h3><span>3 STEPS</span></div>
+    <ol class="steps reveal">
+      <li><span class="s-n">STEP 1</span><span class="s-t">전화</span></li>
+      <li><span class="s-n">STEP 2</span><span class="s-t">방문 점검</span></li>
+      <li><span class="s-n">STEP 3</span><span class="s-t">완료 확인</span></li>
+    </ol>
+  </section>
+
+  <!-- ④ 자주 묻는 질문 -->
+  <section class="sec" id="faq" aria-labelledby="faq-h">
+    <div class="sec-head reveal">
+      <h2 id="faq-h">자주 묻는 질문</h2>
+      <span class="sec-idx">FAQ</span>
+    </div>
+    <div class="faq-list reveal" style="--d:.06s">
+${faqListOf(b, design)}
     </div>
   </section>
 
-${faqSectionOf(b)}
-
-${visitSectionOf(b)}
+  <!-- ⑤ 오시는 길 · 마감 CTA -->
+  <section class="sec" id="visit" aria-labelledby="visit-h">
+    <div class="sec-head reveal">
+      <h2 id="visit-h">${esc(text.visitTitle)}</h2>
+      <span class="sec-idx">Contact</span>
+    </div>
+${factsOf(b)}${chipsOf(b)}${mapRowOf(b.address)}${inviteCardOf(b)}  </section>
 
 ${footerOf(b)}
-
-${barOf(b)}${miniDirectorOf(b)}</main>
-${NO_PHOTO_SCRIPT}${miniDirectorScriptOf(b)}
+</div>
+${barOf(b)}${miniDirectorOf(b)}
+${pageScriptOf(b)}
 </body></html>`;
 }
 
-const RENDERERS: Record<SalesTone, (b: RenderBits) => string> = {
-  store: renderBakery,
-  pro: renderBeauty,
-  teacher: renderBoutique,
-  b2b: renderService,
+const RENDERERS: Record<SalesDesign, (b: RenderBits) => string> = {
+  soup: renderSoup,
+  bakery: renderBakery,
+  beauty: renderBeauty,
+  service: renderService,
 };
 
 /**
- * 한 장짜리 손님용 가게 홈페이지 HTML.
+ * 한 장짜리 손님용 가게 광고페이지 HTML (v7.0 — 업종별 디자인 4종).
  *
- * @param input 사장님이 적은 가게 정보 (photoMode 포함 가능)
+ * @param input 사장님이 적은 가게 정보 (photoMode: 'none' 글자형 · 'upload' 사장님 사진)
  * @param copy  사장님 말 또는 AI가 다듬은 문구
- * @param photo 사장님이 올린 대표 사진(data URL) — 없으면 업종 기본 사진이 들어간다
+ * @param photo 사장님이 올린 대표 사진(data URL) — 'upload' 이고 읽을 수 있을 때만 히어로에 들어간다
  */
 export function renderSalesSite(
   input: SalesSiteInput,
   copy: SalesCopy,
   photo?: string | null
 ): string {
-  const tone: SalesTone = input.tone in RENDERERS ? input.tone : 'store';
+  const tone: SalesTone = input.tone in TONE_TEXT ? input.tone : 'store';
   const subtype = tone === 'store' ? storeSubtypeOf(input) : null;
   const resolved = resolveSalesPhoto(
     { tone, photoMode: input.photoMode, storeSubtype: subtype },
     photo ?? null
   );
   const bits = bitsOf({ ...input, tone }, copy, resolved, subtype);
-  return RENDERERS[tone](bits);
+  return RENDERERS[bits.design](bits);
 }
 
 /* ────────────────────────────────────────────────────────────────────────────

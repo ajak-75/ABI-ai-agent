@@ -1,0 +1,99 @@
+# ABI — 표준 검증 절차서 (VERIFY.md · v7.0 기준)
+
+> 기준일 2026-12-31 · 짝 문서: `PRODUCT.md` · `DESIGN.md` · `SECURITY.md`
+> 원칙(Felix Rieseberg — Depth): **스스로 채점하지 않는다. 바깥 심판(외부 스크립트·실측 숫자)이 판정한다.** 모델이 "됐다"고 말하는 것은 증거가 아니다.
+
+## 0. 언제 돌리나
+
+- 코드·문서·광고페이지 템플릿·프리뷰를 **바꾼 뒤 매번** (Phase 1 프리뷰 포함).
+- 커밋·배포·APK 빌드 **직전 게이트**로 한 번 더.
+- 같은 대화 안에서 "아까 통과했으니 됐다"고 생략하지 않는다(바뀐 것이 없을 때만 생략).
+
+## 1. 명령 모음
+
+```bash
+# A. 타입체크 (1단계)
+cd work/abi-main && npx tsc --noEmit
+
+# B. 오프라인 단위 테스트 12단계 (타입체크·SQL 스키마·렌더러·발송 키트·한국어·레거시·판매 테스트)
+cd work/abi-main && npm test          # = bash scripts/run-tests.sh
+
+# C. v7.0 글자형 광고페이지 4종 프리뷰 — 바깥 심판 165개 체크
+LD_LIBRARY_PATH=/workspace/.pwlibs/root/usr/lib/x86_64-linux-gnu \
+  python3 work/abi-v7-preview/verify_v7_preview.py
+
+# D. 생성 페이지(v6.2.2 현재 템플릿) 회귀 — 템플릿을 만졌을 때만
+cd work/abi-main && npx tsc src/store/types.ts src/docs/templates.ts src/docs/salesTemplate.ts \
+  src/ui/screens/salesFlowShared.ts --ignoreConfig --outDir .scratch --module commonjs \
+  --target es2020 --skipLibCheck --moduleResolution node --ignoreDeprecations 6.0 \
+  && LD_LIBRARY_PATH=/workspace/.pwlibs/root/usr/lib/x86_64-linux-gnu python3 scripts/verify_v622_pages.py
+```
+
+## 2. 프리뷰(광고페이지) 체크리스트 — `verify_v7_preview.py`가 자동 판정
+
+대상: `work/abi-v7-preview/{01-korean-soup,02-bakery,03-beauty,04-service}.html` + `index.html`
+뷰포트: **320×568 · 360×680 · 390×844** + **390에서 글자 1.25×(`html{font-size:20px}`)**
+
+| # | 게이트 | 기준 | 2026-12-31 실측 |
+| --- | --- | --- | --- |
+| 1 | 콘솔 오류 · 페이지 오류 · 실패 요청 | 모두 0 | 0 / 0 / 0 |
+| 2 | 가로 넘침 | `scrollWidth <= innerWidth` (전 뷰포트·1.25×) | 0 |
+| 3 | 화면 밖 요소 | 본문 요소 rect가 뷰포트 밖 0 (도우미·하단 바·스킵 링크 제외) | 0 |
+| 4 | 「홈페이지」 문자열 | 0건 | 0 |
+| 5 | 개인정보 | `010-0000-0000` 외 전화 0 · 이메일 0 · 주민번호 0 | 0 |
+| 6 | 이모지 | 0 | 0 |
+| 7 | 가짜 별점·후기·수상·실적 | 0 | 0 |
+| 8 | 사진 | `<img>` 0 · `<picture>` 0 | 0 |
+| 9 | 언어·번역 | `lang=ko` · `translate=no` · `notranslate` | 통과 |
+| 10 | `tel:` 링크 | 전부 `tel:010-0000-0000` · `target="_top"` (페이지당 4개 이상) | 통과 |
+| 11 | 5단락 | `#top`·`#story`·`#menu`·`#faq`·`#visit` 모두 존재 | 통과 |
+| 12 | FAQ | `details` 3문 · 첫 항목 열림 · **화면 문답 == FAQPage JSON-LD 글자까지 일치** | 통과 |
+| 13 | JSON-LD | `FAQPage` + 사업장(`Restaurant`/`Bakery`/`HealthAndBeautyBusiness`/`HomeAndConstructionBusiness`) · 전화 `010-0000-0000` | 통과 |
+| 14 | 푸터 배지 | `ABI로 만든 광고페이지` + `10초 만에 만들기` + `https://ajak-75.github.io/` | 통과 |
+| 15 | 도우미 버튼 | 48×48px · 스크롤 0 숨김 → 스크롤 후 등장 → 열림 → 즉답 버블 · 패널 화면 안 · Escape 닫힘 · **조작 중 외부 요청 0** | 통과 |
+| 16 | 하단 바 | 모바일에서 표시(전화 CTA) | 통과 |
+| 17 | 글자 대비 | 전 텍스트 ≥ 4.5:1 (WCAG AA) | 최저 5.43:1 (02 bakery) |
+| 18 | 최소 글자 | ≥ 12px | 통과 |
+| 19 | 고아 줄바꿈 | 마지막 줄 1글자 0 (기본 + 1.25×) | 0 |
+
+결과는 `work/abi-v7-preview/_qa_report.json`에 전체 165줄로 남는다. 스크린샷은 `downloads/abi-v7-preview-*.png`.
+
+## 3. 수동 "사람 눈" 검수 (자동이 놓치는 것)
+
+1. **첫 화면 10초 테스트**(Altitude): 360×680 스크린샷에서 가게명 · 한 줄 약속 · 영업 상태 · `전화하기`가 **스크롤 없이** 한 화면에 다 보이는가. 하단 바에 가려지지 않는가.
+2. **`break-ui` 최악 데이터**(Emil): 긴 상호("모모네 천연발효 수제 베이커리 본점"), 긴 메뉴("유기농 무화과 호두 통밀 깜빠뉴 스페셜"), 주소 없음, 전화 없음, 한 줄 소개 빈 값, 가격 6자리 → 넘침·겹침 0인지 (§5 실기기 체크리스트와 함께).
+3. **잡지 표지급인가**: 사진 0장인데 히어로가 비어 보이지 않는가. 업종 4종이 서로 다른 잡지처럼 보이는가.
+4. **한국어**: 어절 중간 줄바꿈 0 · 고아 줄 0 · 띄어쓰기·맞춤법(사용자 지시: 묻지 말고 고친다) · 문장이 "번역체"가 아닌가.
+5. **하지 않은 말을 인용하지 않았는가**(사용자 지시): 후기·수치·"진짜!" 같은 강조 카피를 지어내지 않는다.
+
+## 4. 정적 게이트 (grep — 숫자로 확인)
+
+```bash
+cd work/abi-main
+# 「홈페이지」 잔존: 코드·화면 카피에 0이어야 함(문서 이력은 목록으로 관리)
+grep -rn "홈페이지" package.json app.json src pages/_worker.js | grep -v "^src/.*\.md"
+# 옛 이름 잔존(내부 식별자·호환 상수만 허용)
+grep -rniE "abiceo|abico" package.json app.json src | grep -v node_modules
+# 업종 기본 사진이 새 페이지에 들어가는지(0이어야 함)
+grep -n "stock/" src/docs/salesTemplate.ts | grep -v "^\s*[0-9]*:\s*\*"
+# 개인정보 패턴 (프리뷰·캡처 문서)
+grep -rnE "01[0-9][-. ]?[0-9]{3,4}[-. ]?[0-9]{4}" work/abi-v7-preview/*.html | grep -v "010-0000-0000"
+```
+
+기준: 1번(카피) 0건 · 2번은 §`V7_AUDIT_AND_PLAN.md` 허용 목록만 · 3번 0건 · 4번 0건.
+
+## 5. 실기기 3종 체크리스트 (Phase 2 — APK 빌드 후, 사람이 직접)
+
+| 기기(예) | 폭 | 확인 |
+| --- | --- | --- |
+| 작은 폰(갤럭시 A 구형·320~360dp) | 320~360 | 앱 첫 실행 → 온보딩 → 01·02·03 화면 잘림 없음 · 광고페이지 스크롤 끊김 없음 · 글자 확대(설정 → 글자 크기 최대)에서 버튼 두 줄 깨짐 없음 |
+| 주력 폰(360~390dp) | 360~390 | 가게 이름 입력 → 03 완성까지 **30초 이내** · `전화하기` 탭 → 다이얼러에 `010-0000-0000` 표시 · 뒤로가기 정상 |
+| 큰 폰(390~430dp) | 390~430 | 도우미 열림·답변·닫힘 · 링크 복사 → 카톡 미리보기(제목·설명) · 가로 회전 잠김 유지 |
+
+각 기기에서: 앱 크래시 0 · ANR 0 · 검은 화면 0 · 키보드가 입력칸을 가리지 않음 · 알림 권한 요청 없음(현재 미사용) · 스토어 스크린샷 5컷 확보.
+
+## 6. 기록 규칙
+
+- 모든 검증은 **실측 숫자 + 통과/실패 개수 + 산출물 경로**로 보고한다. "확인함"만 쓰지 않는다.
+- 실패가 하나라도 있으면 "통과"라고 쓰지 않는다. 실패 원인·수정·재실행 결과를 같은 표에 남긴다.
+- 검증 스크립트 자체는 **작업 중에 수정하지 않는다**(바깥 심판 불변 원칙). 기준을 바꿔야 하면 별도 커밋으로 사유를 남긴다.

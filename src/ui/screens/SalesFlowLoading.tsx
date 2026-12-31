@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
     width: 128,
     height: 2,
     borderRadius: 2,
-    backgroundColor: '#E5DCCC',
+    backgroundColor: colors.band,
     overflow: 'hidden',
   },
   progressBar: {

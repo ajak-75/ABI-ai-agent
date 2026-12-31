@@ -224,8 +224,18 @@ export function isMarketingKind(kind: DocumentKind): boolean {
 /** 업종 톤 — the four voices the 1-page sales site can speak in. */
 export type SalesTone = 'store' | 'teacher' | 'b2b' | 'pro';
 
-/** 대표 사진 모드 — v6.2.2: 'custom'(내 사진) / 'none'(글자만, 기본값). 예전 'stock' 값은 글자형으로 처리한다. */
-export type SalesPhotoMode = 'custom' | 'stock' | 'none';
+/**
+ * 대표 사진 모드 — v7.0: 딱 두 가지다.
+ *   'none'   글자형(기본값) — 사진 없이 타이포그래피만
+ *   'upload' 사장님 본인 사진 올리기형
+ * 예전 값('custom' → upload, 'stock' → none)은 읽을 때 normalizePhotoMode 로 바꾼다.
+ * 업종 기본 사진(주식 사진)은 없다 — 'stock' 은 어떤 경우에도 글자형으로 처리한다.
+ */
+export type SalesPhotoMode = 'upload' | 'none';
+
+export function normalizePhotoMode(raw: string | null | undefined): SalesPhotoMode {
+  return raw === 'upload' || raw === 'custom' ? 'upload' : 'none';
+}
 
 /** v6.2.1 — 02 화면의 '예약 가능?' 원터치 칩. 비어 있으면(미선택) 예약 안내를 숨긴다. */
 export type SalesReserveChoice = 'yes' | 'no';
@@ -305,7 +315,7 @@ export interface DocumentMeta {
   };
   /** 가게 대표 사진 (data URL) — 있으면 홍보 카드 상단에 들어간다 */
   photo?: string;
-  /** v6.1 — 대표 사진 모드. 'stock'이면 업종 기본 사진, 'none'이면 글자만 */
+  /** v7.0 — 대표 사진 모드. 'upload' 사장님 사진 / 'none' 글자형 */
   photoMode?: SalesPhotoMode;
   /** 첫 화면 1→2→3→4 진행 표시 — 02 인사말+링크를 실제로 복사·보냈을 때 */
   sharedAt?: number;

@@ -1,6 +1,6 @@
 # ABI 영업 사이트 호스팅 (Cloudflare Pages)
 
-ABI의 **아비 영업본부장**이 만든 1페이지 가게 홈페이지를 실제 `https://` 주소로 띄우는
+ABI의 **아비 영업본부장**이 만든 1페이지 가게 광고페이지를 실제 `https://` 주소로 띄우는
 경량 호스팅입니다. Cloudflare Pages(Advanced Mode `_worker.js`) + KV 하나로 돌아가고
 별도 서버·도메인·비용이 없습니다.
 
@@ -21,7 +21,7 @@ ABI의 **아비 영업본부장**이 만든 1페이지 가게 홈페이지를 �
 | `PUT /api/site/{id}` | `{ "html": "...", "cover": "...", "key": "..." }` | `{ ok, id, url }` |
 | `GET /api/site/{id}` | — | `{ ok, id, url, title, hasCover, updatedAt }` |
 | `GET /health` | — | `{ ok, service, kv }` |
-| `GET /{id}` | — | 손님에게 보이는 가게 홈페이지 |
+| `GET /{id}` | — | 손님에게 보이는 가게 광고페이지 |
 | `GET /{id}/cover.jpg` | — | 카톡·문자 링크 미리보기 이미지 (**1200×630**, 1.91:1) |
 | `GET /stock/{bakery\|beauty\|boutique\|service}.webp` | — | v6.1 업종별 기본 사진 (정적 자산 `pages/stock/*.webp`, 4종 합계 160KB) |
 | `GET /stock/{tone}-gallery-{1,2}.webp` | — | v6.2 5단락 랜딩 갤러리 사진 8종 (4:5 · 560×700 · 18~53KB) |

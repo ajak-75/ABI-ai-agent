@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FADCD9',
+    backgroundColor: colors.accentSoft,
   },
   salesText: { flex: 1, gap: 1 },
   salesEyebrow: {

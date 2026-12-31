@@ -9,7 +9,7 @@
  *   PUT  /api/site/{id}     { html, cover?, key }       → { ok, id, url }
  *   GET  /api/site/{id}                                 → { ok, id, url, updatedAt, title }
  *   GET  /health                                        → { ok, kv }
- *   GET  /{id}                                          → 손님에게 보이는 가게 홈페이지
+ *   GET  /{id}                                          → 손님에게 보이는 가게 광고페이지
  *   GET  /{id}/cover                                    → 카톡·문자 미리보기 이미지 (1200×630)
  *   GET  /stock/{bakery|beauty|boutique|service}.webp   → v6.1 업종별 기본 사진 (정적 자산 — v6.2.2부터 새 페이지에는 쓰지 않음, 예전 페이지 호환용)
  *   GET  /stock/…gallery….webp / {subtype}.jpg / {subtype}.webp → v6.2.2 이전 버전 페이지 호환용 (더 이상 새 페이지에 넣지 않는다)
@@ -210,8 +210,8 @@ function landingPage(origin) {
 </style></head>
 <body><div class="card">
   <div class="kicker">ABI · SALES SITE</div>
-  <h1>가게 홈페이지 호스팅</h1>
-  <p>ABI 앱의 영업본부장이 만든 1페이지 가게 홈페이지가 이 주소에서 열립니다.<br />
+  <h1>가게 광고페이지 호스팅</h1>
+  <p>ABI 앱의 영업본부장이 만든 1페이지 가게 광고페이지가 이 주소에서 열립니다.<br />
      손님께 보낸 링크는 이 화면이 아니라 <code>${origin}/{id}</code> 형태의 가게 페이지입니다.</p>
   <div class="line"></div>
   <p>문의: ABI 앱 → 영업사이트</p>
@@ -232,10 +232,10 @@ async function handlePublish(request, env, ctx, id, isUpdate) {
 
   const html = typeof payload?.html === 'string' ? payload.html : '';
   if (!html || html.length < 80 || !/<html|<body/i.test(html)) {
-    return fail('bad_html', '홈페이지 내용이 비어 있습니다.');
+    return fail('bad_html', '광고페이지 내용이 비어 있습니다.');
   }
   if (new TextEncoder().encode(html).length > MAX_HTML_BYTES) {
-    return fail('too_large', '홈페이지가 너무 큽니다. 사진을 줄여 다시 시도해 주세요.');
+    return fail('too_large', '광고페이지가 너무 큽니다. 사진을 줄여 다시 시도해 주세요.');
   }
 
   const cover = payload?.cover ? parseDataUrl(payload.cover) : null;
@@ -379,7 +379,7 @@ export default {
         const record = await readRecord(env, id);
         if (!record) {
           return new Response(
-            '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8" /><title>페이지를 찾을 수 없습니다</title></head><body style="font-family:sans-serif;padding:40px;text-align:center;color:#111"><h1 style="font-size:18px">페이지를 찾을 수 없습니다</h1><p style="color:#777;font-size:14px">주소가 바뀌었거나 삭제된 홈페이지입니다.</p></body></html>',
+            '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8" /><title>페이지를 찾을 수 없습니다</title></head><body style="font-family:sans-serif;padding:40px;text-align:center;color:#111"><h1 style="font-size:18px">페이지를 찾을 수 없습니다</h1><p style="color:#777;font-size:14px">주소가 바뀌었거나 삭제된 광고페이지입니다.</p></body></html>',
             { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } }
           );
         }

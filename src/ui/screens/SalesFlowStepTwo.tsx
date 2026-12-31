@@ -53,7 +53,7 @@ interface SalesFlowStepTwoProps {
 }
 
 const PHOTO_MODES = [
-  { key: 'custom', label: '내 사진 올리기' },
+  { key: 'upload', label: '내 사진 올리기' },
   { key: 'none', label: '사진 없이 글자로만' },
 ] as const;
 
@@ -146,8 +146,8 @@ export function SalesFlowStepTwo({
           strengths: values.strengths,
         })
       : null;
-  // v6.2.2 — 'stock'(예전 기본 사진)은 화면에서도 글자형(none)으로 취급한다.
-  const photoMode: 'custom' | 'none' = values.photoMode === 'custom' ? 'custom' : 'none';
+  // v7.0 — 사진 모드는 딱 두 가지: 'upload'(내 사진 올리기) · 'none'(글자형, 기본값).
+  const photoMode: 'upload' | 'none' = values.photoMode === 'upload' ? 'upload' : 'none';
   // v6.2.1 · v6.2.2 — 업종·세부 업종 기본값(강점 3줄 자리표시 · 질문 제목 · 한 줄 안내 예시)
   const toneDefaults = salesToneDefaults(tone, subtype);
   const introPlaceholder =
@@ -191,7 +191,7 @@ export function SalesFlowStepTwo({
         setPhotoError(`사진이 너무 커서 넣지 못했어요. ${PHOTO_FALLBACK_NOTE}`);
         return;
       }
-      onChange({ photo: dataUrl, photoMode: 'custom' });
+      onChange({ photo: dataUrl, photoMode: 'upload' });
       setPhotoError(null);
     } catch {
       onChange({ photo: null, photoMode: 'none' });
@@ -405,7 +405,7 @@ export function SalesFlowStepTwo({
               })}
             </View>
 
-            {photoMode === 'custom' ? (
+            {photoMode === 'upload' ? (
               values.photo ? (
                 <View style={styles.previewRow} testID="v6-photo-custom-preview">
                   <Image source={{ uri: values.photo }} style={styles.photoThumb} resizeMode="cover" />
@@ -444,7 +444,7 @@ export function SalesFlowStepTwo({
                       onPress={() => void pickFromGallery()}
                       style={({ pressed }) => [styles.actionBtn, styles.actionBtnGrow, pressed && styles.pressed]}
                     >
-                      <Ionicons name="images-outline" size={18} color="#3F372D" />
+                      <Ionicons name="images-outline" size={18} color={colors.text} />
                       <Text style={styles.actionBtnText}>갤러리에서 고르기</Text>
                     </Pressable>
                     <Pressable
@@ -454,7 +454,7 @@ export function SalesFlowStepTwo({
                       onPress={() => void takeWithCamera()}
                       style={({ pressed }) => [styles.actionBtn, styles.actionBtnGrow, pressed && styles.pressed]}
                     >
-                      <Ionicons name="camera-outline" size={18} color="#3F372D" />
+                      <Ionicons name="camera-outline" size={18} color={colors.text} />
                       <Text style={styles.actionBtnText}>카메라로 찍기</Text>
                     </Pressable>
                   </View>
@@ -493,7 +493,7 @@ export function SalesFlowStepTwo({
               <Ionicons
                 name="chevron-down"
                 size={20}
-                color={moreOpen ? colors.accent : '#3F372D'}
+                color={moreOpen ? colors.accent : colors.text}
                 style={[styles.chev, moreOpen && styles.chevOpen]}
               />
             </Pressable>
@@ -692,7 +692,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sans,
     fontSize: 14,
     fontWeight: '500',
-    color: '#7C7164',
+    color: colors.textMuted,
   },
   input: {
     height: 54,
@@ -700,8 +700,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#A39C90',
-    backgroundColor: '#FDFCF7',
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.field,
     fontFamily: fonts.sans,
     fontSize: 17,
     color: colors.text,
@@ -711,14 +711,14 @@ const styles = StyleSheet.create({
     borderColor: colors.accent,
     backgroundColor: colors.surface,
   },
-  inputError: { borderColor: '#B0563F' },
+  inputError: { borderColor: colors.danger },
   hintText: {
     marginTop: 8,
     marginLeft: 2,
     fontFamily: fonts.sans,
     fontSize: 13.5,
     lineHeight: 20,
-    color: '#A04B36',
+    color: colors.danger,
   },
   photoBlock: { marginTop: 26 },
   modeRow: { flexDirection: 'row', gap: 8, marginTop: 10 },
@@ -727,7 +727,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#C9C1B4',
+    borderColor: colors.borderStrong,
     backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
@@ -740,7 +740,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansBold,
     fontSize: 15,
     letterSpacing: -0.2,
-    color: '#3F372D',
+    color: colors.text,
   },
   modePillTextActive: { color: colors.onAccent },
   previewRow: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 14 },
@@ -785,7 +785,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.sansBold,
     fontSize: 15,
     letterSpacing: -0.2,
-    color: '#3F372D',
+    color: colors.text,
   },
   clearBtn: {
     minHeight: 44,
@@ -798,7 +798,7 @@ const styles = StyleSheet.create({
     marginTop: 22,
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderColor: '#E2DACE',
+    borderColor: colors.divider,
   },
   moreToggle: {
     height: 51,
@@ -812,7 +812,7 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '500',
     letterSpacing: -0.17,
-    color: '#453C32',
+    color: colors.text,
   },
   chev: { transform: [{ rotate: '0deg' }] },
   chevOpen: { transform: [{ rotate: '180deg' }] },
@@ -833,13 +833,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: '#C9C1B4',
+    borderColor: colors.borderStrong,
     backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
   chipActive: { borderColor: colors.accent, backgroundColor: colors.accent },
-  chipText: { fontFamily: fonts.sansBold, fontSize: 14.5, letterSpacing: -0.2, color: '#3F372D' },
+  chipText: { fontFamily: fonts.sansBold, fontSize: 14.5, letterSpacing: -0.2, color: colors.text },
   chipTextActive: { color: colors.onAccent },
   error: {
     marginTop: 14,

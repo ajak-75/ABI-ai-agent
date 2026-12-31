@@ -300,8 +300,8 @@ export function SalesHomeScreen() {
         accent: tone.accent,
         accentInk: tone.accentInk,
         tone: input.tone,
-        // 기본 사진(stock)·글자만(none) 모드에서는 홍보 카드가 글자 카드로 그려진다.
-        photo: resolveSalesPhoto(input, doc.meta.photo ?? null).mode === 'custom' ? (doc.meta.photo ?? null) : null,
+        // 글자형(none) 모드에서는 홍보 카드가 글자 카드로 그려진다. 사장님 사진('upload')만 카드에 넣는다.
+        photo: resolveSalesPhoto(input, doc.meta.photo ?? null).mode === 'upload' ? (doc.meta.photo ?? null) : null,
       };
       const image = await renderPromoCard(data);
       if (!image || !mountedRef.current || runIdRef.current !== runId) return;
@@ -873,7 +873,7 @@ const styles = StyleSheet.create({
   },
   quietBtn: { paddingVertical: 6, paddingHorizontal: 9 },
   quietText: v6Type.quiet,
-  dot: { color: '#B5AB9C', fontSize: 12, lineHeight: 16 },
+  dot: { color: colors.textFaint, fontSize: 12, lineHeight: 16 },
   trialLine: {
     marginTop: 6,
     alignSelf: 'center',
@@ -888,7 +888,7 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     color: colors.textFaint,
   },
-  trialDot: { fontFamily: fonts.sans, fontSize: 12, color: '#B5AB9C' },
+  trialDot: { fontFamily: fonts.sans, fontSize: 12, color: colors.textFaint },
   // v6.2.0 — Emil: 누르는 순간 0.97로 살짝 눌리는 촉감 피드백
   pressed: { opacity: 0.82, transform: [{ scale: 0.97 }] },
 

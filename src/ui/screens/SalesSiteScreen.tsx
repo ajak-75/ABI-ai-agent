@@ -179,8 +179,8 @@ export function SalesSiteScreen({ siteId }: { siteId: string }) {
         accent: tone.accent,
         accentInk: tone.accentInk,
         tone: input.tone,
-        // 기본 사진(stock)·글자만(none) 모드에서는 홍보 카드가 글자 카드로 그려진다.
-        photo: resolveSalesPhoto(input, meta.photo ?? null).mode === 'custom' ? (meta.photo ?? null) : null,
+        // 글자형(none) 모드에서는 홍보 카드가 글자 카드로 그려진다. 사장님 사진('upload')만 카드에 넣는다.
+        photo: resolveSalesPhoto(input, meta.photo ?? null).mode === 'upload' ? (meta.photo ?? null) : null,
       };
       const image = await renderPromoCard(data);
       if (job !== cardJob.current) return;
